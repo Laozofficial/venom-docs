@@ -4,6 +4,7 @@
 - [Available Methods](#available-methods)
 - [Arrays and Objects](#arrays)
 - [Strings](#strings)
+- [Paths](#paths)
 - [URLs](#urls)
 - [Miscellaneous](#miscellaneous)
 
@@ -103,12 +104,30 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 
 </div>
 
+<a name="paths-method-list"></a>
+#### Paths
+
+<div class="collection-method-list" markdown="1">
+
+[app_path](#method-app-path)
+[base_path](#method-base-path)
+[config_path](#method-config-path)
+[database_path](#method-database-path)
+[lang_path](#method-lang-path)
+[public_path](#method-public-path)
+[resource_path](#method-resource-path)
+[storage_path](#method-storage-path)
+
+</div>
+
 <a name="urls-method-list"></a>
 #### URLs
 
 <div class="collection-method-list" markdown="1">
 
+[asset](#method-asset)
 [route](#method-route)
+[to_route](#method-to-route)
 [url](#method-url)
 
 </div>
@@ -121,9 +140,11 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 [abort](#method-abort)
 [abortIf](#method-abort-if)
 [abortUnless](#method-abort-unless)
+[app](#method-app)
 [auth](#method-auth)
 [back](#method-back)
 [bcrypt](#method-bcrypt)
+[blank](#method-blank)
 [cache](#method-cache)
 [collect](#method-collect)
 [config](#method-config)
@@ -135,16 +156,27 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 [dispatchSync](#method-dispatch-sync)
 [env](#method-env)
 [event](#method-event)
+[filled](#method-filled)
+[info](#method-info)
+[logger](#method-logger)
 [method_field](#method-method-field)
 [now](#method-now)
 [old](#method-old)
+[optional](#method-optional)
 [redirect](#method-redirect)
+[report](#method-report)
+[request](#method-request)
+[rescue](#method-rescue)
 [response](#method-response)
+[retry](#method-retry)
 [session](#method-session)
+[tap](#method-tap)
 [throw](#method-throw)
 [today](#method-today)
 [validator](#method-validator)
+[value](#method-value)
 [view](#method-view)
+[with_](#method-with)
 
 </div>
 
@@ -1096,8 +1128,184 @@ trans_choice('messages.notifications', unreadCount)
 
 See [pluralization](/docs/{{version}}/localization#pluralization).
 
+<a name="paths"></a>
+## Paths
+
+The path helpers return absolute paths, as strings, into the project the running application was created for. Each one takes an optional path inside its folder:
+
+<a name="method-app-path"></a>
+#### `app_path()`
+
+The `app_path` function returns the absolute path to the `app` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import app_path
+
+app_path()
+
+# '/var/www/app/app'
+
+app_path('Http/Controllers/Controller.py')
+
+# '/var/www/app/app/Http/Controllers/Controller.py'
+```
+
+<a name="method-base-path"></a>
+#### `base_path()`
+
+The `base_path` function returns the absolute path to the project's root folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import base_path
+
+base_path()
+
+# '/var/www/app'
+
+base_path('routes/web.py')
+
+# '/var/www/app/routes/web.py'
+```
+
+<a name="method-config-path"></a>
+#### `config_path()`
+
+The `config_path` function returns the absolute path to the `config` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import config_path
+
+config_path()
+
+# '/var/www/app/config'
+
+config_path('app.py')
+
+# '/var/www/app/config/app.py'
+```
+
+<a name="method-database-path"></a>
+#### `database_path()`
+
+The `database_path` function returns the absolute path to the `database` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import database_path
+
+database_path()
+
+# '/var/www/app/database'
+
+database_path('factories/UserFactory.py')
+
+# '/var/www/app/database/factories/UserFactory.py'
+```
+
+<a name="method-lang-path"></a>
+#### `lang_path()`
+
+The `lang_path` function returns the absolute path to the `lang` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import lang_path
+
+lang_path()
+
+# '/var/www/app/lang'
+
+lang_path('en/messages.json')
+
+# '/var/www/app/lang/en/messages.json'
+```
+
+<a name="method-public-path"></a>
+#### `public_path()`
+
+The `public_path` function returns the absolute path to the `public` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import public_path
+
+public_path()
+
+# '/var/www/app/public'
+
+public_path('css/app.css')
+
+# '/var/www/app/public/css/app.css'
+```
+
+<a name="method-resource-path"></a>
+#### `resource_path()`
+
+The `resource_path` function returns the absolute path to the `resources` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import resource_path
+
+resource_path()
+
+# '/var/www/app/resources'
+
+resource_path('views/welcome.fang.html')
+
+# '/var/www/app/resources/views/welcome.fang.html'
+```
+
+<a name="method-storage-path"></a>
+#### `storage_path()`
+
+The `storage_path` function returns the absolute path to the `storage` folder. Pass a path to get a file or folder inside it:
+
+```python
+from venom import storage_path
+
+storage_path()
+
+# '/var/www/app/storage'
+
+storage_path('app/file.txt')
+
+# '/var/www/app/storage/app/file.txt'
+```
+
 <a name="urls"></a>
 ## URLs
+
+<a name="method-asset"></a>
+#### `asset()`
+
+The `asset` function generates a URL for a file in your `public` folder:
+
+```python
+from venom import asset
+
+asset('img/photo.jpg')
+
+# 'https://example.com/img/photo.jpg'
+```
+
+To serve assets from a CDN, set `asset_url` in `config/app.py`, usually from an `ASSET_URL` variable in your `.env`. `asset` then builds on that host instead of `APP_URL`:
+
+```python
+# config/app.py
+config = {
+    # ...
+    'asset_url': env('ASSET_URL'),
+}
+```
+
+```ini
+ASSET_URL=https://cdn.example.com
+```
+
+```python
+asset('img/photo.jpg')
+
+# 'https://cdn.example.com/img/photo.jpg'
+```
+
+`asset` is shared with every Fang view, so templates write `{{ asset('css/app.css') }}` without an import.
 
 <a name="method-route"></a>
 #### `route()`
@@ -1120,6 +1328,23 @@ You may also pass a model (any object with an `id` or a `getRouteKey` method) in
 
 ```python
 url = route('posts.show', post)
+```
+
+<a name="method-to-route"></a>
+#### `to_route()`
+
+The `to_route` function returns a [redirect response](/docs/{{version}}/responses#redirects) to a given [named route](/docs/{{version}}/routing#named-routes):
+
+```python
+from venom import to_route
+
+return to_route('users.show', {'user': 1})
+```
+
+Pass the status code as the third argument when a `302` is not what you want:
+
+```python
+return to_route('users.show', {'user': 1}, 301)
 ```
 
 <a name="method-url"></a>
@@ -1187,6 +1412,19 @@ from venom import abortUnless
 abortUnless(user.isAdmin, 403, 'Admins only.')
 ```
 
+<a name="method-app"></a>
+#### `app()`
+
+The `app` function returns the running `Application`:
+
+```python
+from venom import app
+
+app().storagePath('logs')
+
+app().isLocale('en')
+```
+
 <a name="method-auth"></a>
 #### `auth()`
 
@@ -1227,6 +1465,31 @@ from venom import bcrypt
 
 password = bcrypt('my-secret-password')
 ```
+
+<a name="method-blank"></a>
+#### `blank()`
+
+The `blank` function determines whether the given value is "blank": `None`, a string of only whitespace, or an empty list, dict, tuple or collection:
+
+```python
+from venom import blank
+
+blank('')
+blank('   ')
+blank(None)
+blank(collect())
+blank([])
+
+# True
+
+blank(0)
+blank(True)
+blank(False)
+
+# False
+```
+
+Numbers and booleans are never blank. For the inverse of `blank`, see the [filled](#method-filled) function.
 
 <a name="method-cache"></a>
 #### `cache()`
@@ -1406,6 +1669,68 @@ An event may also be a string name with a payload:
 event('cart.cleared', {'cartId': cart.id})
 ```
 
+<a name="method-filled"></a>
+#### `filled()`
+
+The `filled` function determines whether the given value is not ["blank"](#method-blank):
+
+```python
+from venom import filled
+
+filled(0)
+filled(True)
+filled(False)
+
+# True
+
+filled('')
+filled('   ')
+filled(None)
+filled(collect())
+
+# False
+```
+
+<a name="method-info"></a>
+#### `info()`
+
+The `info` function writes an `info` message to your application's [log](/docs/{{version}}/logging):
+
+```python
+from venom import info
+
+info('Some helpful information!')
+```
+
+A dict of context may be passed as the second argument:
+
+```python
+info('User login attempt failed.', {'id': user.id})
+```
+
+<a name="method-logger"></a>
+#### `logger()`
+
+The `logger` function writes a `debug` message to the [log](/docs/{{version}}/logging):
+
+```python
+from venom import logger
+
+logger('Debug message')
+```
+
+A dict of context may be passed as the second argument:
+
+```python
+logger('User has logged in.', {'id': user.id})
+```
+
+Called with no arguments, it returns the `Log` facade, so any level is a method away:
+
+```python
+logger().error('You are not allowed here.')
+```
+
 <a name="method-method-field"></a>
 #### `method_field()`
 
@@ -1457,6 +1782,27 @@ Since the "default value" provided as the second argument to the `old` function 
 <input type="text" name="name" value="{{ old('name', $user->name) }}">
 ```
 
+<a name="method-optional"></a>
+#### `optional()`
+
+The `optional` function accepts any value and lets you read attributes and keys of it. When the value is `None`, every attribute and key read returns `None` instead of raising:
+
+```python
+from venom import optional
+
+optional(user.address).street
+
+optional(settings)['theme']
+```
+
+The wrapper is falsy when the value is `None`, so it reads well in a condition. Pass a callback as the second argument and it runs only when the value is not `None`:
+
+```python
+optional(User.find(id), lambda user: user.name)
+
+# The name, or None when no user was found
+```
+
 <a name="method-redirect"></a>
 #### `redirect()`
 
@@ -1478,6 +1824,69 @@ The redirector has `to`, `route`, `back`, `intended`, `home`, `with_` (flash dat
 return redirect().back().withErrors({'email': 'Unknown address.'}).withInput()
 ```
 
+<a name="method-report"></a>
+#### `report()`
+
+The `report` function sends an exception to the [log](/docs/{{version}}/logging), the way an unhandled exception would be, and lets your code carry on:
+
+```python
+from venom import report
+
+try:
+    chargeCard(order)
+except PaymentError as error:
+    report(error)
+    return back().withErrors({'card': 'The payment did not go through.'})
+```
+
+A string is logged as an error message:
+
+```python
+report('Something went wrong.')
+```
+
+<a name="method-request"></a>
+#### `request()`
+
+The `request` function returns the current [request](/docs/{{version}}/requests), or reads one input from it:
+
+```python
+from venom import request
+
+current = request()
+
+email = request('email', 'default@example.com')
+```
+
+Outside a request, in a queue job or a console command, `request()` returns `None` and `request(key, default)` returns the default.
+
+<a name="method-rescue"></a>
+#### `rescue()`
+
+The `rescue` function runs the given callback and catches any exception it raises. The exception is [reported](#method-report) and the callback's result is replaced by `None`:
+
+```python
+from venom import rescue
+
+rescue(lambda: this.method())
+```
+
+Pass a second argument to return something else on failure. When it is callable, it receives the exception:
+
+```python
+rescue(lambda: this.method(), False)
+
+rescue(lambda: this.method(), lambda error: this.failure(error))
+```
+
+The `report` argument decides whether the exception is reported. It may be a function of the exception:
+
+```python
+rescue(lambda: this.method(), report=False)
+
+rescue(lambda: this.method(), report=lambda error: not isinstance(error, InvalidArgumentException))
+```
+
 <a name="method-response"></a>
 #### `response()`
 
@@ -1497,6 +1906,35 @@ Called with no arguments, it returns the factory, which has `make`, `json`, `noC
 return response().json({'foo': 'bar'}, 200, {'X-Header': 'value'})
 
 return response().view('welcome', {'name': 'Ada'}, 404)
+```
+
+<a name="method-retry"></a>
+#### `retry()`
+
+The `retry` function runs the given callback until it stops raising, up to the given number of attempts, and returns what it returns. The callback receives the attempt number, from 1. When the last attempt also fails, its exception is raised:
+
+```python
+from venom import retry
+
+result = retry(5, lambda attempt: Http.get('https://example.com/status').throw().json(), 100)
+```
+
+The third argument is how many milliseconds to wait between attempts. It may also be a function of the attempt and the exception:
+
+```python
+retry(5, fetch, lambda attempt, error: attempt * 100)
+```
+
+Or pass a list of waits as the first argument, one per retry, so the number of attempts is one more than its length:
+
+```python
+retry([100, 200], fetch)
+```
+
+To retry only some exceptions, pass `when`, a function of the exception:
+
+```python
+retry(5, fetch, 100, when=lambda error: isinstance(error, ConnectionError))
 ```
 
 <a name="method-session"></a>
@@ -1527,6 +1965,23 @@ session().put('key', value)
 ```
 
 A `RuntimeError` is raised when the request has no session, for example on a route outside the `web` middleware group.
+
+<a name="method-tap"></a>
+#### `tap()`
+
+The `tap` function accepts a value and a callback. It calls the callback with the value, then returns the value, whatever the callback returned:
+
+```python
+from venom import tap
+
+user = tap(User.first(), lambda user: user.update({'name': name}))
+```
+
+Without a callback, any method you call on the result runs on the value, and the value comes back instead of the method's result:
+
+```python
+user = tap(user).update({'name': name, 'email': email})
+```
 
 <a name="method-throw"></a>
 #### `throw()`
@@ -1566,6 +2021,31 @@ if checker.fails():
     # ...
 ```
 
+<a name="method-value"></a>
+#### `value()`
+
+The `value` function returns the value it is given. When the value is callable, it is called and its result returned:
+
+```python
+from venom import value
+
+value(True)
+
+# True
+
+value(lambda: False)
+
+# False
+```
+
+Extra arguments are passed to the callable:
+
+```python
+value(lambda name: name, 'Venom')
+
+# 'Venom'
+```
+
 <a name="method-view"></a>
 #### `view()`
 
@@ -1577,4 +2057,21 @@ from venom import view
 return view('auth.login')
 
 return view('posts.show', {'post': post})
+```
+
+<a name="method-with"></a>
+#### `with_()`
+
+The `with_` function returns the value it is given. When a callback is passed as the second argument, it is called with the value and its result returned. The trailing underscore is there because `with` is a Python keyword:
+
+```python
+from venom import with_
+
+with_(5, lambda value: value * 2)
+
+# 10
+
+with_(5)
+
+# 5
 ```

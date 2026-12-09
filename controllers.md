@@ -546,7 +546,7 @@ class PostController(Controller):
 ```
 
 > [!NOTE]
-> Autocomplete on `ctx.` also shows names such as `ctx.Cache`, `ctx.Log` and `ctx.Storage`. Those are reserved for later releases and cannot be injected yet; use the `Cache`, `Log` and `Storage` facades from `venom` instead.
+> Autocomplete on `ctx.` shows every type an action can ask for, such as `ctx.Cache`, `ctx.Log`, `ctx.Storage`, `ctx.Params` and `ctx.Url`. Each one is listed in [ctx](/docs/{{version}}/ctx#available-types).
 
 <a name="the-whole-context"></a>
 ### The Whole Context
