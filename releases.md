@@ -8,6 +8,10 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.5](#venom-0-0-5)
+    - [The Packages in 0.0.5](#the-packages-in-0-0-5)
+    - [What 0.0.5 Adds](#what-0-0-5-adds)
+    - [Upgrading to 0.0.5](#upgrading-to-0-0-5)
 - [Venom 0.0.4](#venom-0-0-4)
     - [The Packages in 0.0.4](#the-packages-in-0-0-4)
     - [What 0.0.4 Adds](#what-0-0-4-adds)
@@ -165,6 +169,51 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-5"></a>
+## Venom 0.0.5
+
+Venom 0.0.5 was released on December 10, 2026, together with venom-auth 0.0.3. It adds encryption and
+makes `ctx` types known to editors.
+
+<a name="the-packages-in-0-0-5"></a>
+### The Packages in 0.0.5
+
+| Package | Version | Import name |
+|---|---|---|
+| `venom-framework` | 0.0.5 | `venom` |
+| `venom-orm` | 0.0.2 | `venomorm` |
+| `venom-fang` | 0.0.3 | `fang` |
+| `venom-console` | 0.0.2 | `venom_console` |
+| `venom-auth` | 0.0.3 | `venom_auth` |
+| `venom-validator` | 0.0.2 | `venom_validator` |
+
+<a name="what-0-0-5-adds"></a>
+### What 0.0.5 Adds
+
+**Encryption.** `Crypt.encrypt` and `Crypt.decrypt` for any JSON value, `Crypt.encryptString` and
+`Crypt.decryptString` for strings, the `encrypt()` and `decrypt()` helpers, `Encrypter` and
+`ctx.Crypt`. AES-256-CBC with an HMAC by default, AES-128-CBC and the GCM ciphers through
+`config('app.cipher')`, and `APP_PREVIOUS_KEYS` for rotating the key. The payload is Laravel's, so
+`encryptString` values move between a Laravel app and a Venom app that share a key. See
+[encryption](/docs/{{version}}/encryption).
+
+**Editors know the ctx types.** `auth: ctx.Auth` autocompletes `auth.user()`, `auth.check()` and
+`auth.attempt()`, and type checkers no longer report "Attribute user is unknown". The same holds for
+every other `ctx` type and for the `DB` facade's methods. See
+[editor support](/docs/{{version}}/ctx#editor-support).
+
+**Fixes.** `Carbon.add(1, 'centuries')` and `startOf('centuries')` work, and the fluent `numbers`,
+`repeat`, `transliterate`, `markdown` and `inlineMarkdown` return a `Stringable`, so a chain goes on.
+
+<a name="upgrading-to-0-0-5"></a>
+### Upgrading to 0.0.5
+
+```shell
+pip install --upgrade "venom-framework>=0.0.5,<0.1"
+```
+
+Nothing in an app needs to change. The upgrade installs the `cryptography` package.
 
 <a name="venom-0-0-4"></a>
 ## Venom 0.0.4

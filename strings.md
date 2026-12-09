@@ -1562,8 +1562,6 @@ Str.of('This is my name').contains('my')
 
 A `Stringable` compares equal to the plain string it holds, supports `len()` and `+`, and is falsy when empty. Call `str(value)` or `toString()` to get a plain `str` back, for example before storing it.
 
-> [!NOTE]
-> `numbers`, `repeat`, `transliterate`, `markdown` and `inlineMarkdown` return a plain `str` when called on a `Stringable`, so the fluent methods are not available on their result. Wrap it in `Str.of(...)` to keep chaining.
 
 > [!NOTE]
 > Laravel's global `str()` helper is not exported from `venom`. Use `Str.of(...)`.

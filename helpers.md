@@ -157,9 +157,11 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 [csrf_field](#method-csrf-field)
 [csrf_token](#method-csrf-token)
 [dd](#method-dd)
+[decrypt](#method-decrypt)
 [dispatch](#method-dispatch)
 [dispatchSync](#method-dispatch-sync)
 [dump](#method-dump)
+[encrypt](#method-encrypt)
 [env](#method-env)
 [event](#method-event)
 [filled](#method-filled)
@@ -1435,9 +1437,6 @@ url()
 <a name="miscellaneous"></a>
 ## Miscellaneous
 
-> [!NOTE]
-> Laravel's `encrypt` and `decrypt` helpers are not included. They need an AES library, and Venom does not depend on one.
-
 <a name="method-abort"></a>
 #### `abort()`
 
@@ -1686,6 +1685,19 @@ Inside a request, `dd` stops the action and answers with the dumped values inste
 
 If you do not want to stop, use the [`dump`](#method-dump) function instead.
 
+<a name="method-decrypt"></a>
+#### `decrypt()`
+
+The `decrypt` function [decrypts](/docs/{{version}}/encryption) a value made by [`encrypt`](#method-encrypt), and raises a `DecryptException` when it cannot:
+
+```python
+from venom import decrypt
+
+value = decrypt(encryptedValue)
+```
+
+Pass `unserialize=False` for a value encrypted as a plain string.
+
 <a name="method-dispatch"></a>
 #### `dispatch()`
 
@@ -1732,6 +1744,19 @@ dump(value1, value2, value3)
 ```
 
 It returns the first value, so it can wrap an expression without changing it: `total = dump(order.total())`. To stop after dumping, use [`dd`](#method-dd).
+
+<a name="method-encrypt"></a>
+#### `encrypt()`
+
+The `encrypt` function [encrypts](/docs/{{version}}/encryption) any JSON value under the application's `APP_KEY`:
+
+```python
+from venom import encrypt
+
+secret = encrypt('my-secret-value')
+```
+
+Pass `serialize=False` to encrypt a string as it is, which is what Laravel's `encryptString` does.
 
 <a name="method-env"></a>
 #### `env()`

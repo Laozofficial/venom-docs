@@ -466,7 +466,7 @@ date.sub(2, 'hours')
 # Carbon(2026-12-09 12:30:15 UTC)
 ```
 
-The units are `microsecond`, `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `quarter`, `year`, `decade` and `century`. They are case insensitive and may end in an `s`, except `century`: write `'century'`, not `'centuries'`. Months and larger units take whole numbers (a fraction is dropped); smaller units accept a `float`, so `date.addHours(1.5)` adds ninety minutes.
+The units are `microsecond`, `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `quarter`, `year`, `decade` and `century`. They are case insensitive and may be plural: `'days'`, `'Weeks'` and `'centuries'` all work. Months and larger units take whole numbers (a fraction is dropped); smaller units accept a `float`, so `date.addHours(1.5)` adds ninety minutes.
 
 Every unit also has its own methods. The plural form takes an amount (1 by default), and the singular form moves by one:
 
