@@ -158,14 +158,24 @@ route('comment.show', {'post': post.id, 'comment': comment.id})
 <a name="parameters-the-route-does-not-have"></a>
 ### Parameters the Route Does Not Have
 
-Keys that do not match one of the route's parameters are ignored. A parameter you leave out stays in the URL as written, so pass every parameter the route has:
+Keys that do not match one of the route's parameters are added to the URL's query string, as in Laravel:
 
 ```python
-route('post.show', {'post': 1, 'search': 'rocket'})   # '/post/1'
-route('post.show')                                     # '/post/{post}'
+route('post.show', {'post': 1, 'search': 'rocket'})   # '/post/1?search=rocket'
 ```
 
-Values are inserted as they are, without URL encoding. Encode a value that may contain spaces or slashes with `urllib.parse.quote`:
+A missing [optional parameter](/docs/{{version}}/routing#parameters-optional-parameters) is left off the URL, while a missing required one raises a `ValueError` that names it:
+
+```python
+Route.get('/users/{name?}', [UserController, 'show']).name('users.show')
+
+route('users.show')                                   # '/users'
+route('users.show', {'name': 'ada', 'tab': 'posts'})  # '/users/ada?tab=posts'
+
+route('post.show')   # ValueError: Missing required parameter for the route: post.
+```
+
+Parameter values are inserted into the path as they are, without URL encoding (query string values are encoded). Encode a value that may contain spaces or slashes with `urllib.parse.quote`:
 
 ```python
 from urllib.parse import quote
@@ -173,8 +183,7 @@ from urllib.parse import quote
 route('tags.show', {'tag': quote('rock & roll')})
 ```
 
-> [!WARNING]
-> `route` fills parameters by their plain name, so it does not fill a [typed parameter](/docs/{{version}}/routing#parameter-types) such as `{id:int}`. Leave the type off the routes you generate URLs for.
+[Typed parameters](/docs/{{version}}/routing#parameter-types) such as `{id:int}` are filled by their name too: `route('users.find', {'id': 5})` gives `/users/5` for a `/users/{id:int}` route.
 
 <a name="urls-in-views"></a>
 ## URLs in Views

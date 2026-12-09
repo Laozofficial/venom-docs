@@ -25,6 +25,8 @@ Str.slug('Laravel 5 Framework')
 
 `Str.of` wraps a string in a `Stringable`, which offers the same methods in a fluent, chainable form; see [fluent strings](#fluent-strings).
 
+For formatting numbers (thousands separators, currencies, file sizes, ordinals), see the [numbers](/docs/{{version}}/numbers) page.
+
 > [!NOTE]
 > Laravel's regular expressions are PHP patterns with delimiters, such as `'/foo (.*)/'`. Venom's `match`, `matchAll`, `isMatch`, `replaceMatches`, `test` and `scan` take Python `re` patterns without delimiters: `r'foo (.*)'`.
 
@@ -52,11 +54,14 @@ Str.slug('Laravel 5 Framework')
 [Str.containsAll](#method-str-contains-all)
 [Str.deduplicate](#method-deduplicate)
 [Str.doesntContain](#method-str-doesnt-contain)
+[Str.doesntEndWith](#method-str-doesnt-end-with)
+[Str.doesntStartWith](#method-str-doesnt-start-with)
 [Str.endsWith](#method-ends-with)
 [Str.excerpt](#method-excerpt)
 [Str.finish](#method-str-finish)
 [Str.fromBase64](#method-str-from-base64)
 [Str.headline](#method-str-headline)
+[Str.inlineMarkdown](#method-str-inline-markdown)
 [Str.is_](#method-str-is)
 [Str.isAscii](#method-str-is-ascii)
 [Str.isJson](#method-str-is-json)
@@ -70,9 +75,11 @@ Str.slug('Laravel 5 Framework')
 [Str.limit](#method-str-limit)
 [Str.lower](#method-str-lower)
 [Str.ltrim](#method-str-ltrim)
+[Str.markdown](#method-str-markdown)
 [Str.mask](#method-str-mask)
 [Str.match](#method-str-match)
 [Str.matchAll](#method-str-match-all)
+[Str.numbers](#method-str-numbers)
 [Str.of](#method-str)
 [Str.orderedUuid](#method-str-ordered-uuid)
 [Str.padBoth](#method-str-padboth)
@@ -85,6 +92,7 @@ Str.slug('Laravel 5 Framework')
 [Str.position](#method-str-position)
 [Str.random](#method-str-random)
 [Str.remove](#method-str-remove)
+[Str.repeat](#method-str-repeat)
 [Str.replace](#method-str-replace)
 [Str.replaceArray](#method-str-replace-array)
 [Str.replaceEnd](#method-str-replace-end)
@@ -108,6 +116,8 @@ Str.slug('Laravel 5 Framework')
 [Str.take](#method-take)
 [Str.title](#method-title-case)
 [Str.toBase64](#method-str-to-base64)
+[Str.toHtmlString](#method-str-to-html-string)
+[Str.transliterate](#method-str-transliterate)
 [Str.trim](#method-str-trim)
 [Str.ucfirst](#method-str-ucfirst)
 [Str.ucsplit](#method-str-ucsplit)
@@ -131,6 +141,7 @@ Str.slug('Laravel 5 Framework')
 
 [append](#method-fluent-str-append)
 [basename](#method-fluent-str-basename)
+[classBasename](#method-fluent-str-class-basename)
 [dirname](#method-fluent-str-dirname)
 [dump](#method-fluent-str-dump)
 [exactly](#method-fluent-str-exactly)
@@ -145,6 +156,7 @@ Str.slug('Laravel 5 Framework')
 [tap](#method-fluent-str-tap)
 [test](#method-fluent-str-test)
 [toBoolean](#method-fluent-str-to-boolean)
+[toDate](#method-fluent-str-to-date)
 [toFloat](#method-fluent-str-to-float)
 [toInteger](#method-fluent-str-to-integer)
 [toString](#method-fluent-str-to-string)
@@ -153,7 +165,11 @@ Str.slug('Laravel 5 Framework')
 [whenContains](#method-fluent-str-when-contains)
 [whenEmpty](#method-fluent-str-when-empty)
 [whenEndsWith](#method-fluent-str-when-ends-with)
+[whenExactly](#method-fluent-str-when-exactly)
+[whenIs](#method-fluent-str-when-is)
+[whenIsAscii](#method-fluent-str-when-is-ascii)
 [whenNotEmpty](#method-fluent-str-when-not-empty)
+[whenNotExactly](#method-fluent-str-when-not-exactly)
 [whenStartsWith](#method-fluent-str-when-starts-with)
 
 </div>
@@ -371,6 +387,48 @@ Str.doesntContain('This is name', 'my')
 # True
 ```
 
+<a name="method-str-doesnt-end-with"></a>
+#### `Str.doesntEndWith()`
+
+The `Str.doesntEndWith` method determines if the given string doesn't end with the given value:
+
+```python
+Str.doesntEndWith('This is my name', 'dog')
+
+# True
+```
+
+You may also pass a list of values to determine if the given string doesn't end with any of the values in the list:
+
+```python
+Str.doesntEndWith('This is my name', ['this', 'foo'])
+
+# True
+
+Str.doesntEndWith('This is my name', ['name', 'foo'])
+
+# False
+```
+
+<a name="method-str-doesnt-start-with"></a>
+#### `Str.doesntStartWith()`
+
+The `Str.doesntStartWith` method determines if the given string doesn't begin with the given value:
+
+```python
+Str.doesntStartWith('This is my name', 'That')
+
+# True
+```
+
+If a list of possible values is passed, the `doesntStartWith` method will return `True` if the string doesn't begin with any of the given values:
+
+```python
+Str.doesntStartWith('This is my name', ['What', 'That', 'There'])
+
+# True
+```
+
 <a name="method-ends-with"></a>
 #### `Str.endsWith()`
 
@@ -452,6 +510,22 @@ Str.headline('EmailNotificationSent')
 
 # 'Email Notification Sent'
 ```
+
+<a name="method-str-inline-markdown"></a>
+#### `Str.inlineMarkdown()`
+
+The `Str.inlineMarkdown` method converts Markdown into HTML, like [Str.markdown](#method-str-markdown), but without the `<p>` element that wraps a single paragraph. This makes it suitable for a short line of text:
+
+```python
+Str.inlineMarkdown('**Venom**')
+
+# '<strong>Venom</strong>'
+```
+
+Text with more than one paragraph keeps its `<p>` elements.
+
+> [!NOTE]
+> `Str.markdown` and `Str.inlineMarkdown` use the `markdown` package, which Venom does not install for you. Install it with `pip install markdown`. Without it, both methods raise an `ImportError` that says so.
 
 <a name="method-str-is"></a>
 #### `Str.is_()`
@@ -658,6 +732,29 @@ Str.ltrim('  foo bar  ')
 # 'foo bar  '
 ```
 
+<a name="method-str-markdown"></a>
+#### `Str.markdown()`
+
+The `Str.markdown` method converts Markdown into HTML. Fenced code blocks and tables are supported:
+
+```python
+Str.markdown('# Venom')
+
+# '<h1>Venom</h1>'
+
+Str.markdown('**Venom**')
+
+# '<p><strong>Venom</strong></p>'
+```
+
+> [!NOTE]
+> `Str.markdown` and `Str.inlineMarkdown` use the `markdown` package, which Venom does not install for you. Install it with `pip install markdown`. Without it, both methods raise an `ImportError` that says so.
+
+The method accepts a second `options` argument, as Laravel's does, but Venom ignores it: the conversion is always the same.
+
+> [!WARNING]
+> HTML inside the Markdown is passed through as it is, not escaped. Do not render Markdown supplied by your users without sanitizing the result first.
+
 <a name="method-str-mask"></a>
 #### `Str.mask()`
 
@@ -709,6 +806,21 @@ If you specify a matching group within the expression, Venom will return a list 
 Str.matchAll(r'f(\w*)', 'bar fun bar fly')
 
 # ['un', 'ly']
+```
+
+<a name="method-str-numbers"></a>
+#### `Str.numbers()`
+
+The `Str.numbers` method removes all non-numeric characters from a string:
+
+```python
+Str.numbers('(555) 123-4567')
+
+# '5551234567'
+
+Str.numbers('L4r4v3l!')
+
+# '443'
 ```
 
 <a name="method-str-ordered-uuid"></a>
@@ -881,6 +993,17 @@ Str.remove('e', 'Peter Piper picked a peck of pickled peppers.')
 ```
 
 You may also pass `caseSensitive=False` to ignore case when removing strings.
+
+<a name="method-str-repeat"></a>
+#### `Str.repeat()`
+
+The `Str.repeat` method repeats the given string:
+
+```python
+Str.repeat('a', 5)
+
+# 'aaaaa'
+```
 
 <a name="method-str-replace"></a>
 #### `Str.replace()`
@@ -1210,6 +1333,48 @@ Str.toBase64('Laravel')
 # 'TGFyYXZlbA=='
 ```
 
+<a name="method-str-to-html-string"></a>
+#### `Str.toHtmlString()`
+
+The `Str.toHtmlString` method converts the string to an `HtmlString` from `fang`, which may be displayed in Fang templates without being escaped:
+
+```python
+html = Str.toHtmlString('<span class="badge">New</span>')
+```
+
+See [HTML entity encoding](/docs/{{version}}/fang#html-entity-encoding) for how Fang prints values that are already HTML.
+
+<a name="method-str-transliterate"></a>
+#### `Str.transliterate()`
+
+The `Str.transliterate` method will attempt to convert a given string into its closest ASCII representation:
+
+```python
+Str.transliterate('ⓣⓔⓢⓣ@ⓛⓐⓡⓐⓥⓔⓛ.ⓒⓞⓜ')
+
+# 'test@laravel.com'
+
+Str.transliterate('Crème Brûlée')
+
+# 'Creme Brulee'
+```
+
+Characters that have no ASCII form are replaced with `?`, or with the value of the `unknown` argument:
+
+```python
+Str.transliterate('Привет', unknown='*')
+
+# '******'
+```
+
+The full signature is `Str.transliterate(value, unknown='?', strict=False)`. By default, a loose accent mark (a combining character that follows its letter) is dropped. With `strict=True`, it is replaced with the `unknown` value too:
+
+```python
+Str.transliterate('e\u0301', strict=True)
+
+# 'e?'
+```
+
 <a name="method-str-trim"></a>
 #### `Str.trim()`
 
@@ -1398,6 +1563,9 @@ Str.of('This is my name').contains('my')
 A `Stringable` compares equal to the plain string it holds, supports `len()` and `+`, and is falsy when empty. Call `str(value)` or `toString()` to get a plain `str` back, for example before storing it.
 
 > [!NOTE]
+> `numbers`, `repeat`, `transliterate`, `markdown` and `inlineMarkdown` return a plain `str` when called on a `Stringable`, so the fluent methods are not available on their result. Wrap it in `Str.of(...)` to keep chaining.
+
+> [!NOTE]
 > Laravel's global `str()` helper is not exported from `venom`. Use `Str.of(...)`.
 
 <a name="method-fluent-str-append"></a>
@@ -1425,6 +1593,20 @@ Str.of('/foo/bar/baz.jpg').basename('.jpg')
 
 # 'baz'
 ```
+
+<a name="method-fluent-str-class-basename"></a>
+#### `classBasename`
+
+The `classBasename` method returns the class name of the given dotted path, with the module path removed:
+
+```python
+Str.of('venom.support.str.Stringable').classBasename()
+
+# 'Stringable'
+```
+
+> [!NOTE]
+> Laravel splits a class name on its namespace backslashes. Venom splits on dots, the separator of a Python module path.
 
 <a name="method-fluent-str-dirname"></a>
 #### `dirname`
@@ -1590,6 +1772,27 @@ Str.of('yes').toBoolean()
 # True
 ```
 
+<a name="method-fluent-str-to-date"></a>
+#### `toDate`
+
+The `toDate` method converts the string to a `Carbon` instance. See [dates](/docs/{{version}}/dates) for what you can do with it:
+
+```python
+Str.of('2026-12-09 14:30').toDate().format('Y-m-d H:i')
+
+# '2026-12-09 14:30'
+```
+
+The full signature is `toDate(phpFormat=None, tz=None)`. Without a format, the string is parsed with `Carbon.parse`. Pass a format, written with the [format characters Laravel uses](/docs/{{version}}/dates#format-characters), to read the string with `Carbon.createFromFormat` instead, and a timezone as the second argument if needed:
+
+```python
+Str.of('09/12/2026').toDate('d/m/Y').format('Y-m-d')
+
+# '2026-12-09'
+
+Str.of('09/12/2026 14:30').toDate('d/m/Y H:i', 'Africa/Lagos')
+```
+
 <a name="method-fluent-str-to-float"></a>
 #### `toFloat`
 
@@ -1680,6 +1883,43 @@ Str.of('disney world').whenEndsWith('world', lambda string: string.title())
 # 'Disney World'
 ```
 
+<a name="method-fluent-str-when-exactly"></a>
+#### `whenExactly`
+
+The `whenExactly` method invokes the given function if the string exactly matches the given string. The function will receive the fluent string instance:
+
+```python
+Str.of('laravel').whenExactly('laravel', lambda string: string.title())
+
+# 'Laravel'
+```
+
+The comparison is case sensitive, so `Str.of('laravel').whenExactly('Laravel', ...)` leaves the string as it is.
+
+<a name="method-fluent-str-when-is"></a>
+#### `whenIs`
+
+The `whenIs` method invokes the given function if the string matches a given pattern. Asterisks may be used as wildcard values, and you may pass a list of patterns. The function will receive the fluent string instance:
+
+```python
+Str.of('foo/bar').whenIs('foo/*', lambda string: string.append('/baz'))
+
+# 'foo/bar/baz'
+```
+
+The patterns work as they do for [Str.is_](#method-str-is).
+
+<a name="method-fluent-str-when-is-ascii"></a>
+#### `whenIsAscii`
+
+The `whenIsAscii` method invokes the given function if the string is 7 bit ASCII. The function will receive the fluent string instance:
+
+```python
+Str.of('laravel').whenIsAscii(lambda string: string.title())
+
+# 'Laravel'
+```
+
 <a name="method-fluent-str-when-not-empty"></a>
 #### `whenNotEmpty`
 
@@ -1689,6 +1929,17 @@ The `whenNotEmpty` method invokes the given function if the string is not empty:
 Str.of('Framework').whenNotEmpty(lambda string: string.prepend('Laravel '))
 
 # 'Laravel Framework'
+```
+
+<a name="method-fluent-str-when-not-exactly"></a>
+#### `whenNotExactly`
+
+The `whenNotExactly` method invokes the given function if the string does not exactly match the given string. The function will receive the fluent string instance:
+
+```python
+Str.of('framework').whenNotExactly('laravel', lambda string: string.title())
+
+# 'Framework'
 ```
 
 <a name="method-fluent-str-when-starts-with"></a>

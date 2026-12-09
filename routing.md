@@ -2,6 +2,7 @@
 
 - [Basic Routing](#basic-routing)
     - [The Default Route Files](#the-default-route-files)
+    - [API Routes Answer in JSON](#api-routes-answer-in-json)
     - [Decorated Routes and Lambda Routes](#decorated-routes-and-lambda-routes)
     - [Available Router Methods](#available-router-methods)
     - [Redirect Routes](#redirect-routes)
@@ -82,6 +83,32 @@ A third file, `routes/console.py`, holds closure commands and the task schedule.
 
 > [!NOTE]
 > Route files are ordinary Python files. Venom runs each one once when the application boots, so a route file may import controllers and models like any other module.
+
+<a name="api-routes-answer-in-json"></a>
+### API Routes Answer in JSON
+
+Every route defined in `routes/api.py` (and any other route you give the `api` middleware group) is marked as an API request, so Venom answers it in JSON even when the client sends no `Accept: application/json` header. Inside such a route, `request.isApi()` and `request.expectsJson()` both return `True`, and everything Venom answers for you follows:
+
+| Situation | Answer from an API route |
+|---|---|
+| Validation fails | `422`, `{"message": ..., "errors": {...}}` |
+| `abort(403, 'Not yours.')` | `403`, `{"message": "Not yours."}` |
+| The `auth` middleware finds no user | `401`, `{"message": "Unauthenticated."}`, instead of a redirect to the login page |
+| The `verified` middleware, a failed authorization, or throttling | `403` or `429`, with a JSON `message` |
+| A URL under `/api` that matches no route | `404`, `{"message": "Not Found"}` |
+| An unhandled exception | `500` as JSON, with the [debug payload](/docs/{{version}}/errors#json-errors) when `APP_DEBUG` is on |
+
+```python
+# routes/api.py
+from venom import Route, ctx
+
+
+@Route.post('/users')
+def store(request: ctx.Request):
+    return request.validate({'email': 'required|email'})
+```
+
+A `POST /api/users` with an invalid email answers `422` with the errors as JSON, whatever headers the client sent. Routes in `routes/web.py` are unchanged: they answer JSON only when the request [asks for it](/docs/{{version}}/requests#content-negotiation), and HTML pages and redirects otherwise.
 
 <a name="decorated-routes-and-lambda-routes"></a>
 ### Decorated Routes and Lambda Routes
@@ -264,21 +291,32 @@ The [controllers documentation](/docs/{{version}}/controllers#dependency-injecti
 <a name="parameters-optional-parameters"></a>
 ### Optional Parameters
 
-Occasionally you may need to specify a route parameter that may not always be present in the URI. Register the route once with the parameter and once without it, and give the argument a default value:
+Occasionally you may need to specify a route parameter that may not always be present in the URI. You may do so by placing a `?` mark after the parameter name. Make sure to give the route's corresponding argument a default value:
 
 ```python
+@Route.get('/user/{name?}')
 def showUser(name='John'):
     return f'Hello, {name}!'
-
-
-Route.get('/user', showUser)
-Route.get('/user/{name}', showUser)
 ```
 
-`GET /user` answers `Hello, John!` and `GET /user/Ada` answers `Hello, Ada!`. An argument with a default value is left alone when nothing in the request fills it.
+`GET /user/Ada` answers `Hello, Ada!` and `GET /user` answers `Hello, John!`. When an optional parameter is left off, the action receives the argument's default value, or `None` when the argument has no default:
 
-> [!NOTE]
-> Venom does not have Laravel's `{name?}` syntax. Two routes and a default argument give the same result.
+```python
+@Route.get('/posts/{post}/{page:int?}')
+def showPage(post, page):
+    return {'post': post, 'page': page}   # GET /posts/7 answers {"post": "7", "page": null}
+```
+
+As the example shows, an optional parameter may also have a [type](#parameter-types): `{page:int?}`. Only trailing optional parameters may be left off. A route such as `/users/{name?}/posts` always needs its `name` segment, because the segments after it are not optional.
+
+When you generate a URL for the route with [`route()`](/docs/{{version}}/urls#urls-for-named-routes), a missing optional parameter is simply left off:
+
+```python
+Route.get('/users/{name?}', showUser).name('users.show')
+
+route('users.show', {'name': 'ada'})   # '/users/ada'
+route('users.show')                     # '/users'
+```
 
 <a name="parameter-types"></a>
 ### Parameter Types
@@ -305,8 +343,7 @@ The `path` type is how you capture a value that contains slashes:
 Route.get('/docs/{page:path}', lambda page: f'You asked for {page}')   # GET /docs/routing/groups
 ```
 
-> [!WARNING]
-> `route()` and `redirect().route()` fill parameters by their plain name, so they do not fill a typed parameter such as `{id:int}`. Give a typed parameter to routes you never generate URLs for, or leave the type off when you need `route()`.
+`route()` and `redirect().route()` fill a typed parameter by its name, the same as a plain one, so `route('users.show', {'id': 5})` gives `/user/5` for a `/user/{id:int}` route named `users.show`.
 
 Venom does not have Laravel's `where()` regular expression constraints. Use a type, or check the value in the action and call `abort(404)`.
 
@@ -555,7 +592,7 @@ Resource routes bind the same way. `Route.resource('posts', PostController)` nam
 > [!NOTE]
 > Binding needs a type hint, and a lambda cannot carry one. Use a decorated function or a controller action when you want a model.
 
-When nothing is found, an API client that sends `Accept: application/json` receives `{"message": "Not Found"}` with a 404 status. With `APP_DEBUG` on, the message names the model and the value, for example `No query results for model [User] 42`.
+When nothing is found, an API client that sends `Accept: application/json`, or calls a route in `routes/api.py`, receives `{"message": "Not Found"}` with a 404 status. With `APP_DEBUG` on, the message names the model and the value, for example `No query results for model [User] 42`.
 
 <a name="customizing-the-key"></a>
 ### Customizing the Key

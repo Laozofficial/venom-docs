@@ -178,9 +178,9 @@ pip install "venom-framework[all]"         # VenomORM and both drivers
 If you use VenomORM on its own, outside a Venom application, the extras are on VenomORM itself:
 
 ```shell
-pip install "venomorm[mysql]"
-pip install "venomorm[pgsql]"
-pip install "venomorm[all]"
+pip install "venom-orm[mysql]"
+pip install "venom-orm[pgsql]"
+pip install "venom-orm[all]"
 ```
 
 An application that runs only raw SQL, with no ORM, installs the driver directly:

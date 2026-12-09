@@ -2,6 +2,7 @@
 
 - [Introduction](#csrf-introduction)
 - [Preventing CSRF Requests](#preventing-csrf-requests)
+    - [Forms That Put, Patch or Delete](#csrf-and-method-spoofing)
     - [Excluding URIs](#csrf-excluding-uris)
 - [X-CSRF-Token](#csrf-x-csrf-token)
 - [X-XSRF-Token](#csrf-x-xsrf-token)
@@ -84,6 +85,23 @@ The `venom.http.core_middleware.VerifyCsrfToken` middleware, which is included i
 #### CSRF Tokens and SPAs
 
 If you are building a single-page application that talks to routes in `routes/web.py`, send the token in a header, as described in [X-CSRF-Token](#csrf-x-csrf-token) and [X-XSRF-Token](#csrf-x-xsrf-token) below.
+
+<a name="csrf-and-method-spoofing"></a>
+### Forms That Put, Patch or Delete
+
+HTML forms can only send `GET` and `POST`. A form that edits or deletes something is sent as a `POST` with a hidden `_method` field, written by the `@method` directive, and it needs the CSRF token like any other form:
+
+```fang
+<form method="POST" action="{{ route('posts.update', ['post' => $post->id]) }}">
+    @csrf
+    @method('PUT')
+
+    <input name="title" value="{{ $post->title }}">
+    <button>Save</button>
+</form>
+```
+
+Venom routes the request by its `_method` field, so it reaches a `Route.put` route, and the token is checked the same way as for a plain `POST`. This is [form method spoofing](/docs/{{version}}/routing#form-method-spoofing). API clients may send the `X-HTTP-Method-Override` header instead of a `_method` field.
 
 <a name="csrf-excluding-uris"></a>
 ### Excluding URIs From CSRF Protection

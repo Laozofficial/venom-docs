@@ -10,6 +10,7 @@
 - [Controller Middleware](#controller-middleware)
 - [Resource Controllers](#resource-controllers)
     - [Actions Handled by Resource Controllers](#actions-handled-by-resource-controllers)
+    - [Update and Destroy From a Form](#resource-forms-method-spoofing)
     - [Specifying the Resource Model](#specifying-the-resource-model)
     - [Partial Resource Routes](#restful-partial-resource-routes)
     - [API Resource Controllers](#api-resource-controllers)
@@ -314,6 +315,28 @@ class PostController(Controller):
         post.delete()
         return redirect().route('posts.index').with_('status', 'Post deleted.')
 ```
+
+<a name="resource-forms-method-spoofing"></a>
+### Update and Destroy From a Form
+
+The `update` action answers `PUT` and `PATCH`, and `destroy` answers `DELETE`, but an HTML form can only send `GET` and `POST`. The edit and delete forms therefore post with a hidden `_method` field, written by the `@method` directive, and Venom routes the request to the right action. This is [form method spoofing](/docs/{{version}}/routing#form-method-spoofing):
+
+```fang
+<form method="POST" action="{{ route('posts.update', ['post' => $post->id]) }}">
+    @csrf
+    @method('PUT')
+    <input name="title" value="{{ $post->title }}">
+    <button>Save</button>
+</form>
+
+<form method="POST" action="{{ route('posts.destroy', ['post' => $post->id]) }}">
+    @csrf
+    @method('DELETE')
+    <button>Delete</button>
+</form>
+```
+
+API clients call the real verbs, or send the `X-HTTP-Method-Override` header when they cannot.
 
 <a name="specifying-the-resource-model"></a>
 ### Specifying the Resource Model

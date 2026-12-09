@@ -6,6 +6,7 @@
     - [Defining a Mutator](#defining-a-mutator)
     - [Computed Attributes](#computed-attributes)
 - [Attribute Casting](#attribute-casting)
+    - [Casts From the Migration](#casts-from-the-migration)
     - [Available Cast Types](#available-cast-types)
     - [Array and JSON Casting](#array-and-json-casting)
     - [Date Casting](#date-casting)
@@ -159,6 +160,29 @@ Casts also run the other way: a value you set on the model is converted to what 
 > [!WARNING]
 > Attributes that are `None` are never cast: they read as `None`.
 
+<a name="casts-from-the-migration"></a>
+### Casts From the Migration
+
+A model that sets neither `fillable` nor `guarded` [takes its columns from its table](/docs/{{version}}/venomorm#columns-from-the-migration), and its casts too. VenomORM reads the column types the migration created, so you do not have to repeat them:
+
+| Column type | Inferred cast |
+|---|---|
+| `boolean` (and `tinyint(1)` on SQLite and MySQL) | `boolean` |
+| `date` | `date` |
+| `datetime`, `timestamp` | `datetime` |
+| `json`, `jsonb` | `array` |
+
+```python
+# The migration: table.boolean('published').default(False)
+class Post(Model):
+    pass
+
+
+Post.first().published   # True or False, not 1 or 0
+```
+
+Casts written in `casts` win over the inferred ones. A model that declares `fillable` or `guarded` gets no inferred casts, only the ones it writes.
+
 <a name="available-cast-types"></a>
 ### Available Cast Types
 
@@ -214,7 +238,7 @@ When you set the attribute, the value is encoded as JSON for storage. A string i
 <a name="date-casting"></a>
 ### Date Casting
 
-By default, VenomORM casts the `created_at`, `updated_at` and `deleted_at` columns to `datetime` instances, whatever form the database returns them in. You may cast other columns with the `datetime` or `date` casts:
+By default, VenomORM casts the `created_at`, `updated_at` and `deleted_at` columns to `datetime` instances, whatever form the database returns them in. Inside a Venom application they are [Carbon](/docs/{{version}}/dates#dates-on-models) instances, as described in [choosing the date class](#choosing-the-date-class). You may cast other columns with the `datetime` or `date` casts:
 
 ```python
 class User(Model):
@@ -291,7 +315,7 @@ posts[0].last_commented_at   # a datetime
 <a name="choosing-the-date-class"></a>
 ## Choosing the Date Class
 
-Outside Venom, date attributes are plain `datetime.datetime` instances. Inside a Venom application, Venom asks VenomORM to hand them out as `Carbon` instances, so every date attribute has Carbon's methods:
+Outside Venom, date attributes are plain `datetime.datetime` instances. Inside a Venom application, Venom asks VenomORM to hand them out as [`Carbon`](/docs/{{version}}/dates) instances, so every date attribute has Carbon's methods:
 
 ```python
 user.created_at.diffForHumans()

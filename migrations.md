@@ -34,6 +34,9 @@ Migrations are like version control for your database. They let your team define
 
 Migrations come from [VenomORM](/docs/{{version}}/venomorm), Venom's default ORM, together with the `Schema` facade, which creates and changes tables in the same way on every database Venom supports.
 
+> [!NOTE]
+> Your models pick up the columns a migration creates. A model that sets neither `fillable` nor `guarded` may be mass assigned every column of its table except the primary key and the timestamps, and its boolean, date, datetime and JSON columns are cast for you. A column a migration adds is seen at once. See [columns from the migration](/docs/{{version}}/venomorm#columns-from-the-migration).
+
 <a name="generating-migrations"></a>
 ## Generating Migrations
 

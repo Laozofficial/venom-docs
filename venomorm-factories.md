@@ -497,7 +497,7 @@ A model given as a value is replaced by its key.
 `venomorm.fake()` returns the fake data generator. When the [Faker](https://faker.readthedocs.io/) package is installed, it is Faker, reached with Laravel's camel case method names as well as Faker's own snake case ones. Without Faker, it is a small built-in generator that answers the same common names:
 
 ```shell
-pip install "venomorm[faker]"
+pip install "venom-orm[faker]"
 ```
 
 ```python
