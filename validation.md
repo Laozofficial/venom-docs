@@ -91,7 +91,7 @@ class PostController(Controller):
 
 Now we are ready to fill in our `store` method with the logic to validate the new blog post. To do this, we will use the `validate` method provided by the request object. If the validation rules pass, your code will keep executing normally; however, if validation fails, a `ValidationException` is raised and the proper error response is automatically sent back to the user.
 
-If validation fails during a traditional HTTP request, a redirect response to the previous URL is generated. If the incoming request is an XHR request or asks for JSON, a JSON response containing the validation error messages is returned.
+If validation fails during a traditional HTTP request, a redirect response to the previous URL is generated. If the incoming request is an XHR request, asks for JSON, or comes to a route in `routes/api.py`, a JSON response containing the validation error messages is returned. [API routes](/docs/{{version}}/routing#api-routes-answer-in-json) always answer validation failures this way, even when the client sends no `Accept` header.
 
 To get a better understanding of the `validate` method, let's jump back into the `store` method:
 
@@ -263,7 +263,7 @@ When a validation exception is raised and the incoming request expects a JSON re
 }
 ```
 
-A request expects JSON when it sends `Accept: application/json` or `X-Requested-With: XMLHttpRequest`.
+A request expects JSON when it sends `Accept: application/json` or `X-Requested-With: XMLHttpRequest`, and every request to a route in `routes/api.py` does, whatever its headers. See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
 
 <a name="form-request-validation"></a>
 ## Form Request Validation

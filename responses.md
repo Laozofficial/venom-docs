@@ -432,6 +432,15 @@ return response().json({
 return response().json({'id': post.id}, 201, {'Location': route('posts.show', post)})
 ```
 
+What your action returns is up to you, but the responses Venom writes for you depend on who is asking. A failed validation, an `abort()`, a guest stopped by the `auth` middleware or an unhandled exception answers JSON when the request asks for it, and always on a route in `routes/api.py`. A web route that the browser reaches gets an HTML page or a redirect instead:
+
+```python
+# routes/api.py
+Route.get('/posts/{id}', lambda id: abort(403, 'Not yours.'))   # 403, {"message": "Not yours."}
+```
+
+See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
+
 <a name="empty-responses"></a>
 ### Empty Responses
 

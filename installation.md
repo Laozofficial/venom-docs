@@ -142,11 +142,11 @@ as `2048-game` or `my app` is refused with a message that explains why.
    current release line:
 
     ```toml
-    dependencies = ["venom>=0.0.1,<0.1", "venomorm>=0.0.1,<0.1"]
+    dependencies = ["venom-framework>=0.0.4,<0.1", "venom-orm>=0.0.2,<0.1"]
     ```
 
-    For MySQL, MariaDB and PostgreSQL the ORM is listed with its driver extra: `venomorm[mysql]`,
-    `venomorm[mariadb]` or `venomorm[pgsql]`.
+    For MySQL, MariaDB and PostgreSQL the ORM is listed with its driver extra: `venom-orm[mysql]`,
+    `venom-orm[mariadb]` or `venom-orm[pgsql]`.
 4. Creates a virtual environment in `example-app/.venv` and installs those packages into it. If they
    cannot be installed from PyPI, it installs the same packages from their GitHub repositories, from
    the `0.x` branch of the current line. If that fails too, it prints the exact `pip install` command
@@ -334,7 +334,7 @@ To switch an existing SQLite application to another database later, change `DB_C
 other `DB_` values in `.env`, and install the driver for it:
 
 ```shell
-pip install "venomorm[mysql]"      # or venomorm[mariadb], venomorm[pgsql]
+pip install "venom-orm[mysql]"      # or venom-orm[mariadb], venom-orm[pgsql]
 ```
 
 Seed the database with the test user the starter seeder creates:

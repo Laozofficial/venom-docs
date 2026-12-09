@@ -396,6 +396,8 @@ For convenience, some of Venom's built-in middleware are aliased by default. For
 
 The authentication and authorization middleware are described in the [authentication](/docs/{{version}}/authentication) and [authorization](/docs/{{version}}/authorization) documentation, and `throttle` in [rate limiting](/docs/{{version}}/routing#rate-limiting).
 
+On a web route, `auth` redirects a guest to the login page and `verified` redirects to the verification notice. On a route in `routes/api.py` they answer in JSON instead: `auth` answers `401` with `{"message": "Unauthenticated."}`, and `verified`, `can` and `throttle` answer `403` or `429` with a JSON `message`. See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
+
 <a name="controller-middleware"></a>
 ### Controller Middleware
 

@@ -162,6 +162,8 @@ if request.isMethod('post'):
     pass
 ```
 
+A form posted with a hidden `_method` field reports the method it spoofs. A `<form method="POST">` that contains `@csrf` and `@method('PUT')` reaches your `PUT` route, and there `request.method` is `'PUT'` and `request.isMethod('put')` is `True`. An API client can do the same with the `X-HTTP-Method-Override` header. See [form method spoofing](/docs/{{version}}/routing#form-method-spoofing).
+
 <a name="request-headers"></a>
 ### Request Headers
 
@@ -209,10 +211,13 @@ Venom provides several methods for inspecting the incoming request's requested c
 
 ```python
 request.isJson()        # the body was sent as application/json
-request.wantsJson()     # the Accept header asks for application/json, or the body is JSON
+request.isApi()         # the route comes from routes/api.py
+request.wantsJson()     # an API route, the Accept header asks for application/json, or the body is JSON
 request.ajax()          # sent with X-Requested-With: XMLHttpRequest
 request.expectsJson()   # wantsJson() or ajax()
 ```
+
+Every route in `routes/api.py` is an API request, so `isApi()`, `wantsJson()` and `expectsJson()` return `True` there even when the client sends no `Accept` header. See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
 
 `expectsJson` is what Venom itself uses to decide between a JSON error and an HTML page, or between a 422 response and a redirect back when validation fails. You can use it the same way:
 

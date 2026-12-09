@@ -119,12 +119,14 @@ Venom looks for each view name with these extensions, in this order:
 <div class="content-list" markdown="1">
 
 - `.fang.html` (the one generators write, and the one editors highlight as HTML)
-- `.fang.php` (so Fang files copied from a Laravel project work unchanged)
 - `.html`
 
 </div>
 
-The first file that exists wins. Every one of them is compiled as Fang.
+The first file that exists wins. Both are compiled as Fang.
+
+> [!NOTE]
+> Since venom-fang 0.0.3, `.fang.php` files are no longer found. Rename a template copied from a Laravel project (`welcome.blade.php`) to `welcome.fang.html`.
 
 <a name="determining-if-a-view-exists"></a>
 ### Determining if a View Exists
@@ -300,6 +302,16 @@ Venom shares the helpers templates need most, so you can call them in any view w
 
 > [!WARNING]
 > `csrf_field()` and `method_field()` return plain strings, so `{{ csrf_field() }}` escapes them and prints the HTML as text. In a template, use the `@csrf` and `@method` directives instead, or print them raw with `{!! csrf_field() !!}`.
+
+A form that should reach a `PUT`, `PATCH` or `DELETE` route posts with `@method`, which Venom reads to route the request. This is [form method spoofing](/docs/{{version}}/routing#form-method-spoofing):
+
+```fang
+<form method="POST" action="{{ route('posts.update', ['post' => $post->id]) }}">
+    @csrf
+    @method('PUT')
+    <button>Save</button>
+</form>
+```
 
 <a name="rendering-a-view-to-a-string"></a>
 ## Rendering a View to a String

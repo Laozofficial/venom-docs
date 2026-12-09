@@ -25,13 +25,13 @@ First, make sure your application's `pyproject.toml` asks for the 0.x line. A pr
 `venom new` already does:
 
 ```toml
-dependencies = ["venom>=0.0.1,<0.1", "venomorm>=0.0.1,<0.1"]
+dependencies = ["venom-framework>=0.0.4,<0.1", "venom-orm>=0.0.2,<0.1"]
 ```
 
 Then reinstall the packages from inside the project's virtual environment:
 
 ```shell
-pip install --upgrade "venom>=0.0.1,<0.1" "venomorm>=0.0.1,<0.1"
+pip install --upgrade "venom-framework>=0.0.4,<0.1" "venom-orm>=0.0.2,<0.1"
 ```
 
 Until the packages are on PyPI, install them from each repository's `0.x` branch instead of `main`:
@@ -45,8 +45,8 @@ pip install "venom-console @ git+https://github.com/Laozofficial/venom-console.g
     "venom @ git+https://github.com/Laozofficial/venom.git@0.x"
 ```
 
-Keep the database driver your app uses: write `venomorm[mysql]`, `venomorm[mariadb]` or
-`venomorm[pgsql]` instead of `venomorm` if your project's `pyproject.toml` does.
+Keep the database driver your app uses: write `venom-orm[mysql]`, `venom-orm[mariadb]` or
+`venom-orm[pgsql]` instead of `venom-orm` if your project's `pyproject.toml` does.
 
 <a name="upgrading-within-a-line"></a>
 ## Upgrading Within a Line
@@ -73,7 +73,7 @@ executable in use, so you can confirm which virtual environment the command ran 
 With the project's virtual environment active, ask pip for the newest release of the line:
 
 ```shell
-pip install --upgrade "venom>=0.0.1,<0.1" "venomorm>=0.0.1,<0.1"
+pip install --upgrade "venom-framework>=0.0.4,<0.1" "venom-orm>=0.0.2,<0.1"
 ```
 
 The constraint keeps pip inside the line. The framework itself depends on `venom-console`,
@@ -97,7 +97,7 @@ with the code to change, ordered by how likely it is to affect you.
 The upgrade itself starts in `pyproject.toml`, by widening the constraint to the new line:
 
 ```toml
-dependencies = ["venom>=0.1,<0.2", "venomorm>=0.1,<0.2"]
+dependencies = ["venom-framework>=0.1,<0.2", "venom-orm>=0.1,<0.2"]
 ```
 
 Then install, follow the guide for that line and run your tests. The `CHANGELOG.md` of every

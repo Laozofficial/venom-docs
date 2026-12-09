@@ -98,9 +98,11 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 
 [\_\_](#method-__)
 [class_basename](#method-class-basename)
+[e](#method-e)
 [trans](#method-trans)
 [trans_choice](#method-trans-choice)
 [Str](/docs/{{version}}/strings)
+[Number](/docs/{{version}}/numbers)
 
 </div>
 
@@ -127,6 +129,8 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 
 [asset](#method-asset)
 [route](#method-route)
+[secure_asset](#method-secure-asset)
+[secure_url](#method-secure-url)
 [to_route](#method-to-route)
 [url](#method-url)
 
@@ -152,17 +156,23 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 [cookie](#method-cookie)
 [csrf_field](#method-csrf-field)
 [csrf_token](#method-csrf-token)
+[dd](#method-dd)
 [dispatch](#method-dispatch)
 [dispatchSync](#method-dispatch-sync)
+[dump](#method-dump)
 [env](#method-env)
 [event](#method-event)
 [filled](#method-filled)
 [info](#method-info)
+[literal](#method-literal)
 [logger](#method-logger)
 [method_field](#method-method-field)
 [now](#method-now)
+[object_get](#method-object-get)
 [old](#method-old)
+[once](#method-once)
 [optional](#method-optional)
+[policy](#method-policy)
 [redirect](#method-redirect)
 [report](#method-report)
 [request](#method-request)
@@ -172,10 +182,15 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 [session](#method-session)
 [tap](#method-tap)
 [throw](#method-throw)
+[throw_if](#method-throw-if)
+[throw_unless](#method-throw-unless)
 [today](#method-today)
+[transform](#method-transform)
 [validator](#method-validator)
 [value](#method-value)
 [view](#method-view)
+[when](#method-when)
+[windows_os](#method-windows-os)
 [with_](#method-with)
 
 </div>
@@ -1068,7 +1083,7 @@ last([100, 200, 300])
 <a name="strings"></a>
 ## Strings
 
-String manipulation lives on the `Str` class, documented on its own page: [Strings](/docs/{{version}}/strings). The string helpers below are functions.
+String manipulation lives on the `Str` class, documented on its own page: [Strings](/docs/{{version}}/strings). Formatting numbers, currencies and file sizes lives on the `Number` class: [Numbers](/docs/{{version}}/numbers). The string helpers below are functions.
 
 <a name="method-__"></a>
 #### `__()`
@@ -1101,6 +1116,29 @@ class_basename(post)
 
 # 'Post'
 ```
+
+<a name="method-e"></a>
+#### `e()`
+
+The `e` function escapes a value for HTML, the same way `{{ }}` does in a Fang view. `None` becomes an empty string:
+
+```python
+from venom import e
+
+e('<html>foo</html>')
+
+# '&lt;html&gt;foo&lt;/html&gt;'
+```
+
+By default an entity that is already escaped is escaped again. Pass `False` as the second argument to leave it as it is:
+
+```python
+e('Tom &amp; Jerry', False)
+
+# 'Tom &amp; Jerry'
+```
+
+A value with a `toHtml` method, such as an `HtmlString`, is returned as its HTML, unescaped.
 
 <a name="method-trans"></a>
 #### `trans()`
@@ -1330,6 +1368,32 @@ You may also pass a model (any object with an `id` or a `getRouteKey` method) in
 url = route('posts.show', post)
 ```
 
+<a name="method-secure-asset"></a>
+#### `secure_asset()`
+
+The `secure_asset` function generates a URL for an asset, like [`asset`](#method-asset), but always on HTTPS:
+
+```python
+from venom import secure_asset
+
+secure_asset('img/photo.jpg')
+
+# 'https://example.com/img/photo.jpg'
+```
+
+<a name="method-secure-url"></a>
+#### `secure_url()`
+
+The `secure_url` function generates a fully qualified HTTPS URL to the given path, like [`url`](#method-url) with the scheme forced to `https`:
+
+```python
+from venom import secure_url
+
+secure_url('user/profile')
+
+# 'https://example.com/user/profile'
+```
+
 <a name="method-to-route"></a>
 #### `to_route()`
 
@@ -1370,6 +1434,9 @@ url()
 
 <a name="miscellaneous"></a>
 ## Miscellaneous
+
+> [!NOTE]
+> Laravel's `encrypt` and `decrypt` helpers are not included. They need an AES library, and Venom does not depend on one.
 
 <a name="method-abort"></a>
 #### `abort()`
@@ -1602,6 +1669,23 @@ from venom import csrf_token
 token = csrf_token()
 ```
 
+<a name="method-dd"></a>
+#### `dd()`
+
+The `dd` function dumps the given values and ends the script ("dump and die"):
+
+```python
+from venom import dd
+
+dd(value)
+
+dd(value1, value2, value3)
+```
+
+Inside a request, `dd` stops the action and answers with the dumped values instead of the page, as an HTML page or, when the request [expects JSON](/docs/{{version}}/requests#content-negotiation), as JSON. The response has status 500, so it is never mistaken for a real answer. Models, collections and resources show their data rather than their object address. Outside a request, in a command or a script, `dd` prints the values and exits the process.
+
+If you do not want to stop, use the [`dump`](#method-dump) function instead.
+
 <a name="method-dispatch"></a>
 #### `dispatch()`
 
@@ -1633,6 +1717,21 @@ from venom import dispatchSync
 
 dispatchSync(ProcessPodcast(podcast))
 ```
+
+<a name="method-dump"></a>
+#### `dump()`
+
+The `dump` function prints the given values, readably, and carries on:
+
+```python
+from venom import dump
+
+dump(value)
+
+dump(value1, value2, value3)
+```
+
+It returns the first value, so it can wrap an expression without changing it: `total = dump(order.total())`. To stop after dumping, use [`dd`](#method-dd).
 
 <a name="method-env"></a>
 #### `env()`
@@ -1708,6 +1807,25 @@ A dict of context may be passed as the second argument:
 info('User login attempt failed.', {'id': user.id})
 ```
 
+<a name="method-literal"></a>
+#### `literal()`
+
+The `literal` function creates an object whose attributes are the keyword arguments you give it:
+
+```python
+from venom import literal
+
+obj = literal(
+    name='Venom',
+    answer=42,
+)
+
+obj.name     # 'Venom'
+obj.answer   # 42
+```
+
+The object is a Python `types.SimpleNamespace`.
+
 <a name="method-logger"></a>
 #### `logger()`
 
@@ -1749,7 +1867,7 @@ In Fang, prefer the [`@method` directive](/docs/{{version}}/fang#method-field).
 <a name="method-now"></a>
 #### `now()`
 
-The `now` function creates a new `Carbon` instance for the current time, optionally in a timezone. `Carbon` is a subclass of Python's `datetime` with Laravel's date methods, such as `addDays`, `subHours`, `startOfDay`, `isPast`, `diffForHumans`, `toDateString`, and `format` with PHP's format letters:
+The `now` function creates a new `Carbon` instance for the current time, optionally in a timezone. `Carbon` is Venom's date class, a subclass of Python's `datetime` with Laravel's date methods, such as `addDays`, `subHours`, `startOfDay`, `isPast`, `diffForHumans`, `toDateString`, and `format` with the format letters Laravel uses (`'Y-m-d H:i:s'`). The [dates and time documentation](/docs/{{version}}/dates) covers every method:
 
 ```python
 from venom import now
@@ -1762,6 +1880,21 @@ now().subHours(2).diffForHumans()
 
 # '2 hours ago'
 ```
+
+<a name="method-object-get"></a>
+#### `object_get()`
+
+The `object_get` function reads a value from a chain of attributes, written with dots. When an attribute along the way is missing or `None`, the default is returned:
+
+```python
+from venom import object_get
+
+object_get(order, 'customer.address.city')
+
+object_get(order, 'customer.phone', 'not given')
+```
+
+A callable default is called. An empty key returns the object itself.
 
 <a name="method-old"></a>
 #### `old()`
@@ -1782,6 +1915,28 @@ Since the "default value" provided as the second argument to the `old` function 
 <input type="text" name="name" value="{{ old('name', $user->name) }}">
 ```
 
+<a name="method-once"></a>
+#### `once()`
+
+The `once` function runs the given callback and remembers its result. Later calls from the same place in your code return the remembered result without running the callback again:
+
+```python
+from venom import once
+
+
+def currentTeam():
+    return once(lambda: Team.find(auth().user().team_id))
+
+
+currentTeam()   # runs the query
+currentTeam()   # returns the same team, with no query
+```
+
+Inside a request the result is remembered for that request only, so the next request runs the callback again. Outside a request it is remembered for the life of the process.
+
+> [!NOTE]
+> Laravel's `once` remembers one result per call site and object. Venom's remembers one result per line of code that calls `once`, whatever the arguments of the surrounding function.
+
 <a name="method-optional"></a>
 #### `optional()`
 
@@ -1801,6 +1956,19 @@ The wrapper is falsy when the value is `None`, so it reads well in a condition. 
 optional(User.find(id), lambda user: user.name)
 
 # The name, or None when no user was found
+```
+
+<a name="method-policy"></a>
+#### `policy()`
+
+The `policy` function returns the [policy](/docs/{{version}}/authorization#creating-policies) instance registered for a model or a model class, or `None` when there is none:
+
+```python
+from venom import policy
+
+policy(post).update(user, post)
+
+policy(Post)
 ```
 
 <a name="method-redirect"></a>
@@ -1994,6 +2162,42 @@ from venom import throw
 findOrFail = lambda key: store.get(key) or throw(KeyError(key))
 ```
 
+<a name="method-throw-if"></a>
+#### `throw_if()`
+
+The `throw_if` function raises the given exception if a given condition is truthy. Otherwise it returns the condition:
+
+```python
+from venom import throw_if
+
+throw_if(not user.isAdmin(), AuthorizationException)
+
+throw_if(
+    not user.isAdmin(),
+    AuthorizationException,
+    'You are not allowed to access this page.',
+)
+```
+
+Pass an exception class and the arguments for it, or an exception instance. A callable condition is called first.
+
+<a name="method-throw-unless"></a>
+#### `throw_unless()`
+
+The `throw_unless` function raises the given exception if a given condition is falsy. Otherwise it returns the condition:
+
+```python
+from venom import throw_unless
+
+throw_unless(user.isAdmin(), AuthorizationException)
+
+throw_unless(
+    user.isAdmin(),
+    AuthorizationException,
+    'You are not allowed to access this page.',
+)
+```
+
 <a name="method-today"></a>
 #### `today()`
 
@@ -2005,6 +2209,29 @@ from venom import today
 today()
 
 today('Africa/Lagos').format('Y-m-d')
+```
+
+See the [dates and time documentation](/docs/{{version}}/dates) for what a `Carbon` instance can do.
+
+<a name="method-transform"></a>
+#### `transform()`
+
+The `transform` function runs a callback on a value if the value is not [blank](#method-blank), and returns the callback's result:
+
+```python
+from venom import transform
+
+transform(5, lambda value: value * 2)
+
+# 10
+```
+
+A default value or callable may be passed as the third argument. It is returned (or called with the value) when the value is blank:
+
+```python
+transform(None, lambda value: value, 'The value is blank')
+
+# 'The value is blank'
 ```
 
 <a name="method-validator"></a>
@@ -2057,6 +2284,42 @@ from venom import view
 return view('auth.login')
 
 return view('posts.show', {'post': post})
+```
+
+<a name="method-when"></a>
+#### `when()`
+
+The `when` function returns the given value if a condition is truthy, and `None` otherwise. When the value is callable, it is called with the condition and its result returned:
+
+```python
+from venom import when
+
+when(True, 'Hello World')
+
+# 'Hello World'
+
+when(True, lambda condition: 'Hello World')
+
+# 'Hello World'
+```
+
+A third argument is the default returned when the condition is falsy, also called when it is callable. A callable condition is called first:
+
+```python
+when(user.isAdmin(), 'Admin', 'Member')
+```
+
+<a name="method-windows-os"></a>
+#### `windows_os()`
+
+The `windows_os` function returns `True` when the application runs on Windows:
+
+```python
+from venom import windows_os
+
+if windows_os():
+    # ...
+    pass
 ```
 
 <a name="method-with"></a>

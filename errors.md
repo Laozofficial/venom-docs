@@ -76,7 +76,7 @@ venom migrate
 <a name="json-errors"></a>
 ### JSON Errors
 
-A request that sends `Accept: application/json` receives the same information as JSON, with status 500:
+A request that sends `Accept: application/json`, and any request to a route in `routes/api.py` or to a URL under `/api`, receives the same information as JSON, with status 500:
 
 ```json
 {
@@ -284,7 +284,7 @@ An `HttpException` has `status`, `message` and `headers` attributes. When you gi
 <a name="how-http-exceptions-are-rendered"></a>
 ### How HTTP Exceptions Are Rendered
 
-A request that expects JSON (`request.expectsJson()`) receives the message with the exception's status:
+A request that expects JSON (`request.expectsJson()`), which includes every request to a [route in `routes/api.py`](/docs/{{version}}/routing#api-routes-answer-in-json), receives the message with the exception's status:
 
 ```json
 {"message": "You do not own this post."}
@@ -293,7 +293,7 @@ A request that expects JSON (`request.expectsJson()`) receives the message with 
 A browser receives a small, centred HTML page with the status, its standard text and your message. The exception's headers are added to either response.
 
 > [!NOTE]
-> Laravel renders `resources/views/errors/404.fang.php` when it exists. Venom's HTTP error pages are built in and cannot be replaced by a view yet.
+> Laravel renders `resources/views/errors/404.blade.php` when it exists. Venom's HTTP error pages are built in and cannot be replaced by a view yet.
 
 <a name="not-found-responses"></a>
 ## Not Found Responses
@@ -301,7 +301,7 @@ A browser receives a small, centred HTML page with the status, its standard text
 <a name="missing-routes"></a>
 ### Missing Routes
 
-A URL that matches no route answers `404 Not Found`, as JSON (`{"message": "Not Found"}`) when the request asks for it. A URL that matches a route but not its HTTP verb answers `405 Method Not Allowed`. To answer unmatched URLs with your own page, define a [fallback route](/docs/{{version}}/routing#fallback-routes).
+A URL that matches no route answers `404 Not Found`, as JSON (`{"message": "Not Found"}`) when the request asks for it or the URL is under `/api`. A URL that matches a route but not its HTTP verb answers `405 Method Not Allowed`. To answer unmatched URLs with your own page, define a [fallback route](/docs/{{version}}/routing#fallback-routes).
 
 <a name="missing-records"></a>
 ### Missing Records
@@ -358,5 +358,7 @@ These exceptions are turned into the response Laravel gives for them, both when 
 | `ThrottleRequestsException` | 429 page, with `Retry-After` | 429, `{"message": "Too Many Attempts."}` |
 | `HttpException` and its subclasses | the status page | `{"message": ...}` with the status |
 | a registered "not found" exception | 404 | 404, `{"message": "Not Found"}` |
+
+A request to a route in `routes/api.py` always gets the JSON column, whatever headers it sent. See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
 
 Anything else is reported and becomes a 500. See [validation](/docs/{{version}}/validation), [authentication](/docs/{{version}}/authentication), [authorization](/docs/{{version}}/authorization) and [CSRF protection](/docs/{{version}}/csrf).

@@ -8,6 +8,12 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.4](#venom-0-0-4)
+    - [The Packages in 0.0.4](#the-packages-in-0-0-4)
+    - [What 0.0.4 Adds](#what-0-0-4-adds)
+    - [Upgrading to 0.0.4](#upgrading-to-0-0-4)
+- [Venom 0.0.3](#venom-0-0-3)
+- [Venom 0.0.2](#venom-0-0-2)
 - [Venom 0.0.1](#venom-0-0-1)
     - [The Packages in 0.0.1](#the-packages-in-0-0-1)
     - [What 0.0.1 Contains](#what-0-0-1-contains)
@@ -46,7 +52,7 @@ From 1.0 on, only the first number breaks things, exactly as with Laravel: `1.2.
 
 > [!NOTE]
 > Laravel apps ask Composer for a line with a constraint such as `"laravel/framework": "^11.0"`. A
-> Venom app does the same in its `pyproject.toml`, with pip's syntax: `"venom>=0.0.1,<0.1"`.
+> Venom app does the same in its `pyproject.toml`, with pip's syntax: `"venom-framework>=0.0.1,<0.1"`.
 
 <a name="support-policy"></a>
 ## Support Policy
@@ -105,20 +111,20 @@ The upload uses PyPI's trusted publishing, so no PyPI token is stored in the rep
 Any release can be installed by its number:
 
 ```shell
-pip install "venom==0.0.1"
+pip install "venom-framework==0.0.4"
 ```
 
 Or the newest release of a line:
 
 ```shell
-pip install "venom>=0.0.1,<0.1"
+pip install "venom-framework>=0.0.1,<0.1"
 ```
 
 Before a release reaches PyPI, the same code can be installed from GitHub. Install from the line's
 branch, not from `main`:
 
 ```shell
-pip install "venom @ git+https://github.com/Laozofficial/venom.git@0.x"
+pip install "venom-framework @ git+https://github.com/Laozofficial/venom.git@0.x"
 ```
 
 `venom new` does exactly this on its own when the packages cannot be found on PyPI: it installs
@@ -134,7 +140,7 @@ current line:
 ```toml
 dependencies = [
     "venom-console>=0.0.1,<0.1",
-    "venom-fang>=0.0.1,<0.1",
+    "venom-fang>=0.0.3,<0.1",
     "venom-auth>=0.0.1,<0.1",
     "venom-validator>=0.0.1,<0.1",
     "starlette>=0.40",
@@ -142,6 +148,9 @@ dependencies = [
     "a2wsgi>=1.10",
 ]
 ```
+
+The lower bound rises when the framework needs a newer package: Venom 0.0.4 asks for venom-fang 0.0.3
+and, through its database extras, venom-orm 0.0.2.
 
 A new application lists the framework and its ORM with the same kind of constraint. The
 `pyproject.toml` that `venom new` writes for a MySQL app looks like this:
@@ -151,11 +160,113 @@ A new application lists the framework and its ORM with the same kind of constrai
 name = "blog"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["venom>=0.0.1,<0.1", "venomorm[mysql]>=0.0.1,<0.1"]
+dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 ```
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-4"></a>
+## Venom 0.0.4
+
+Venom 0.0.4 was released on December 9, 2026, together with venom-orm 0.0.2 and venom-fang 0.0.3. It
+brings routing, models, dates and helpers closer to Laravel.
+
+<a name="the-packages-in-0-0-4"></a>
+### The Packages in 0.0.4
+
+These versions go together. Installing `venom-framework==0.0.4` pulls in the right ones:
+
+| Package | Version | Import name |
+|---|---|---|
+| `venom-framework` | 0.0.4 | `venom` |
+| `venom-orm` | 0.0.2 | `venomorm` |
+| `venom-fang` | 0.0.3 | `fang` |
+| `venom-console` | 0.0.2 | `venom_console` |
+| `venom-auth` | 0.0.2 | `venom_auth` |
+| `venom-validator` | 0.0.2 | `venom_validator` |
+
+<a name="what-0-0-4-adds"></a>
+### What 0.0.4 Adds
+
+**Optional route parameters.** `Route.get('/users/{name?}', greet)` answers `/users/ada` and `/users`,
+and the action receives its default argument (or `None`) when the parameter is left off. Typed
+parameters may be optional too: `{page:int?}`. `route()` leaves a missing optional parameter off,
+raises a `ValueError` for a missing required one, fills typed parameters such as `{id:int}`, and puts
+parameters the route does not have in the query string. See
+[optional parameters](/docs/{{version}}/routing#parameters-optional-parameters).
+
+**API routes answer in JSON.** Every route in `routes/api.py` is an API request (`request.isApi()`), so
+validation failures, `abort()`, the `auth` middleware (401 instead of a redirect to the login page),
+the `verified` middleware, authorization failures, throttling, unknown URLs under `/api` and server
+errors all answer JSON, with or without an `Accept` header. Web routes are unchanged. See
+[API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
+
+**Models take their columns from the migration** (venom-orm 0.0.2). A model that sets neither
+`fillable` nor `guarded` may be mass assigned every column of its table except the primary key and
+the timestamps; other keys, such as `_token`, are left out. Boolean, date, datetime and JSON columns
+are cast for you, and `Post.columns()` lists the columns. `venom make:model` no longer writes
+`fillable = []`. See [columns from the migration](/docs/{{version}}/venomorm#columns-from-the-migration).
+
+**Dates and time.** `Carbon`, Venom's own date class, gained a real method for every unit (`addDays`,
+`subWeeks`, `addQuarter`, `addCenturies` and the rest), weekday arithmetic, `nthOfMonth` and its
+relatives, rounding, `average`, more comparisons, `diffInWeekdays`, `ago`, `fromNow` and more formats.
+It has a page of its own: [dates and time](/docs/{{version}}/dates).
+
+**Numbers.** The new `Number` class formats numbers, percentages, currencies and file sizes, spells
+numbers and ordinals, and more. See [numbers](/docs/{{version}}/numbers).
+
+**Strings.** `Str.doesntStartWith`, `doesntEndWith`, `numbers`, `repeat`, `transliterate`, `markdown`,
+`inlineMarkdown` and `toHtmlString`, and the fluent `classBasename`, `toDate`, `whenExactly`,
+`whenNotExactly`, `whenIs` and `whenIsAscii`. See [strings](/docs/{{version}}/strings).
+
+**Helpers.** `e`, `throw_if`, `throw_unless`, `transform`, `when`, `literal`, `once`, `object_get`,
+`secure_url`, `secure_asset`, `windows_os`, `policy`, `dump` and `dd`. See [helpers](/docs/{{version}}/helpers).
+
+**Fang templates are `.fang.html`** (venom-fang 0.0.3). A plain `.html` file is found too, and
+`.fang.php` files are no longer found.
+
+<a name="upgrading-to-0-0-4"></a>
+### Upgrading to 0.0.4
+
+```shell
+pip install -U venom-framework
+```
+
+Two changes may need a moment of your time:
+
+- Rename any template that still ends in `.fang.php` to `.fang.html`.
+- An API client that relied on a redirect from a route in `routes/api.py`, for example to the login
+  page, now receives JSON with a 401, 403, 404, 422 or 500 status instead.
+
+A model that declares `fillable` or `guarded` behaves exactly as before.
+
+<a name="venom-0-0-3"></a>
+## Venom 0.0.3
+
+Venom 0.0.3 was released on December 9, 2026.
+
+**Every `ctx` type can be injected.** The types that were reserved now resolve: `ctx.Params` (route
+parameters), `ctx.Files` (uploads), `ctx.View`, `ctx.Validator` and `ctx.Url`, and `ctx.Cache`,
+`ctx.Db`, `ctx.Events`, `ctx.Log`, `ctx.Mail`, `ctx.Queue` and `ctx.Storage`, which are their facades,
+so fakes apply to them too. See [the ctx namespace](/docs/{{version}}/ctx#available-types).
+
+**More of Laravel's helpers.** The path helpers (`base_path`, `app_path`, `config_path`,
+`database_path`, `lang_path`, `public_path`, `resource_path`, `storage_path`), `asset` (with
+`ASSET_URL`), `to_route`, `request`, `app`, `blank`, `filled`, `value`, `with_`, `optional`, `tap`,
+`retry`, `rescue`, `report`, `info` and `logger`. Views also receive `asset`, `blank`, `filled` and
+`optional`. See [helpers](/docs/{{version}}/helpers).
+
+<a name="venom-0-0-2"></a>
+## Venom 0.0.2
+
+Venom 0.0.2 was released on December 9, 2026.
+
+**Form method spoofing.** A form that posts a hidden `_method` field, as `@method('PUT')` and
+`@method('DELETE')` write, reaches the `PUT`, `PATCH` and `DELETE` routes, in urlencoded and multipart
+forms alike (on 0.0.1 it answered `405`). API clients may send the `X-HTTP-Method-Override` header
+instead, and `request.method` reports the spoofed method. See
+[form method spoofing](/docs/{{version}}/routing#form-method-spoofing).
 
 <a name="venom-0-0-1"></a>
 ## Venom 0.0.1
@@ -168,9 +279,9 @@ package.
 
 | Package | Version | What it owns |
 |---|---|---|
-| `venom` | 0.0.1 | The framework: routing, `ctx`, controllers, middleware, sessions, mail, events, cache, queues, storage, notifications, scheduling, the HTTP client, API resources, localisation and the framework's own commands. |
+| `venom-framework` | 0.0.1 | The framework: routing, `ctx`, controllers, middleware, sessions, mail, events, cache, queues, storage, notifications, scheduling, the HTTP client, API resources, localisation and the framework's own commands. |
 | `venom-console` | 0.0.1 | The command framework and the `venom` executable, including `venom new`. |
-| `venomorm` | 0.0.1 | VenomORM, the default ORM: models, relationships, the query and schema builders, migrations, seeders, factories, the `migrate` and `db:seed` commands, and the provider that connects it to Venom. |
+| `venom-orm` | 0.0.1 | VenomORM, the default ORM: models, relationships, the query and schema builders, migrations, seeders, factories, the `migrate` and `db:seed` commands, and the provider that connects it to Venom. |
 | `venom-fang` | 0.0.1 | The Fang compiler and renderer. |
 | `venom-auth` | 0.0.1 | Authentication: sessions, API tokens, JWT, an OAuth2 server, social login and hosted identity providers. |
 | `venom-validator` | 0.0.1 | Laravel's validator: the rules, the `Rule` and `Password` builders, `MessageBag` and file rules. |

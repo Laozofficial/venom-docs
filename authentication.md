@@ -270,7 +270,7 @@ if Auth.check():
 ```
 
 `Auth.authenticate()` returns the user or raises `AuthenticationException`, which Venom turns
-into a redirect to the login page (or a 401 for JSON requests):
+into a redirect to the login page (or a 401 for JSON requests and API routes):
 
 ```python
 user = Auth.authenticate()
@@ -316,6 +316,10 @@ answers `401` with:
 ```json
 {"message": "Unauthenticated."}
 ```
+
+Routes in `routes/api.py` always get the `401`, never the redirect, because every API route
+expects JSON even when the client sends no `Accept` header. See
+[API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
 
 After a successful login, `redirect().intended()` sends the user back to the page they were
 headed for, or to the default you give it:
@@ -799,8 +803,8 @@ user.getEmailForVerification()   # the user's email
 ```
 
 The `verified` middleware lets only verified users through. A user without a verified address is
-redirected to the route named `verification.notice` (or `/email/verify`); a JSON request gets a
-`403`:
+redirected to the route named `verification.notice` (or `/email/verify`); a JSON request, and
+any request to a route in `routes/api.py`, gets a `403` with a JSON `message`:
 
 ```python
 Route.get('/billing', [BillingController, 'index']).middleware('auth', 'verified')

@@ -58,7 +58,7 @@ from venom import Route, view
 Route.get('/', lambda: view('greeting', {'name': 'Finn'}))
 ```
 
-Files with the `.fang.php` extension are found too, so a Fang file copied from a Laravel project works as it is. See the [views documentation](/docs/{{version}}/views) for how views are found and rendered.
+Fang templates use the `.fang.html` extension, and a plain `.html` file is found too. A Blade file copied from a Laravel project needs renaming from `.blade.php` (or `.fang.php`) to `.fang.html`: since venom-fang 0.0.3, `.fang.php` files are no longer found. See the [views documentation](/docs/{{version}}/views) for how views are found and rendered.
 
 <a name="how-blade-expressions-differ-in-venom"></a>
 ### How Fang Expressions Differ in Venom
@@ -1347,11 +1347,14 @@ Since HTML forms can't make `PUT`, `PATCH`, or `DELETE` requests, you will need 
 
 ```fang
 <form action="/foo/bar" method="POST">
+    @csrf
     @method('PUT')
 
     ...
 </form>
 ```
+
+The form is sent as a `POST`, and Venom routes it by its `_method` field, so it reaches a `Route.put('/foo/bar', ...)` route, and `request.method` in that route is `'PUT'`. API clients that cannot send the real verb set the `X-HTTP-Method-Override` header instead. The [routing documentation](/docs/{{version}}/routing#form-method-spoofing) covers the details.
 
 The demo application's delete button is a complete example:
 
