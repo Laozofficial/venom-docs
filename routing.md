@@ -843,8 +843,19 @@ from venom import method_field
 method_field('PUT')   # '<input type="hidden" name="_method" value="PUT">'
 ```
 
-> [!WARNING]
-> In the current release the router does not read the `_method` field yet: a form posted with `@method('PUT')` still arrives as a `POST`, and a route registered only with `Route.put` answers `405 Method Not Allowed`. Until spoofing lands, register the form's target with `Route.match(['PUT', 'POST'], ...)`, or send the request from JavaScript with the real verb.
+A `POST` whose `_method` field says `PUT`, `PATCH` or `DELETE` is routed as that method, in
+urlencoded and multipart forms alike, so the edit form above reaches a `Route.put` route.
+`request.method` reports the spoofed method. API clients that cannot send the real verb can set
+the `X-HTTP-Method-Override` header instead. Only `PUT`, `PATCH` and `DELETE` can be spoofed,
+and only from a `POST`.
+
+```python
+Route.put('/example', [ExampleController, 'update'])     # reached by the form above
+Route.delete('/example', [ExampleController, 'destroy'])  # reached by @method('DELETE')
+```
+
+> [!NOTE]
+> Spoofing arrived in Venom 0.0.2. On 0.0.1 the form answers `405 Method Not Allowed`; upgrade with `pip install -U venom-framework`.
 
 <a name="accessing-the-current-route"></a>
 ## Accessing the Current Route
