@@ -33,6 +33,7 @@
     - [Events](/docs/{{version}}/events)
     - [File Storage](/docs/{{version}}/filesystem)
     - [Helpers](/docs/{{version}}/helpers)
+    - [HTTP Client](/docs/{{version}}/http-client)
     - [Localization](/docs/{{version}}/localization)
     - [Mail](/docs/{{version}}/mail)
     - [Notifications](/docs/{{version}}/notifications)
@@ -44,6 +45,7 @@
     - [Authentication](/docs/{{version}}/authentication)
     - [Authorization](/docs/{{version}}/authorization)
     - [Hashing](/docs/{{version}}/hashing)
+    - [Rate Limiting](/docs/{{version}}/rate-limiting)
     - [Password Reset](/docs/{{version}}/passwords)
 - ## Database
     - [Getting Started](/docs/{{version}}/database)
