@@ -46,6 +46,7 @@
 - ## Security
     - [Authentication](/docs/{{version}}/authentication)
     - [Authorization](/docs/{{version}}/authorization)
+    - [Encryption](/docs/{{version}}/encryption)
     - [Hashing](/docs/{{version}}/hashing)
     - [Rate Limiting](/docs/{{version}}/rate-limiting)
     - [Password Reset](/docs/{{version}}/passwords)

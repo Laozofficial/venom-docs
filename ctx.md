@@ -5,6 +5,7 @@
 - [Using ctx](#using-ctx)
     - [Three Ways In](#three-ways-in)
     - [Naming Rules](#naming-rules)
+    - [Editor Support](#editor-support)
 - [The Context Object](#the-context-object)
     - [What the Framework Puts in the Context](#what-the-framework-puts-in-the-context)
 - [Available Types](#available-types)
@@ -118,6 +119,23 @@ def index(this, ctx: ctx.Context):     # no: two things called ctx in one file
 
 A parameter named `request` receives the request, and one named `c` or `context` receives the
 context, even without a type hint. Writing the hint is still recommended, for autocomplete.
+
+<a name="editor-support"></a>
+### Editor Support
+
+Editors and type checkers see each `ctx` name as the object it injects, so `auth: ctx.Auth`
+autocompletes `auth.user()`, `auth.check()` and `auth.attempt(...)`, `db: ctx.Db` knows
+`db.table(...)`, and a misspelled method is underlined before the code runs. At run time the names
+are small marker classes the application resolves for the current request; they live in
+`venom.ctx_markers` and you never need to import them.
+
+The injected object is the auth itself, not a function, so call its methods directly:
+
+```python
+def show(this, post: Post, auth: ctx.Auth):
+    if not auth.check() or auth.user().id != post.author_id:
+        return redirect().route('posts.index')
+```
 
 <a name="the-context-object"></a>
 ## The Context Object
@@ -491,6 +509,7 @@ instead of in its imports:
 | Type | Is the facade | Example |
 |---|---|---|
 | `ctx.Cache` | `Cache` | `cache.remember('stats', 60, compute)` |
+| `ctx.Crypt` | `Crypt` | `crypt.encryptString(token)` |
 | `ctx.Db` | `DB` | `db.select('select * from posts where id = ?', [1])` |
 | `ctx.Events` | `Event` | `events.dispatch(OrderShipped(order))` |
 | `ctx.Log` | `Log` | `log.info('Order shipped', {'id': order.id})` |
