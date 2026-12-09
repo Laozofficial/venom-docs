@@ -17,7 +17,12 @@
     - [ctx.Redirect](#ctx-redirect)
     - [ctx.Response](#ctx-response)
     - [ctx.Config](#ctx-config)
-    - [Reserved Names](#reserved-names)
+    - [ctx.Params](#ctx-params)
+    - [ctx.Files](#ctx-files)
+    - [ctx.View](#ctx-view)
+    - [ctx.Validator](#ctx-validator)
+    - [ctx.Url](#ctx-url)
+    - [The Facade Types](#the-facade-types)
 - [The context Helper](#the-context-helper)
     - [Outside a Request](#outside-a-request)
 - [Sharing Values Between Middleware and Actions](#sharing-values-between-middleware-and-actions)
@@ -365,41 +370,153 @@ def show(this, config: ctx.Config):
 
 See [configuration](/docs/{{version}}/configuration#injecting-the-configuration).
 
-<a name="reserved-names"></a>
-### Reserved Names
+<a name="ctx-params"></a>
+### ctx.Params
 
-`ctx` also holds names for the parts of the framework that will be injectable later: `ctx.Cache`,
-`ctx.Db`, `ctx.Events`, `ctx.Files`, `ctx.Log`, `ctx.Mail`, `ctx.Params`, `ctx.Queue`, `ctx.Storage`,
-`ctx.Url`, `ctx.Validator` and `ctx.View`. The names are fixed now so code and docs can rely on them,
-but they cannot be injected yet: an action that type-hints one fails with an error that says the
-parameter cannot be resolved.
-
-Until they can, use the facade or helper for each:
-
-| Reserved name | Use today |
-|---|---|
-| `ctx.Cache` | `from venom import Cache` |
-| `ctx.Db` | `from venom import DB` |
-| `ctx.Events` | `from venom import Event` |
-| `ctx.Files` | `request.file('avatar')`, `request.allFiles()` |
-| `ctx.Log` | `from venom import Log` |
-| `ctx.Mail` | `from venom import Mail` |
-| `ctx.Params` | route parameters by name, or `request.route('post')` |
-| `ctx.Queue` | `from venom import Queue, dispatch` |
-| `ctx.Storage` | `from venom import Storage` |
-| `ctx.Url` | `from venom import url, route` |
-| `ctx.Validator` | `request.validate(...)`, or `from venom import validator` |
-| `ctx.View` | `from venom import view` |
+The route's parameters, by name. A parameter can be received on its own (`def show(this, post)`),
+but `ctx.Params` hands over all of them at once, which suits an action shared by several routes:
 
 ```python
-from venom import Cache, Controller, Log, ctx
+from venom import Route, ctx
+
+Route.get('/teams/{team}/posts/{post}', [PostController, 'show'])
+
+
+class PostController(Controller):
+    def show(this, params: ctx.Params):
+        params.get('team')            # '7'
+        params['post']                # '42'
+        params.integer('post')        # 42
+        params.get('page', 1)         # 1, the route has no {page}
+        params.has('team')            # True
+        params.all()                  # {'team': '7', 'post': '42'}
+```
+
+Values are the strings from the URL; `integer(key, default)` converts one. `ctx.Params` also works
+with `in`, `len()` and iteration, like a dict.
+
+<a name="ctx-files"></a>
+### ctx.Files
+
+The request's uploaded files:
+
+```python
+def update(this, files: ctx.Files):
+    if files.has('avatar'):
+        path = files.get('avatar').store('avatars', 'public')
+
+    files.all()   # {'avatar': UploadedFile, ...}
+```
+
+`get(key)` returns an `UploadedFile`, or `None` when nothing was sent under that name;
+`files['avatar']` raises a `KeyError` instead. They are the same objects as `request.file('avatar')`
+and `request.allFiles()`. See [file uploads](/docs/{{version}}/requests#files).
+
+<a name="ctx-view"></a>
+### ctx.View
+
+The view factory, Laravel's `View` facade:
+
+```python
+def show(this, views: ctx.View, post: Post):
+    if views.exists(f'posts.layouts.{post.layout}'):
+        return views.make(f'posts.layouts.{post.layout}', {'post': post})
+
+    return views.first(['posts.custom', 'posts.show'], {'post': post})
+```
+
+| Method | What it does |
+|---|---|
+| `make(name, data)` | The view, the same as `view(name, data)` |
+| `first(names, data)` | The first view in the list that exists; a `LookupError` when none do |
+| `exists(name)` | Whether `resources/views/<name>.fang.html` is there |
+| `share(key, value)` | Data every view receives from now on; a dict shares several keys |
+
+See [views](/docs/{{version}}/views).
+
+<a name="ctx-validator"></a>
+### ctx.Validator
+
+The validator factory, Laravel's `Validator` facade. `make` returns a validator you run yourself,
+and `validate` raises when the data fails, which answers `422` with the errors for JSON and
+redirects back with them for a form:
+
+```python
+def store(this, request: ctx.Request, validators: ctx.Validator):
+    checker = validators.make(request.all(), {
+        'title': 'required|max:255',
+        'body': 'required',
+    })
+
+    if checker.fails():
+        return redirect('/posts/create').withErrors(checker.errors()).withInput()
+
+    # ...
+
+def update(this, request: ctx.Request, validators: ctx.Validator):
+    data = validators.validate(request.all(), {'title': 'required|max:255'})
+```
+
+Both take custom `messages` and `attributes` as the third and fourth arguments. Most actions are
+shorter with `request.validate(...)`; `ctx.Validator` is for validating data that did not come from
+the request. See [manually creating validators](/docs/{{version}}/validation#manually-creating-validators).
+
+<a name="ctx-url"></a>
+### ctx.Url
+
+The URL generator, what Laravel's `url()` returns with no arguments:
+
+```python
+def show(this, urls: ctx.Url):
+    urls.to('/posts')                       # 'https://example.com/posts'
+    urls.route('posts.show', {'post': 1})   # 'https://example.com/posts/1'
+    urls.asset('css/app.css')               # 'https://example.com/css/app.css'
+    urls.current()                          # the current URL, without the query string
+    urls.full()                             # the current URL, with the query string
+    urls.previous('/')                      # the last page this visitor saw, or the fallback
+    urls.root()                             # 'https://example.com', as the visitor reached it
+```
+
+`to`, `route` and `asset` are built from `APP_URL` (and `ASSET_URL` for assets). `current`, `full`
+and `root` are built from the request, so behind a proxy they follow `X-Forwarded-Host`.
+`previous` reads the URL the session remembered on `web` routes, then the `Referer` header, then
+the fallback. See [URL generation](/docs/{{version}}/urls).
+
+<a name="the-facade-types"></a>
+### The Facade Types
+
+The other types hand over a facade itself, so an action can declare what it uses in its signature
+instead of in its imports:
+
+| Type | Is the facade | Example |
+|---|---|---|
+| `ctx.Cache` | `Cache` | `cache.remember('stats', 60, compute)` |
+| `ctx.Db` | `DB` | `db.select('select * from posts where id = ?', [1])` |
+| `ctx.Events` | `Event` | `events.dispatch(OrderShipped(order))` |
+| `ctx.Log` | `Log` | `log.info('Order shipped', {'id': order.id})` |
+| `ctx.Mail` | `Mail` | `mail.to(user).send(OrderShippedMail(order))` |
+| `ctx.Queue` | `Queue` | `queue.push(ProcessPodcast(podcast))` |
+| `ctx.Storage` | `Storage` | `storage.disk('public').put('a.txt', 'hi')` |
+
+```python
+from venom import Controller, ctx
+from app.Models import Post
 
 
 class StatsController(Controller):
-    def index(this, request: ctx.Request):
-        Log.info('Stats viewed', {'ip': request.ip()})
-        return Cache.remember('stats', 60, lambda: {'posts': Post.count()})
+    def index(this, request: ctx.Request, cache: ctx.Cache, log: ctx.Log):
+        log.info('Stats viewed', {'ip': request.ip()})
+        return cache.remember('stats', 60, lambda: {'posts': Post.count()})
 ```
+
+Because the injected object is the facade, the [fakes](/docs/{{version}}/mocking) apply to it too:
+after `Mail.fake()` in a test, the `mail: ctx.Mail` an action receives is the faked one.
+
+> [!NOTE]
+> Every name in `ctx` can be injected since Venom 0.0.3. On 0.0.2 and earlier, `ctx.Cache`, `ctx.Db`,
+> `ctx.Events`, `ctx.Files`, `ctx.Log`, `ctx.Mail`, `ctx.Params`, `ctx.Queue`, `ctx.Storage`,
+> `ctx.Url`, `ctx.Validator` and `ctx.View` were reserved and could not be injected; upgrade with
+> `pip install -U venom-framework`.
 
 <a name="the-context-helper"></a>
 ## The context Helper
@@ -505,16 +622,16 @@ Every Laravel facade you use in an action has a Venom counterpart. Many also hav
 | `Redirect`, `redirect()` | `redirect()`, `back()` | `ctx.Redirect` |
 | `Response`, `response()` | `response()` | `ctx.Response` |
 | `Config`, `config()` | `config()` | `ctx.Config` |
-| `Cache`, `cache()` | `from venom import Cache`, `cache()` | reserved: `ctx.Cache` |
-| `DB` | `from venom import DB` | reserved: `ctx.Db` |
-| `Event`, `event()` | `from venom import Event`, `event()` | reserved: `ctx.Events` |
-| `Log` | `from venom import Log` | reserved: `ctx.Log` |
-| `Mail` | `from venom import Mail` | reserved: `ctx.Mail` |
-| `Queue`, `dispatch()` | `from venom import Queue`, `dispatch()` | reserved: `ctx.Queue` |
-| `Storage` | `from venom import Storage` | reserved: `ctx.Storage` |
-| `URL`, `url()`, `route()` | `url()`, `route()` | reserved: `ctx.Url` |
-| `Validator`, `validator()` | `from venom import Validator`, `validator()` | reserved: `ctx.Validator` |
-| `View`, `view()` | `view()` | reserved: `ctx.View` |
+| `Cache`, `cache()` | `from venom import Cache`, `cache()` | `ctx.Cache` |
+| `DB` | `from venom import DB` | `ctx.Db` |
+| `Event`, `event()` | `from venom import Event`, `event()` | `ctx.Events` |
+| `Log` | `from venom import Log` | `ctx.Log` |
+| `Mail` | `from venom import Mail` | `ctx.Mail` |
+| `Queue`, `dispatch()` | `from venom import Queue`, `dispatch()` | `ctx.Queue` |
+| `Storage` | `from venom import Storage` | `ctx.Storage` |
+| `URL`, `url()`, `route()` | `url()`, `route()` | `ctx.Url` |
+| `Validator`, `validator()` | `from venom import Validator`, `validator()` | `ctx.Validator` |
+| `View`, `view()` | `view()` | `ctx.View` |
 | `Route` | `from venom import Route` | |
 | `Hash` | `from venom import Hash` | |
 | `Http` | `from venom import Http` | |

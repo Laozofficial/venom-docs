@@ -58,7 +58,7 @@ url()   # 'https://example.com'
 ```
 
 > [!NOTE]
-> Laravel's `url()` with no arguments returns a URL generator with methods such as `current()` and `previous()`. Venom's returns the base URL as a string; the request answers the questions about the current URL, as shown below.
+> Laravel's `url()` with no arguments returns a URL generator with methods such as `current()` and `previous()`. Venom's returns the base URL as a string, so code written for earlier releases keeps working. The generator is [`ctx.Url`](/docs/{{version}}/ctx#ctx-url), with `to`, `route`, `asset`, `current`, `full`, `previous` and `root`.
 
 <a name="accessing-the-current-url"></a>
 ### Accessing the Current URL
