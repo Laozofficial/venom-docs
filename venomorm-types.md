@@ -86,9 +86,21 @@ venom model:types --no-config
 <a name="keeping-them-up-to-date"></a>
 ### Keeping Them Up to Date
 
-Run `venom model:types` again after you change a model, such as adding a relationship or a cast. The folder is rewritten each time, so a model you deleted leaves no stub behind.
+Once a project has a `.venom/types` folder, the stubs follow your work on their own:
 
-Changing a table needs no extra step. Once a project has a `.venom/types` folder, `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh` and `migrate:fresh` refresh the stubs after they run. A project that never ran `model:types` has no such folder, and its migrations write nothing.
+- **Tables.** `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh` and `migrate:fresh` refresh the stubs after they run. `make:migration` alone changes nothing yet: the table changes when you migrate.
+- **Models.** While `venom serve` is running, saving a file in `app/Models` reloads the server, and the reload writes the stubs again, so a new relationship or cast reaches your editor a moment after you save. The server also checks when it starts, which catches models you changed while it was stopped.
+
+The server rewrites the stubs only when a model file actually changed since they were written. Outside `venom serve`, such as with `--no-reload` or in production, it never writes them. To refresh by hand at any time, run the command again:
+
+```shell
+venom model:types
+```
+
+The folder is rewritten each time, so a model you deleted leaves no stub behind. A project that never ran `model:types` has no such folder, and neither migrations nor the server write anything.
+
+> [!NOTE]
+> If a model cannot be imported while the stubs are refreshed, such as halfway through an edit, the migration or the server goes on as usual, prints a warning, and leaves the stubs as they were.
 
 <a name="what-the-types-describe"></a>
 ## What the Types Describe
