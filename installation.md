@@ -204,8 +204,8 @@ Artisan's list is. If you only see `new`, the project's environment is not activ
 
 > [!NOTE]
 > You can also install the framework into the Python you used for the installer, with
-> `pip install "venom-framework[venomorm]"`. The framework depends on `venom-console`, so this one command
-> installs the installer too, and every `venom` command then works without activating anything.
+> `pip install venom-framework`. The framework depends on `venom-console` and `venom-orm`, so this one
+> command installs the installer and VenomORM too, and every `venom` command then works without activating anything.
 
 <a name="the-development-server"></a>
 ### The Development Server
@@ -347,26 +347,30 @@ venom db:seed
 ## Installing Without the Installer
 
 The installer is the recommended way, but nothing stops you from installing the framework first. The
-`venom` package depends on the installer, so this installs both:
+framework depends on the installer and on VenomORM, as Laravel ships with Eloquent, so this installs
+all three:
 
 ```shell
-pip install "venom-framework[venomorm]"
+pip install venom-framework
 venom new example-app
 ```
 
-The extras pick the ORM and its driver. Each one brings VenomORM:
+SQLite needs nothing more. For another database, an extra adds its driver:
 
 | Extra | Installs |
 |---|---|
-| `venom[venomorm]` | VenomORM, for SQLite |
-| `venom[mysql]` | VenomORM with the MySQL driver |
-| `venom[mariadb]` | VenomORM with the MariaDB driver |
-| `venom[pgsql]` | VenomORM with the PostgreSQL driver (`venom[postgres]` is the same) |
-| `venom[all]` | VenomORM with every driver |
+| `venom-framework[mysql]` | the MySQL driver |
+| `venom-framework[mariadb]` | the MariaDB driver |
+| `venom-framework[pgsql]` | the PostgreSQL driver (`[postgres]` is the same) |
+| `venom-framework[all]` | every driver |
 
-`pip install venom-framework` on its own installs the framework with no ORM. Routes, controllers, middleware,
-sessions, cache, queues, mail and raw SQL through `DB` all work without one; the generators that write
-VenomORM code (`make:model`, `make:migration` and the like) refuse to run and say why.
+The `venomorm` extra from earlier releases still works and changes nothing. Every project `venom new`
+creates lists both `venom-framework` and `venom-orm` in its `pyproject.toml`.
+
+VenomORM is still a package of its own. To use another ORM, leave it out of package discovery with
+`dontDiscover = ['venomorm']` in `bootstrap/providers.py`; see
+[Using Another ORM](/docs/{{version}}/database#using-another-orm). Routes, controllers, middleware,
+sessions, cache, queues, mail and raw SQL through `DB` all work without it.
 
 <a name="installing-from-github"></a>
 ### Installing From GitHub

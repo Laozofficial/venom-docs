@@ -48,7 +48,7 @@ Almost every modern web application talks to a database. Venom makes that simple
 
 </div>
 
-Venom itself has no ORM inside it. The core can run raw SQL on its own, through the `DB` facade, with nothing but the standard library for SQLite. The query builder, models, migrations, seeders and factories come from VenomORM, a separate package that `venom new` installs for you and that Venom discovers on its own. You can swap VenomORM for another ORM; see [Using Another ORM](#using-another-orm).
+Venom itself has no ORM inside it. The core can run raw SQL on its own, through the `DB` facade, with nothing but the standard library for SQLite. The query builder, models, migrations, seeders and factories come from VenomORM, a separate package that is installed with the framework and that Venom discovers on its own. You can swap VenomORM for another ORM; see [Using Another ORM](#using-another-orm).
 
 <a name="configuration"></a>
 ### Configuration
@@ -226,13 +226,13 @@ PostgreSQL connections use the psycopg driver (version 3), with autocommit on.
 <a name="installing-database-drivers"></a>
 ### Installing Database Drivers
 
-SQLite ships with Python, so it needs nothing installed. MySQL and MariaDB need PyMySQL, and PostgreSQL needs psycopg. The simplest way to get the right driver is the extra that names your database, which installs VenomORM together with the driver:
+SQLite ships with Python, so it needs nothing installed. MySQL and MariaDB need PyMySQL, and PostgreSQL needs psycopg. VenomORM itself is always installed with the framework. The simplest way to get the right driver is the extra that names your database:
 
 ```shell
-pip install "venom-framework[mysql]"       # VenomORM and PyMySQL
+pip install "venom-framework[mysql]"       # PyMySQL
 pip install "venom-framework[mariadb]"     # the same, for MariaDB
-pip install "venom-framework[pgsql]"       # VenomORM and psycopg
-pip install "venom-framework[all]"         # VenomORM and both drivers
+pip install "venom-framework[pgsql]"       # psycopg
+pip install "venom-framework[all]"         # both drivers
 ```
 
 If you use VenomORM on its own, outside a Venom application, the extras are on VenomORM itself:
