@@ -17,6 +17,7 @@
     - [Guest Users](#guest-users)
     - [Policy Filters](#policy-filters)
 - [Authorizing Actions Using Policies](#authorizing-actions-using-policies)
+    - [Via the User Model](#via-the-user-model)
     - [Via the Gate](#via-the-gate)
     - [Via Controllers](#via-controllers)
     - [Via Middleware](#via-middleware)
@@ -470,6 +471,48 @@ to the method for the ability.
 <a name="authorizing-actions-using-policies"></a>
 ## Authorizing Actions Using Policies
 
+<a name="via-the-user-model"></a>
+### Via the User Model
+
+Every user model that uses `Authenticatable` (the one `venom new` writes does) has `can` and
+`cannot` methods, from Venom's `Authorizable`. They ask the gate about that user, whether or not
+it is the one logged in:
+
+```python
+from venom import abort, ctx
+from app.Http.Controllers.Controller import Controller
+from app.Models import Post
+
+
+class PostController(Controller):
+    def update(this, request: ctx.Request, auth: ctx.Auth, post: Post):
+        if auth.user().cannot('update', post):
+            abort(403)
+
+        # Update the post...
+```
+
+When a policy is registered for the model, `can` calls the policy method named by the ability, and
+returns a boolean. When there is no policy, it calls the gate of that name.
+
+`cant` is another name for `cannot`, and `canAny` is true when any of the abilities is allowed:
+
+```python
+user.can('update', post)
+user.can(['update', 'delete'], post)      # every ability must be allowed
+user.canAny(['update', 'delete'], post)   # one is enough
+```
+
+#### Actions That Don't Require Models
+
+For a policy method such as `create`, which takes no model, pass the model class instead:
+
+```python
+if user.can('create', Post):
+    # PostPolicy.create said yes...
+    pass
+```
+
 <a name="via-the-gate"></a>
 ### Via the Gate
 
@@ -491,8 +534,10 @@ Gate.forUser(someoneElse).denies('update', post)
 <a name="via-controllers"></a>
 ### Via Controllers
 
-In a controller, type hint `ctx.Gate` to receive the gate, and call `authorize` before doing the
-work. When it is denied, the `AuthorizationException` becomes a `403` response:
+Every controller that extends Venom's `Controller` (generated ones do) has an `authorize` method,
+as in Laravel. It asks the gate about the logged in user; when the answer is no, it raises
+`AuthorizationException`, which becomes a `403` response, or the status the policy chose with
+`denyWithStatus` or `denyAsNotFound`:
 
 ```python
 from venom import ctx, redirect
@@ -501,25 +546,27 @@ from app.Models import Post
 
 
 class PostController(Controller):
-    def update(this, request: ctx.Request, gate: ctx.Gate, post: Post):
-        gate.authorize('update', post)
+    def update(this, request: ctx.Request, post: Post):
+        this.authorize('update', post)
 
         post.update(request.validate({'title': 'sometimes|string|max:255'}))
 
         return redirect().route('posts.show', {'post': post.id})
 
-    def store(this, request: ctx.Request, gate: ctx.Gate):
-        gate.authorize('create', Post)
+    def store(this, request: ctx.Request):
+        this.authorize('create', Post)
 
         # ...
 ```
 
-`ctx.Gate` and the `Gate` facade are the same object, so `from venom import Gate` works just
-as well in a controller.
+To authorize for another user than the one logged in, use `authorizeForUser`:
 
-> [!NOTE]
-> Laravel's controllers have a `$this->authorize()` helper. Venom's base `Controller` does not;
-> ask for `ctx.Gate` (or use the `Gate` facade) instead.
+```python
+this.authorizeForUser(user, 'update', post)
+```
+
+You can also ask for the gate itself: type hint `ctx.Gate` and call `gate.authorize('update', post)`.
+`ctx.Gate` and the `Gate` facade are the same object.
 
 <a name="via-middleware"></a>
 ### Via Middleware
@@ -571,36 +618,46 @@ class UpdatePostRequest(FormRequest):
 <a name="via-blade-templates"></a>
 ### Via Fang Templates
 
-Venom's Fang has no `@can` directive yet. `Fang.if_` creates a conditional directive of your
-own in one line, so register `@can` and `@cannot` in the `boot` method of your
-`AppServiceProvider`:
-
-```python
-from venom import Fang, Gate, ServiceProvider, public
-
-
-class AppServiceProvider(ServiceProvider):
-    @public
-    def boot(this):
-        Fang.if_('can', lambda ability, *arguments: Gate.allows(ability, list(arguments)))
-        Fang.if_('cannot', lambda ability, *arguments: Gate.denies(ability, list(arguments)))
-```
-
-Templates can then use them, with `@elsecan` as the else branch:
+To show part of a page only to users who are allowed an action, use the `@can` and `@cannot`
+directives. They ask the gate about the logged in user, as Blade's do:
 
 ```fang
 @can('update', $post)
-    <a href="{{ route('posts.edit', {'post': $post.id}) }}">Edit</a>
-@elsecan
-    <span>Read only</span>
+    <!-- The current user can update the post... -->
+@elsecan('create', $post)
+    <!-- The current user can create new posts... -->
+@else
+    <!-- ... -->
 @endcan
 
-@cannot('delete', $post)
-    <p>You cannot delete this post.</p>
+@cannot('update', $post)
+    <!-- The current user cannot update the post... -->
+@elsecannot('create', $post)
+    <!-- The current user cannot create new posts... -->
 @endcannot
 ```
 
-The `@auth` and `@guest` directives are built in; see
+`@canany` shows its content when the user is allowed any of the abilities:
+
+```fang
+@canany(['update', 'view', 'delete'], $post)
+    <!-- The current user can update, view, or delete the post... -->
+@elsecanany(['create'], Post)
+    <!-- The current user can create a post... -->
+@endcanany
+```
+
+For an action without a model, pass the model class, and share it with the view or pass it in the
+view's data:
+
+```fang
+@can('create', Post)
+    <a href="{{ route('posts.create') }}">New post</a>
+@endcan
+```
+
+Each of these is closed by its own `@end...` directive or by `@endif`. The `@auth` and `@guest`
+directives are built in too; see
 [authentication](/docs/{{version}}/authentication#retrieving-the-authenticated-user).
 
 <a name="supplying-additional-context"></a>

@@ -8,6 +8,7 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.10](#venom-0-0-10)
 - [Venom 0.0.9](#venom-0-0-9)
 - [Venom 0.0.8](#venom-0-0-8)
     - [The Packages in 0.0.8](#the-packages-in-0-0-8)
@@ -182,6 +183,25 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-10"></a>
+## Venom 0.0.10
+
+Venom 0.0.10 was released on December 10, 2026, together with venom-auth 0.0.5 and venom-fang 0.0.4.
+It completes Laravel's authorization helpers.
+
+- **`this.authorize()` in controllers.** `this.authorize('update', post)` and
+  `this.authorizeForUser(user, 'update', post)` on the base `Controller`. A denied check is a `403`.
+  See [via controllers](/docs/{{version}}/authorization#via-controllers).
+- **`user.can()` and `user.cannot()`.** Every `Authenticatable` user has `can`, `cannot`, `cant` and
+  `canAny`. See [via the user model](/docs/{{version}}/authorization#via-the-user-model).
+- **`@can`, `@cannot` and `@canany` in Fang**, with `@elsecan`, `@elsecannot` and `@elsecanany`, built
+  in. If you registered your own `@can` with `Fang.if_` as the earlier docs showed, delete those lines:
+  the built-in directives replace them. See [via Fang templates](/docs/{{version}}/authorization#via-blade-templates).
+
+```shell
+pip install --upgrade "venom-framework[venomorm]>=0.0.10,<0.1"
+```
 
 <a name="venom-0-0-9"></a>
 ## Venom 0.0.9
