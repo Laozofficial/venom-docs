@@ -322,6 +322,9 @@ A model's columns are attributes: `flight.name`, `flight.active`. They are read 
 > [!NOTE]
 > Reading an attribute that is not set raises `AttributeError`, where Laravel would give you `null`. Use `flight.getAttribute('name')`, which returns `None` for a missing attribute, when an attribute may be absent. `getRawAttribute('name')` returns the stored value without any cast.
 
+> [!NOTE]
+> Your editor cannot see a model's columns, since they live in the table. Run `venom model:types` to give it [model types](/docs/{{version}}/venomorm-types): completions for every column and relationship, and a warning for a name the model does not have.
+
 <a name="collections"></a>
 ### Collections
 

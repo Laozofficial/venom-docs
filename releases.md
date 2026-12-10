@@ -8,6 +8,10 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.8](#venom-0-0-8)
+    - [The Packages in 0.0.8](#the-packages-in-0-0-8)
+    - [What 0.0.8 Adds](#what-0-0-8-adds)
+    - [Upgrading to 0.0.8](#upgrading-to-0-0-8)
 - [Venom 0.0.7](#venom-0-0-7)
     - [The Packages in 0.0.7](#the-packages-in-0-0-7)
     - [What 0.0.7 Adds](#what-0-0-7-adds)
@@ -177,6 +181,49 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-8"></a>
+## Venom 0.0.8
+
+Venom 0.0.8 was released on December 10, 2026, together with venom-orm 0.0.4. It teaches your editor
+what your models contain.
+
+<a name="the-packages-in-0-0-8"></a>
+### The Packages in 0.0.8
+
+| Package | Version | Import name |
+|---|---|---|
+| `venom-framework` | 0.0.8 | `venom` |
+| `venom-orm` | 0.0.4 | `venomorm` |
+| `venom-fang` | 0.0.3 | `fang` |
+| `venom-console` | 0.0.3 | `venom_console` |
+| `venom-auth` | 0.0.4 | `venom_auth` |
+| `venom-validator` | 0.0.2 | `venom_validator` |
+
+<a name="what-0-0-8-adds"></a>
+### What 0.0.8 Adds
+
+**Model types.** `venom model:types` writes a type stub for each model into a hidden `.venom/types`
+folder. Your editor then knows every column with its type, every relationship with the model it returns,
+and that `Post.findOrFail(1)` is a `Post`, and it flags a name such as `post.author_id` that the model
+does not have. It is opt-in: nothing is written until you run it, and the stubs never affect how your
+application runs. Once a project uses them, `venom migrate` keeps them up to date. See
+[model types](/docs/{{version}}/venomorm-types).
+
+**Schema columns.** `Schema.getColumns('posts')` lists each column with its type and whether it accepts
+`NULL`.
+
+**Typed collections.** `Collection` is generic, so `Collection[Post]` works in a type hint, and
+`RelatedCollection`, the collection a to-many relationship returns, can be imported from `venomorm`.
+
+<a name="upgrading-to-0-0-8"></a>
+### Upgrading to 0.0.8
+
+```shell
+pip install --upgrade "venom-framework[venomorm]>=0.0.8,<0.1"
+```
+
+Nothing changes in an application that does not run `venom model:types`.
 
 <a name="venom-0-0-7"></a>
 ## Venom 0.0.7

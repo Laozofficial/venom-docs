@@ -1,0 +1,222 @@
+# VenomORM: Model Types
+
+- [Introduction](#introduction)
+- [Generating Model Types](#generating-model-types)
+    - [Where the Types Live](#where-the-types-live)
+    - [Keeping Them Up to Date](#keeping-them-up-to-date)
+- [What the Types Describe](#what-the-types-describe)
+    - [Columns](#columns)
+    - [Relationships](#relationships)
+    - [Retrieving Models](#retrieving-models)
+    - [Attributes That Appear at Runtime](#attributes-that-appear-at-runtime)
+    - [Scopes Named Like Columns](#scopes-named-like-columns)
+- [Editor Setup](#editor-setup)
+- [Removing Model Types](#removing-model-types)
+
+<a name="introduction"></a>
+## Introduction
+
+A model's columns live in its table, not in its class. Your editor reads the class, so it cannot tell that `post.title` is a string, or that `post.author_id` does not exist at all. Without help, every attribute of a model reads as "anything", and a typo only shows up when the code runs.
+
+The `model:types` command closes that gap. It reads your models and your database and writes a type stub (a `.pyi` file) for each model, describing every column with its type and every relationship with the model it returns. Your editor then completes `post.` with the real columns and flags a name that is neither a column nor a relationship:
+
+```python
+post = Post.findOrFail(1)
+
+post.title          # str
+post.author         # User
+post.comments       # a collection of Comment
+post.author_id      # flagged: Post has no such column
+```
+
+Model types are entirely optional. Nothing is written until you run the command, your models are never changed, and Python never reads a stub, so the types have no effect on how your application runs. If you do not want them, you never need to think about them.
+
+> [!NOTE]
+> This is the Venom counterpart of Laravel's `barryvdh/laravel-ide-helper` model helpers, built into VenomORM.
+
+<a name="generating-model-types"></a>
+## Generating Model Types
+
+Run the command from your project. Migrate first, since the columns are read from your tables:
+
+```shell
+venom migrate
+venom model:types
+```
+
+```
+Model types written for 3 model file(s) to .venom/types.
+Pointed editors at the stubs: [tool.pyright] stubPath in pyproject.toml.
+Left the generated stubs out of git: /.venom/ in .gitignore.
+```
+
+<a name="where-the-types-live"></a>
+### Where the Types Live
+
+The stubs go into a hidden `.venom/types` folder at the root of your project, apart from your code. They mirror the layout of `app/Models`:
+
+```
+.venom/
+    types/
+        app/
+            __init__.pyi
+            Models/
+                __init__.pyi
+                Post.pyi
+                User.pyi
+```
+
+Your `app/Models` folder stays as it was: no `.pyi` file is written next to your models. The first time it runs, the command also makes two small changes so the folder works without any setup:
+
+- It adds a `[tool.pyright]` section to `pyproject.toml` that points pyright and Pylance at the folder. A `stubPath` you have already set is never changed; the command tells you to point it at `.venom/types` instead.
+- It adds `/.venom/` to `.gitignore`, because the stubs are generated from your database and every developer writes their own.
+
+```toml
+[tool.pyright]
+# Model types written by `venom model:types`. To stop using them, delete this section and the .venom folder.
+stubPath = ".venom/types"
+```
+
+Pass `--no-config` to write the stubs without touching `pyproject.toml` or `.gitignore`:
+
+```shell
+venom model:types --no-config
+```
+
+<a name="keeping-them-up-to-date"></a>
+### Keeping Them Up to Date
+
+Run `venom model:types` again after you change a model, such as adding a relationship or a cast. The folder is rewritten each time, so a model you deleted leaves no stub behind.
+
+Changing a table needs no extra step. Once a project has a `.venom/types` folder, `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh` and `migrate:fresh` refresh the stubs after they run. A project that never ran `model:types` has no such folder, and its migrations write nothing.
+
+<a name="what-the-types-describe"></a>
+## What the Types Describe
+
+A generated stub reads like the model it describes. Here is the stub for a `Post` with an author, comments and a scope:
+
+```python
+class Post(HasFactory, Model):
+    id: int
+    title: str
+    body: str
+    published: ColumnScope[bool]
+    created_at: Carbon | None
+    updated_at: Carbon | None
+    user_id: int | None
+
+    author: User
+    comments: RelatedCollection[Comment]
+
+    def scopePublished(this, query): ...
+    def excerpt(this, length: int=120) -> str: ...
+
+    @classmethod
+    def findOrFail(cls, key: Any, *columns: Any) -> Post: ...
+    ...
+```
+
+<a name="columns"></a>
+### Columns
+
+Each column is typed from its cast when the model has one, and from the column's type in the database otherwise. A column that accepts `NULL` is typed as `... | None`.
+
+| Cast or column type | Type |
+|---|---|
+| `integer`, `int`, `timestamp` casts, and integer columns | `int` |
+| `float`, `double`, `real` casts and columns | `float` |
+| `decimal` cast | `Decimal` |
+| `boolean`, `bool` casts | `bool` |
+| `string` cast, and `varchar`, `char`, `text` and `uuid` columns | `str` |
+| `datetime` casts, and the `created_at`, `updated_at` and `deleted_at` columns | `Carbon` |
+| `date` cast | `datetime.date` |
+| binary columns | `bytes` |
+| `array`, `json`, `collection`, `encrypted` and custom casts | `Any` |
+
+A column whose value depends on the database driver, such as a boolean or decimal column without a cast, is typed as `Any`. A cast makes it exact, which is also what makes its value exact at runtime. See [attribute casting](/docs/{{version}}/venomorm-mutators#attribute-casting).
+
+<a name="relationships"></a>
+### Relationships
+
+A relationship that returns one model is typed as that model: `post.author` is a `User`. A relationship that returns many is typed as a collection of them: `post.comments` is a `RelatedCollection[Comment]`, so a `for` loop over it gives `Comment` objects. Both kinds work whether you declared them as [methods or as class attributes](/docs/{{version}}/venomorm-relationships#defining-relationships). Calling the relationship, `post.comments()`, still returns the relationship to query further.
+
+A polymorphic `morphTo` relationship can return several models, so it is typed as `Any`.
+
+> [!WARNING]
+> A to-one relationship is typed as the model, not as `... | None`, so that `post.author.name` reads naturally. When its foreign key may be empty, check for `None` yourself, as the value really is `None` at runtime.
+
+<a name="retrieving-models"></a>
+### Retrieving Models
+
+The methods that return the model itself are typed with it, so the result of a lookup has the model's columns too:
+
+| Method | Type |
+|---|---|
+| `Post.find(1)` | `Post \| None` |
+| `Post.find([1, 2])` | `Collection[Post]` |
+| `Post.findOrFail(1)`, `Post.firstOrFail()` | `Post` |
+| `Post.first()` | `Post \| None` |
+| `Post.create({...})`, `Post.make({...})` | `Post` |
+| `Post.all()` | `Collection[Post]` |
+| `post.fresh()` | `Post \| None` |
+| `post.refresh()`, `post.replicate()`, `post.load(...)` | `Post` |
+
+A query built from several calls, such as `Post.where('published', True).get()`, is not typed yet, and its result reads as `Any`.
+
+<a name="attributes-that-appear-at-runtime"></a>
+### Attributes That Appear at Runtime
+
+Some attributes exist only after a query creates them. The stubs allow the ones VenomORM knows about, so they are never flagged:
+
+- the count of every relationship, as `withCount` names it: `posts_count`, `approved_comments_count`;
+- every name in the model's `appends`;
+- `pivot`, on a model loaded through a many-to-many relationship.
+
+For any other attribute you add at runtime, such as a column from `selectRaw`, annotate it on the model. An annotation you write is kept in the stub as it is, and it has no effect on how the model runs:
+
+```python
+class User(Model):
+    total_spent: float  # added by the selectRaw in the report query
+```
+
+You can also read any attribute without a check with `getAttribute`:
+
+```python
+user.getAttribute('total_spent')
+```
+
+<a name="scopes-named-like-columns"></a>
+### Scopes Named Like Columns
+
+A [local scope](/docs/{{version}}/venomorm#local-scopes) may share its name with a column, as `scopePublished` and the `published` column do. On a model, `post.published` reads the column; on the class, `Post.published()` runs the scope. The stub types such a column as `ColumnScope[bool]`, which gives each use its own type, so neither is flagged.
+
+<a name="editor-setup"></a>
+## Editor Setup
+
+The stubs are read by every editor and type checker that follows `pyproject.toml`'s `[tool.pyright]` section: VS Code with Pylance, and pyright on the command line.
+
+By default, Pylance uses the types for completions and hover information, but does not report errors. To have names such as `post.author_id` underlined, turn on basic type checking, in your VS Code settings or in `pyproject.toml`:
+
+```toml
+[tool.pyright]
+stubPath = ".venom/types"
+typeCheckingMode = "basic"
+```
+
+To check the whole project from the terminal or in CI, run pyright:
+
+```shell
+pyright app routes
+```
+
+mypy reads stubs from its `mypy_path` setting:
+
+```toml
+[tool.mypy]
+mypy_path = ".venom/types"
+```
+
+<a name="removing-model-types"></a>
+## Removing Model Types
+
+Delete the `.venom` folder and the `[tool.pyright]` section the command added to `pyproject.toml`. Your models, migrations and application are unaffected, since they never depended on the stubs.
