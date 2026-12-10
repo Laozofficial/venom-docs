@@ -2,7 +2,8 @@
 
 - [Introduction](#introduction)
 - [Defining Relationships](#defining-relationships)
-    - [Relationship Attributes and Relationship Objects](#relationship-attributes-and-relationship-objects)
+    - [Relationship Results and Relationship Objects](#relationship-attributes-and-relationship-objects)
+    - [Relationships as Class Attributes](#relationships-as-class-attributes)
     - [One to One / Has One](#one-to-one)
     - [One to Many / Has Many](#one-to-many)
     - [One to Many (Inverse) / Belongs To](#one-to-many-inverse)
@@ -54,24 +55,27 @@ Database tables are often related to one another. A blog post may have many comm
 <a name="defining-relationships"></a>
 ## Defining Relationships
 
-A relationship is a class attribute on a model. You declare it with the kind of relationship and the name of the related model, and VenomORM works out the keys from its conventions:
+A relationship is a method on a model, as in Laravel. The method returns `this.hasMany(...)`, `this.belongsTo(...)` or one of the other relationship builders, and VenomORM works out the keys from its conventions:
 
 ```python
-from venomorm import BelongsTo, HasMany, Model
+from venomorm import Model
 
 
 class Post(Model):
-    author = BelongsTo('User', foreignKey='user_id')
-    comments = HasMany('Comment')
+    def author(this):
+        return this.belongsTo('User', foreignKey='user_id')
+
+    def comments(this):
+        return this.hasMany('Comment')
 ```
 
 > [!NOTE]
-> In Laravel, a relationship is a method: `public function comments(): HasMany { return $this->hasMany(Comment::class); }`. In VenomORM it is a declaration, with no `def` to write. The related model is named by a string, so model files never need to import each other in a circle. The class is found when the relationship is first used.
+> Laravel writes `public function comments(): HasMany { return $this->hasMany(Comment::class); }`. VenomORM writes the same method in Python, with the same builder names and the same parameter names: `foreignKey`, `localKey`, `ownerKey` and the rest. The related model may be named by a string, so model files never need to import each other in a circle. The class is found when the relationship is first used.
 
 A related model may be named by its class name, `'Comment'`, by a dotted path, `'app.Models.Comment'`, or by the class itself.
 
 <a name="relationship-attributes-and-relationship-objects"></a>
-### Relationship Attributes and Relationship Objects
+### Relationship Results and Relationship Objects
 
 A relationship can be used in two ways, and the difference matters:
 
@@ -84,26 +88,58 @@ post.comments().where('approved', True).get()   # a query on the relationship
 post.comments().create({'body': 'Nice one'})    # create through the relationship
 ```
 
-`post.relation('comments')` is the explicit spelling of the relationship object. It never loads the results first, so prefer it when you only want to query or write through a relationship that is not loaded yet:
+`post.comments()` never loads the results first: it hands back the relationship straight away, so `post.comments().count()` runs one `count` query. It works for a singular relationship that is still empty too, so `user.profile().create({...})` creates the first profile.
+
+`post.relation('comments')` is another spelling of the relationship object, handy when the name is in a variable:
 
 ```python
 post.relation('comments').where('approved', True).count()
 ```
 
-> [!NOTE]
-> `post.comments()` works by reading `post.comments` first and then handing back the relationship it came from, so it runs the relationship's query once if the results were not loaded. For a singular relationship that is empty, such as an `author` that is `None`, there is nothing to call: use `post.relation('author')`.
+Constraints written inside the method belong to the relationship. They apply when you read it, eager load it, count it or filter by it:
+
+```python
+class Post(Model):
+    def approvedComments(this):
+        return this.hasMany('Comment').where('approved', True).latest()
+
+
+post.approvedComments                       # only approved comments, newest first
+Post.with_('approvedComments').get()        # the same constraint, eager loaded
+Post.withCount('approvedComments').get()    # approved_comments_count
+Post.has('approvedComments').get()          # posts with at least one approved comment
+```
+
+A method is a relationship when it takes only `this` and returns one of the builders. A method that ends the query, such as `return this.hasMany('Comment').count()`, is an ordinary method, and so is any method that takes arguments.
+
+<a name="relationships-as-class-attributes"></a>
+### Relationships as Class Attributes
+
+VenomORM also accepts a relationship written as a class attribute, which earlier releases used. It behaves exactly like the method form, and the two can be mixed on one model:
+
+```python
+from venomorm import BelongsTo, HasMany, Model
+
+
+class Post(Model):
+    author = BelongsTo('User', foreignKey='user_id')
+    comments = HasMany('Comment')
+```
+
+Each builder has a class of the same name: `this.hasMany(...)` is `HasMany(...)`, `this.belongsToMany(...)` is `BelongsToMany(...)`, and so on. New code should prefer methods, which is what `venom make:model` shows.
 
 <a name="one-to-one"></a>
 ### One to One / Has One
 
-A one-to-one relationship is a very basic relationship. For example, a `User` model might have one `Phone`. Declare it with `HasOne`:
+A one-to-one relationship is a very basic relationship. For example, a `User` model might have one `Phone`. Return `this.hasOne`:
 
 ```python
-from venomorm import HasOne, Model
+from venomorm import Model
 
 
 class User(Model):
-    phone = HasOne('Phone')
+    def phone(this):
+        return this.hasOne('Phone')
 ```
 
 Once the relationship is defined, read the related record as an attribute:
@@ -115,39 +151,44 @@ phone = User.find(1).phone
 VenomORM determines the foreign key from the parent model's name. Here, the `Phone` model is assumed to have a `user_id` column. To use another column, pass `foreignKey`:
 
 ```python
-phone = HasOne('Phone', foreignKey='foreign_key')
+def phone(this):
+    return this.hasOne('Phone', foreignKey='foreign_key')
 ```
 
 VenomORM also assumes the foreign key holds the parent's primary key, `id`. If the relationship should use another column of the parent, pass `localKey`:
 
 ```python
-phone = HasOne('Phone', foreignKey='foreign_key', localKey='local_key')
+def phone(this):
+    return this.hasOne('Phone', foreignKey='foreign_key', localKey='local_key')
 ```
 
 A `HasOne` with no matching row reads as `None`.
 
 #### Defining the Inverse of the Relationship
 
-To reach the `User` from the `Phone`, declare a `BelongsTo` on the `Phone` model:
+To reach the `User` from the `Phone`, define a `belongsTo` relationship on the `Phone` model:
 
 ```python
-from venomorm import BelongsTo, Model
+from venomorm import Model
 
 
 class Phone(Model):
-    user = BelongsTo('User')
+    def user(this):
+        return this.belongsTo('User')
 ```
 
-When you read `phone.user`, VenomORM finds the `User` whose `id` matches the phone's `user_id` column. The foreign key is the name of the relationship attribute followed by `_id`: an attribute named `user` reads `user_id`. If the column has another name, pass `foreignKey`:
+When you read `phone.user`, VenomORM finds the `User` whose `id` matches the phone's `user_id` column. The foreign key is the name of the relationship method followed by `_id`: a method named `user` reads `user_id`. If the column has another name, pass `foreignKey`:
 
 ```python
-user = BelongsTo('User', foreignKey='foreign_key')
+def user(this):
+    return this.belongsTo('User', foreignKey='foreign_key')
 ```
 
 If the parent model does not use `id` as its key, or you want to match another column, pass `ownerKey`:
 
 ```python
-user = BelongsTo('User', foreignKey='foreign_key', ownerKey='owner_key')
+def user(this):
+    return this.belongsTo('User', foreignKey='foreign_key', ownerKey='owner_key')
 ```
 
 <a name="one-to-many"></a>
@@ -156,11 +197,12 @@ user = BelongsTo('User', foreignKey='foreign_key', ownerKey='owner_key')
 A one-to-many relationship defines a parent with one or more children. For example, a blog post may have any number of comments:
 
 ```python
-from venomorm import HasMany, Model
+from venomorm import Model
 
 
 class Post(Model):
-    comments = HasMany('Comment')
+    def comments(this):
+        return this.hasMany('Comment')
 ```
 
 As with `HasOne`, the foreign key is the parent's snake case name followed by `_id`: here, `post_id` on the `comments` table.
@@ -187,7 +229,8 @@ comment = Post.find(1).comments() \
 `HasMany` takes `foreignKey` and `localKey` as `HasOne` does:
 
 ```python
-comments = HasMany('Comment', foreignKey='foreign_key', localKey='local_key')
+def comments(this):
+    return this.hasMany('Comment', foreignKey='foreign_key', localKey='local_key')
 ```
 
 <a name="one-to-many-inverse"></a>
@@ -196,11 +239,12 @@ comments = HasMany('Comment', foreignKey='foreign_key', localKey='local_key')
 Now that you can reach a post's comments, let's let a comment reach its post. The inverse of a `HasMany` is a `BelongsTo` on the child model:
 
 ```python
-from venomorm import BelongsTo, Model
+from venomorm import Model
 
 
 class Comment(Model):
-    post = BelongsTo('Post')
+    def post(this):
+        return this.belongsTo('Post')
 ```
 
 ```python
@@ -209,11 +253,12 @@ comment = Comment.find(1)
 return comment.post.title
 ```
 
-The relationship attribute may have a name of its own, as long as you name the column. A post's author is a `User`, kept in `posts.user_id`:
+The relationship method may have a name of its own, as long as you name the column. A post's author is a `User`, kept in `posts.user_id`:
 
 ```python
 class Post(Model):
-    author = BelongsTo('User', foreignKey='user_id')
+    def author(this):
+        return this.belongsTo('User', foreignKey='user_id')
 ```
 
 #### Default Models
@@ -222,16 +267,19 @@ class Post(Model):
 
 ```python
 class Post(Model):
-    author = BelongsTo('User', foreignKey='user_id').withDefault()
+    def author(this):
+        return this.belongsTo('User', foreignKey='user_id').withDefault()
 ```
 
 To fill the default model with attributes, pass a `dict`, or a callable that returns one. The callable receives the parent model when the relationship is read lazily, and `None` when it is eager loaded, so do not rely on its argument:
 
 ```python
 class Post(Model):
-    author = BelongsTo('User', foreignKey='user_id').withDefault({'name': 'Guest Author'})
+    def author(this):
+        return this.belongsTo('User', foreignKey='user_id').withDefault({'name': 'Guest Author'})
 
-    editor = BelongsTo('User', foreignKey='editor_id').withDefault(lambda post: {'name': 'Guest Editor'})
+    def editor(this):
+        return this.belongsTo('User', foreignKey='editor_id').withDefault(lambda post: {'name': 'Guest Editor'})
 ```
 
 The default attributes are mass assigned, so they must be [fillable](/docs/{{version}}/venomorm#mass-assignment) on the related model. The default model is never saved. `withDefault` on `HasOneThrough` is not supported.
@@ -243,26 +291,30 @@ Sometimes a model has many related models, and you want to retrieve the "latest"
 
 ```python
 class User(Model):
-    latestPost = HasOne('Post').latestOfMany()
+    def latestPost(this):
+        return this.hasOne('Post').latestOfMany()
 ```
 
 `oldestOfMany` retrieves the oldest:
 
 ```python
 class User(Model):
-    firstPost = HasOne('Post').oldestOfMany()
+    def firstPost(this):
+        return this.hasOne('Post').oldestOfMany()
 ```
 
 By default, both pick by the related model's key, which grows with every new row. Pass a column to pick by another one:
 
 ```python
-latestOrder = HasOne('Order').latestOfMany('created_at')
+def latestOrder(this):
+    return this.hasOne('Order').latestOfMany('created_at')
 ```
 
 `ofMany` picks the row with the largest (`'max'`) or smallest (`'min'`) value of any column. For example, a user's largest order:
 
 ```python
-largestOrder = HasOne('Order').ofMany('price', 'max')
+def largestOrder(this):
+    return this.hasOne('Order').ofMany('price', 'max')
 ```
 
 The row is chosen in SQL, for lazy and eager loading alike, and soft deleted rows are not considered.
@@ -288,14 +340,15 @@ owners
     car_id - integer
 ```
 
-Declare the relationship on the `Mechanic` model with `HasOneThrough`. The first argument is the final model you want to reach, and the second is the model in between:
+Define the relationship on the `Mechanic` model with `hasOneThrough`. The first argument is the final model you want to reach, and the second is the model in between:
 
 ```python
-from venomorm import HasOneThrough, Model
+from venomorm import Model
 
 
 class Mechanic(Model):
-    carOwner = HasOneThrough('Owner', 'Car')
+    def carOwner(this):
+        return this.hasOneThrough('Owner', 'Car')
 ```
 
 ```python
@@ -315,21 +368,23 @@ The usual foreign key conventions are used. To set the keys yourself, pass them 
 
 ```python
 class Mechanic(Model):
-    carOwner = HasOneThrough(
-        'Owner',
-        'Car',
-        firstKey='mechanic_id',      # Foreign key on the cars table...
-        secondKey='car_id',          # Foreign key on the owners table...
-        localKey='id',               # Local key on the mechanics table...
-        secondLocalKey='id',         # Local key on the cars table...
-    )
+    def carOwner(this):
+        return this.hasOneThrough(
+            'Owner',
+            'Car',
+            firstKey='mechanic_id',      # Foreign key on the cars table...
+            secondKey='car_id',          # Foreign key on the owners table...
+            localKey='id',               # Local key on the mechanics table...
+            secondLocalKey='id',         # Local key on the cars table...
+        )
 ```
 
 The keys also let a through relationship run the other way along a chain. A post's author profile goes from `posts.user_id` to `users.id` to `profiles.user_id`:
 
 ```python
 class Post(Model):
-    authorProfile = HasOneThrough('Profile', 'User', firstKey='id', localKey='user_id')
+    def authorProfile(this):
+        return this.hasOneThrough('Profile', 'User', firstKey='id', localKey='user_id')
 ```
 
 <a name="has-many-through"></a>
@@ -354,14 +409,16 @@ posts
 ```
 
 ```python
-from venomorm import HasMany, HasManyThrough, Model
+from venomorm import Model
 
 
 class Country(Model):
-    users = HasMany('User')
+    def users(this):
+        return this.hasMany('User')
 
     # countries -> users.country_id -> posts.user_id, in one query
-    posts = HasManyThrough('Post', 'User')
+    def posts(this):
+        return this.hasManyThrough('Post', 'User')
 ```
 
 Even though the `posts` table has no `country_id` column, `country.posts` reads them all, joining through `users`:
@@ -403,14 +460,15 @@ role_user
 
 #### Model Structure
 
-Declare the relationship with `BelongsToMany`:
+Define the relationship with `belongsToMany`:
 
 ```python
-from venomorm import BelongsToMany, Model
+from venomorm import Model
 
 
 class User(Model):
-    roles = BelongsToMany('Role')
+    def roles(this):
+        return this.belongsToMany('Role')
 ```
 
 ```python
@@ -428,10 +486,11 @@ Since every relationship is a query builder, you may constrain the query:
 roles = User.find(1).roles().orderBy('name').get()
 ```
 
-To use another name for the intermediate table, pass `table`. You may also name the keys: `foreignPivotKey` is the pivot column that points at the model you declare the relationship on, and `relatedPivotKey` the one that points at the related model. `parentKey` and `relatedKey` name the columns those keys hold, when they are not the primary keys:
+To use another name for the intermediate table, pass `table`. You may also name the keys: `foreignPivotKey` is the pivot column that points at the model you define the relationship on, and `relatedPivotKey` the one that points at the related model. `parentKey` and `relatedKey` name the columns those keys hold, when they are not the primary keys:
 
 ```python
-roles = BelongsToMany('Role', table='role_user', foreignPivotKey='user_id', relatedPivotKey='role_id')
+def roles(this):
+    return this.belongsToMany('Role', table='role_user', foreignPivotKey='user_id', relatedPivotKey='role_id')
 ```
 
 #### Defining the Inverse of the Relationship
@@ -440,7 +499,8 @@ The inverse is another `BelongsToMany`, on the related model:
 
 ```python
 class Role(Model):
-    users = BelongsToMany('User')
+    def users(this):
+        return this.belongsToMany('User')
 ```
 
 <a name="retrieving-intermediate-table-columns"></a>
@@ -458,14 +518,16 @@ for role in user.roles:
 By default, `pivot` holds only the two keys. If the intermediate table has more columns, list them with `withPivot`:
 
 ```python
-roles = BelongsToMany('Role').withPivot('active', 'created_by')
+def roles(this):
+    return this.belongsToMany('Role').withPivot('active', 'created_by')
 ```
 
 If you want VenomORM to maintain `created_at` and `updated_at` timestamps on the intermediate table, call `withTimestamps`. They are set when a row is attached, and read back into `pivot`:
 
 ```python
 class Post(Model):
-    categories = BelongsToMany('Category').withPivot('featured').withTimestamps()
+    def categories(this):
+        return this.belongsToMany('Category').withPivot('featured').withTimestamps()
 ```
 
 ```python
@@ -520,22 +582,25 @@ images
 #### Model Structure
 
 ```python
-from venomorm import Model, MorphOne, MorphTo
+from venomorm import Model
 
 
 class Image(Model):
-    imageable = MorphTo()
+    def imageable(this):
+        return this.morphTo()
 
 
 class Post(Model):
-    cover = MorphOne('Image', 'imageable')
+    def cover(this):
+        return this.morphOne('Image', 'imageable')
 
 
 class User(Model):
-    avatar = MorphOne('Image', 'imageable')
+    def avatar(this):
+        return this.morphOne('Image', 'imageable')
 ```
 
-`MorphOne` takes the related model and the morph name of its columns. `MorphTo` uses the name of its own attribute as the morph name, so `imageable = MorphTo()` reads `imageable_id` and `imageable_type`.
+`MorphOne` takes the related model and the morph name of its columns. `morphTo` uses the name of its method as the morph name, so `def imageable(this): return this.morphTo()` reads `imageable_id` and `imageable_type`.
 
 #### Retrieving the Relationship
 
@@ -551,14 +616,16 @@ imageable = Image.find(1).imageable   # a Post or a User
 
 #### Key Conventions
 
-To name the columns yourself, pass `type` and `id`, and `name` for `MorphTo`'s morph name when the attribute is called something else:
+To name the columns yourself, pass `type` and `id`, and `name` for `MorphTo`'s morph name when the method is called something else:
 
 ```python
 class Image(Model):
-    owner = MorphTo(name='imageable')
+    def owner(this):
+        return this.morphTo(name='imageable')
 
     # or, with columns that do not follow the convention
-    subject = MorphTo(type='subject_kind', id='subject_key')
+    def subject(this):
+        return this.morphTo(type='subject_kind', id='subject_key')
 ```
 
 <a name="one-to-many-polymorphic-relations"></a>
@@ -589,19 +656,22 @@ comments
 #### Model Structure
 
 ```python
-from venomorm import Model, MorphMany, MorphTo
+from venomorm import Model
 
 
 class Comment(Model):
-    commentable = MorphTo()
+    def commentable(this):
+        return this.morphTo()
 
 
 class Post(Model):
-    comments = MorphMany('Comment', 'commentable')
+    def comments(this):
+        return this.morphMany('Comment', 'commentable')
 
 
 class Video(Model):
-    comments = MorphMany('Comment', 'commentable')
+    def comments(this):
+        return this.morphMany('Comment', 'commentable')
 ```
 
 #### Retrieving the Relationship
@@ -622,9 +692,11 @@ A post and a video with the same id never see each other's comments, because the
 
 ```python
 class Post(Model):
-    latestComment = MorphOne('Comment', 'commentable').latestOfMany()
+    def latestComment(this):
+        return this.morphOne('Comment', 'commentable').latestOfMany()
 
-    oldestComment = MorphOne('Comment', 'commentable').oldestOfMany()
+    def oldestComment(this):
+        return this.morphOne('Comment', 'commentable').oldestOfMany()
 ```
 
 <a name="many-to-many-polymorphic-relations"></a>
@@ -655,31 +727,36 @@ taggables
 
 #### Model Structure
 
-Each model that can be tagged declares a `MorphToMany`. Its arguments are the related model and the morph name, and the intermediate table is the plural of the morph name, `taggables`:
+Each model that can be tagged defines a `morphToMany` relationship. Its arguments are the related model and the morph name, and the intermediate table is the plural of the morph name, `taggables`:
 
 ```python
-from venomorm import Model, MorphToMany
+from venomorm import Model
 
 
 class Post(Model):
-    tags = MorphToMany('Tag', 'taggable')
+    def tags(this):
+        return this.morphToMany('Tag', 'taggable')
 
 
 class Video(Model):
-    tags = MorphToMany('Tag', 'taggable')
+    def tags(this):
+        return this.morphToMany('Tag', 'taggable')
 ```
 
 #### Defining the Inverse of the Relationship
 
-On the `Tag` model, declare a `MorphedByMany` for each kind of parent:
+On the `Tag` model, define a `morphedByMany` relationship for each kind of parent:
 
 ```python
-from venomorm import Model, MorphedByMany
+from venomorm import Model
 
 
 class Tag(Model):
-    posts = MorphedByMany('Post', 'taggable')
-    videos = MorphedByMany('Video', 'taggable')
+    def posts(this):
+        return this.morphedByMany('Post', 'taggable')
+
+    def videos(this):
+        return this.morphedByMany('Video', 'taggable')
 ```
 
 #### Retrieving the Relationship
@@ -840,7 +917,7 @@ posts = Post.whereDoesntHave('comments', lambda query: query.where('content', 'l
 <a name="counting-related-models"></a>
 ## Counting Related Models
 
-Sometimes you want to count the related models of a relationship without loading them. `withCount` adds a `{relation}_count` attribute to each model:
+Sometimes you want to count the related models of a relationship without loading them. `withCount` adds a `{relation}_count` attribute to each model, with the relationship name in snake_case as in Laravel (`approvedComments` gives `approved_comments_count`):
 
 ```python
 from app.Models import Post
@@ -900,7 +977,8 @@ When you read a relationship as an attribute, it is "lazy loaded": the data is n
 
 ```python
 class Book(Model):
-    author = BelongsTo('Author')
+    def author(this):
+        return this.belongsTo('Author')
 ```
 
 Now retrieve all books and their authors:
@@ -964,8 +1042,11 @@ To always load some relationships with a model, list them in its `alwaysLoad` at
 class Book(Model):
     alwaysLoad = ['author']
 
-    author = BelongsTo('Author')
-    genre = BelongsTo('Genre')
+    def author(this):
+        return this.belongsTo('Author')
+
+    def genre(this):
+        return this.belongsTo('Genre')
 ```
 
 To leave one of them out for a single query, use `without`:

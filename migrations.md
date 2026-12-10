@@ -3,8 +3,8 @@
 - [Introduction](#introduction)
 - [Generating Migrations](#generating-migrations)
 - [Migration Structure](#migration-structure)
-    - [Declarative Migrations](#declarative-migrations)
     - [Migrations With up and down](#migrations-with-up-and-down)
+    - [Declarative Migrations](#declarative-migrations)
     - [Setting the Migration Connection](#setting-the-migration-connection)
     - [Migrations and Transactions](#migrations-and-transactions)
 - [Running Migrations](#running-migrations)
@@ -66,12 +66,60 @@ Migration names are written in snake_case. Two migrations may not share a name: 
 <a name="migration-structure"></a>
 ## Migration Structure
 
-A migration is a class that extends `venomorm.Migration`, one per file. Venom gives you two ways to write one. Both are first class, and you can mix them in one project.
+A migration is a class that extends `venomorm.Migration`, one per file, with an `up` method and a `down` method as in Laravel.
+
+<a name="migrations-with-up-and-down"></a>
+### Migrations With up and down
+
+A migration is written exactly as Laravel writes one, with an `up` method that applies the change and a `down` method that reverses it. Inside them you use the `Schema` facade. This is the migration `make:migration create_flights_table` writes, with two columns added:
+
+```python
+from venomorm import Migration, Schema
+
+
+class CreateFlightsTable(Migration):
+    def up(this):
+        """Run the migrations."""
+        with Schema.create('flights') as table:
+            table.id()
+            table.string('name')
+            table.string('airline')
+            table.timestamps()
+
+    def down(this):
+        """Reverse the migrations."""
+        Schema.dropIfExists('flights')
+```
+
+> [!NOTE]
+> Laravel passes a closure to `Schema::create('flights', function (Blueprint $table) { ... })`. In Venom, `with Schema.create('flights') as table:` gives you the `Blueprint`, and the table is created when the block ends. A callable works too, for code ported straight from Laravel: `Schema.create('flights', lambda table: (table.id(), table.string('name')))`.
+
+The same form changes existing tables, or touches several tables at once. `make:migration add_gate_to_flights --table=flights` writes one with `Schema.table` in both methods:
+
+```python
+from venomorm import Migration, Schema
+
+
+class AddCountryAndAuthorColumns(Migration):
+    def up(this):
+        with Schema.table('users') as table:
+            table.foreignId('country_id').nullable().index()
+
+        with Schema.table('posts') as table:
+            table.foreignId('user_id').nullable().index()
+
+    def down(this):
+        with Schema.table('posts') as table:
+            table.dropColumn('user_id')
+
+        with Schema.table('users') as table:
+            table.dropColumn('country_id')
+```
 
 <a name="declarative-migrations"></a>
 ### Declarative Migrations
 
-The Venom default describes the table as data. Set `create` to the name of the table and `columns` to its columns. This is the migration `make:migration create_flights_table` writes, with two columns added:
+Venom also runs a shorter form that describes the table as data, with no `up` or `down`. Set `create` to the name of the table and `columns` to its columns:
 
 ```python
 from venomorm import Migration
@@ -88,7 +136,7 @@ class CreateFlightsTable(Migration):
     ]
 ```
 
-A declarative migration knows how to reverse itself: rolling it back drops the table it created. There is no `up` or `down` to write.
+A declarative migration knows how to reverse itself: rolling it back drops the table it created. Earlier releases generated this form, and those migrations keep working. New migrations are generated with `up` and `down`, as in Laravel, and you can mix both forms in one project.
 
 `columns` may also be a `dict`. The key is the column name, so the helpers need no name of their own. For helpers that add several columns, such as `timestamps()` and `morphs()`, the key is a label (for `morphs`, the morph name):
 
@@ -138,68 +186,10 @@ columns = [
 ]
 ```
 
-<a name="migrations-with-up-and-down"></a>
-### Migrations With up and down
-
-You can also write a migration exactly as Laravel does, with an `up` method that applies the change and a `down` method that reverses it. Inside them you use the `Schema` facade:
-
-```python
-from venomorm import Migration, Schema
-
-
-class CreateFlightsTable(Migration):
-    def up(this):
-        """Run the migrations."""
-        with Schema.create('flights') as table:
-            table.id()
-            table.string('name')
-            table.string('airline')
-            table.timestamps()
-
-    def down(this):
-        """Reverse the migrations."""
-        Schema.dropIfExists('flights')
-```
-
-> [!NOTE]
-> Laravel passes a closure to `Schema::create('flights', function (Blueprint $table) { ... })`. In Venom, `with Schema.create('flights') as table:` gives you the `Blueprint`, and the table is created when the block ends. A callable works too, for code ported straight from Laravel: `Schema.create('flights', lambda table: (table.id(), table.string('name')))`.
-
-This form suits migrations that change existing tables, or touch several tables at once:
-
-```python
-from venomorm import Migration, Schema
-
-
-class AddCountryAndAuthorColumns(Migration):
-    def up(this):
-        with Schema.table('users') as table:
-            table.foreignId('country_id').nullable().index()
-
-        with Schema.table('posts') as table:
-            table.foreignId('user_id').nullable().index()
-
-    def down(this):
-        with Schema.table('posts') as table:
-            table.dropColumn('user_id')
-
-        with Schema.table('users') as table:
-            table.dropColumn('country_id')
-```
-
 <a name="setting-the-migration-connection"></a>
 ### Setting the Migration Connection
 
 If a migration works on a connection other than your default one, set its `connection` attribute:
-
-```python
-class CreateReportsTable(Migration):
-    connection = 'pgsql'
-
-    create = 'reports'
-    columns = [id(), string('title'), timestamps()]
-```
-
-A declarative migration uses that connection on its own. In an `up` or `down` method, use `this.schema()`, which is the `Schema` facade for the migration's connection:
 
 ```python
 class CreateReportsTable(Migration):
@@ -213,6 +203,8 @@ class CreateReportsTable(Migration):
     def down(this):
         this.schema().dropIfExists('reports')
 ```
+
+In `up` and `down`, `this.schema()` is the `Schema` facade for the migration's connection. A declarative migration uses the connection on its own.
 
 <a name="migrations-and-transactions"></a>
 ### Migrations and Transactions
