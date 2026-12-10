@@ -67,6 +67,7 @@
     - [Serialization](/docs/{{version}}/venomorm-serialization)
     - [Factories](/docs/{{version}}/venomorm-factories)
     - [Model Types](/docs/{{version}}/venomorm-types)
+    - [Outside Venom](/docs/{{version}}/venomorm-standalone)
 - ## Testing
     - [Getting Started](/docs/{{version}}/testing)
     - [HTTP Tests](/docs/{{version}}/http-tests)

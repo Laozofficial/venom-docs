@@ -4,6 +4,7 @@
 - [Basic Usage](#basic-usage)
     - [Paginating Query Builder Results](#paginating-query-builder-results)
     - [Paginating VenomORM Results](#paginating-venomorm-results)
+    - [Cursor Pagination](#cursor-pagination)
     - [Manually Creating a Paginator](#manually-creating-a-paginator)
     - [Customizing Pagination URLs](#customizing-pagination-urls)
 - [Displaying Pagination Results](#displaying-pagination-results)
@@ -12,6 +13,7 @@
     - [Converting Results to JSON](#converting-results-to-json)
 - [Paginator Instance Methods](#paginator-instance-methods)
 - [Simple Paginator Instance Methods](#simple-paginator-instance-methods)
+- [Cursor Paginator Instance Methods](#cursor-paginator-instance-methods)
 
 <a name="introduction"></a>
 ## Introduction
@@ -123,6 +125,89 @@ flights = Flight.paginate()   # 25 per page
 users = User.where('votes', '>', 100).simplePaginate(15)
 ```
 
+<a name="cursor-pagination"></a>
+### Cursor Pagination
+
+`paginate` and `simplePaginate` skip rows with an `offset`. Cursor pagination instead remembers where the last page ended and asks for "the rows after this one" with `where` clauses on the ordered columns. Deep pages stay as fast as the first, because the database never reads and throws away the rows before them, and rows inserted or deleted while someone pages through a list never shift a page. That makes it well suited to large tables and "load more" or infinite scrolling interfaces.
+
+`cursorPaginate` works on the query builder and on model queries. It returns a `CursorPaginator`:
+
+```python
+users = DB.table('users').orderBy('id').cursorPaginate(15)
+```
+
+The query must be ordered, because the cursor is made of the values of the ordered columns. On the query builder, `cursorPaginate` raises a `QueryException` when there is no `orderBy`. A model query with no ordering is ordered by its primary key for you, and uses the model's `perPage` when you give no page size:
+
+```python
+from app.Models import User
+
+users = User.where('active', True).cursorPaginate(15)   # ordered by users.id
+```
+
+You may order by several columns, in either direction. The cursor then holds a value for each:
+
+```python
+posts = Post.orderBy('published_at', 'desc').orderBy('id', 'desc').cursorPaginate(20)
+```
+
+Ordering by an alias from the select clause, such as `total` in `sum(amount) as total`, works too: the condition is written on the expression behind the alias.
+
+> [!WARNING]
+> The ordered columns, taken together, should be unique and never `NULL`, or rows that share a value can be skipped or repeated between pages. Add the primary key as the last ordering, as above, when the first column is not unique.
+
+The cursor itself travels in the query string, as in `?cursor=eyJpZCI6MTUsIl9wb2ludHNUb05leHRJdGVtcyI6dHJ1ZX0`. Inside a Venom application it is read from the request for you, and the paginator writes it into its next and previous links. The string is encoded exactly as Laravel encodes it, so a cursor from a Laravel API works with a Venom one and the other way around. A cursor that cannot be decoded is treated as no cursor, so a tampered link shows the first page instead of failing.
+
+Like `paginate`, `cursorPaginate` takes the columns to select as its second argument and the query string name as its third, `cursorName`:
+
+```python
+users = DB.table('users').orderBy('id').cursorPaginate(15, ['id', 'name'], cursorName='users_cursor')
+```
+
+Outside a request, pass the cursor yourself, either as a `Cursor` or as its encoded string:
+
+```python
+firstPage = DB.table('users').orderBy('id').cursorPaginate(15)
+
+secondPage = DB.table('users').orderBy('id').cursorPaginate(15, cursor=firstPage.nextCursor())
+
+thirdPage = DB.table('users').orderBy('id').cursorPaginate(15, cursor=secondPage.nextCursor().encode())
+```
+
+#### Cursor vs. Offset Pagination
+
+To see the difference, compare the SQL of the second page of a users list ordered by `id`, 15 per page:
+
+```sql
+-- Offset pagination
+select * from users order by id asc limit 15 offset 15;
+
+-- Cursor pagination
+select * from users where (id > 15) order by id asc limit 16;
+```
+
+The limit is one more than the page size: the extra row tells the paginator whether there is a next page, and it is not part of the results.
+
+Cursor pagination has limits too. It cannot jump to page 7 or show how many pages there are, only "next" and "previous". The cursor values must be plain values (strings, numbers, booleans, dates, decimals or enums); anything else raises a `ValueError` when the cursor is built.
+
+#### Converting Cursor Paginators to JSON
+
+A cursor paginator becomes JSON as the other paginators do. Return it from a route and Venom sends it; `toDict()` gives you the same structure in Python. The keys are Laravel's:
+
+```json
+{
+    "data": [
+        {"id": 1},
+        {"id": 2}
+    ],
+    "path": "http://localhost/users",
+    "per_page": 15,
+    "next_cursor": "eyJpZCI6MTUsIl9wb2ludHNUb05leHRJdGVtcyI6dHJ1ZX0",
+    "next_page_url": "http://localhost/users?cursor=eyJpZCI6MTUsIl9wb2ludHNUb05leHRJdGVtcyI6dHJ1ZX0",
+    "prev_cursor": null,
+    "prev_page_url": null
+}
+```
+
 <a name="manually-creating-a-paginator"></a>
 ### Manually Creating a Paginator
 
@@ -146,6 +231,26 @@ A `Paginator` corresponds to `simplePaginate`. It does not know the total. Inste
 items = Collection(allItems[(page - 1) * 10:page * 10 + 1])
 
 paginator = Paginator(items, 10, page, 'page', '/reports')
+```
+
+A `CursorPaginator` takes the items, the page size, the current `Cursor` (or `None` on the first page), the query string name, the names of the ordered columns its cursors are built from, and the path. As with `Paginator`, pass one item more than the page size when a next page exists:
+
+```python
+from venomorm import Cursor, CursorPaginator
+
+paginator = CursorPaginator(items, 10, Cursor({'id': 30}), 'cursor', ['id'], '/reports')
+```
+
+A `Cursor` holds the values of one row's ordered columns and whether it points at the rows after it or before it. `Cursor.fromEncoded(string)` decodes one from the query string, returning `None` for anything that is not a valid cursor, and `encode()` turns it back into a string:
+
+```python
+cursor = Cursor({'id': 15}, pointsToNextItems=True)
+
+cursor.encode()                 # 'eyJpZCI6MTUsIl9wb2ludHNUb05leHRJdGVtcyI6dHJ1ZX0'
+cursor.parameter('id')          # 15
+cursor.parameterNames()         # ['id']
+cursor.pointsToNextItems()      # True
+cursor.pointsToPreviousItems()  # False
 ```
 
 > [!NOTE]
@@ -369,6 +474,36 @@ A `Paginator`, which `simplePaginate` returns, gives you the same methods except
 | `paginator.appends(...)`, `withPath(...)`, `withQueryString()`, `through(...)` | As above. |
 | `paginator.toDict()` | The JSON structure, as a `dict`. |
 
+<a name="cursor-paginator-instance-methods"></a>
+## Cursor Paginator Instance Methods
+
+A `CursorPaginator`, which `cursorPaginate` returns, gives you these methods:
+
+| Method | Description |
+| --- | --- |
+| `paginator.count()` | The number of items on the current page. `len(paginator)` is the same. |
+| `paginator.cursor()` | The cursor of the current page, or `None` on the first page. |
+| `paginator.getCursorName()` | The query string name that holds the cursor. |
+| `paginator.getCollection()` | The items on the current page, as a collection. |
+| `paginator.hasPages()` | Whether there are enough items to split into several pages. |
+| `paginator.hasMorePages()` | Whether the data store has more items. |
+| `paginator.isEmpty()` | Whether the current page has no items. |
+| `paginator.isNotEmpty()` | Whether the current page has items. |
+| `paginator.nextCursor()` | The `Cursor` of the next page, or `None` on the last page. |
+| `paginator.nextPageUrl()` | The URL of the next page, or `None` on the last page. |
+| `paginator.onFirstPage()` | Whether the paginator is on the first page. |
+| `paginator.onLastPage()` | Whether the paginator is on the last page. |
+| `paginator.perPage` | The number of items shown per page. |
+| `paginator.previousCursor()` | The `Cursor` of the previous page, or `None` on the first page. |
+| `paginator.previousPageUrl()` | The URL of the previous page, or `None` on the first page. |
+| `paginator.url(cursor)` | The URL of a given cursor. |
+| `paginator.appends(key, value)` | Adds a value to the query string of every link. The cursor name itself is never added. |
+| `paginator.withPath(path)` | Changes the path of every link. `setPath` is an alias. |
+| `paginator.withQueryString()` | Keeps the current request's query string on every link. |
+| `paginator.withFragment(fragment)` | Adds a `#fragment` to every link. |
+| `paginator.through(callback)` | Transforms each item on the page. |
+| `paginator.toDict()` | The JSON structure, as a `dict`. `toArray()` is an alias, and `toJson()` returns it as a JSON string. |
+
 #### Using Paginators Outside Venom
 
 Inside a Venom application, VenomORM's service provider tells the paginators how to read the current request. If you use VenomORM on its own, give it the page, path and query string yourself with the three resolvers:
@@ -382,3 +517,11 @@ Paginator.queryStringResolver(lambda: dict(request.args))
 ```
 
 Pass `None` to any of them to go back to the defaults: page 1, path `/` and no query string.
+
+`cursorPaginate` asks the page resolver for the cursor, by its query string name, so the resolver above serves `?cursor=` too. To read the cursor some other way, give the cursor paginator its own resolver. It receives the cursor name and returns the encoded string, a `Cursor`, or `None`:
+
+```python
+from venomorm import CursorPaginator
+
+CursorPaginator.currentCursorResolver(lambda cursorName: request.headers.get('X-Cursor'))
+```

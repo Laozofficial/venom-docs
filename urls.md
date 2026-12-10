@@ -8,8 +8,12 @@
 - [URLs for Named Routes](#urls-for-named-routes)
     - [Models as Parameters](#models-as-parameters)
     - [Parameters the Route Does Not Have](#parameters-the-route-does-not-have)
+- [Signed URLs](#signed-urls)
+    - [Validating Signed Route Requests](#validating-signed-route-requests)
+    - [Responding to Invalid Signed Routes](#responding-to-invalid-signed-routes)
 - [URLs in Views](#urls-in-views)
 - [URLs for Files](#urls-for-files)
+- [Default Values](#default-values)
 
 <a name="introduction"></a>
 ## Introduction
@@ -57,8 +61,17 @@ Called with no arguments, `url()` returns the application's base URL:
 url()   # 'https://example.com'
 ```
 
+As in Laravel, the value `url()` returns also gives you the URL generator's methods: `to`, `route`, `asset`, `current`, `full`, `previous` and `root`:
+
+```python
+url().current()        # the current URL without the query string
+url().full()           # the current URL with the query string
+url().previous()       # the previous URL
+url().to('posts')      # 'https://example.com/posts'
+```
+
 > [!NOTE]
-> Laravel's `url()` with no arguments returns a URL generator with methods such as `current()` and `previous()`. Venom's returns the base URL as a string, so code written for earlier releases keeps working. The generator is [`ctx.Url`](/docs/{{version}}/ctx#ctx-url), with `to`, `route`, `asset`, `current`, `full`, `previous` and `root`.
+> The value is still a plain string, so code that used `url()` as the base URL keeps working. The same generator is available as the `URL` class (`from venom import URL`) and as [`ctx.Url`](/docs/{{version}}/ctx#ctx-url) in an action.
 
 <a name="accessing-the-current-url"></a>
 ### Accessing the Current URL
@@ -101,8 +114,20 @@ current = request.fullUrl() if request is not None else None
 On `web` routes, the session remembers the last full page the user visited with `GET`. That is what [`back()`](/docs/{{version}}/responses#redirecting-back) redirects to, and you can read it yourself:
 
 ```python
-previous = request.session().previousUrl()
+from venom import URL, url
+
+previous = url().previous()
+
+previous = URL.previous()
 ```
+
+When the session has no previous page, `previous` falls back to the request's `Referer` header, and then to the URL of the path you pass, or the base URL when you pass none:
+
+```python
+url().previous('/dashboard')   # 'https://example.com/dashboard' when nothing came before
+```
+
+The session also offers the raw value: `request.session().previousUrl()`.
 
 <a name="urls-for-named-routes"></a>
 ## URLs for Named Routes
@@ -149,11 +174,13 @@ You will often be generating URLs using the route key (typically the primary key
 route('post.show', post)   # '/post/7'
 ```
 
-The key is the model's `getRouteKey()`, which is its `id` unless the model's `getRouteKeyName()` [names another column](/docs/{{version}}/routing#customizing-the-key), such as a slug. Inside a dict, pass the key itself:
+The key is the model's `getRouteKey()`, which is its `id` unless the model's `getRouteKeyName()` [names another column](/docs/{{version}}/routing#customizing-the-key), such as a slug. Models may also be values inside a dict:
 
 ```python
-route('comment.show', {'post': post.id, 'comment': comment.id})
+route('comment.show', {'post': post, 'comment': comment})
 ```
+
+When the route names a binding column, such as `/posts/{post:slug}`, the model's value for that column fills the parameter instead of its key.
 
 <a name="parameters-the-route-does-not-have"></a>
 ### Parameters the Route Does Not Have
@@ -184,6 +211,103 @@ route('tags.show', {'tag': quote('rock & roll')})
 ```
 
 [Typed parameters](/docs/{{version}}/routing#parameter-types) such as `{id:int}` are filled by their name too: `route('users.find', {'id': 5})` gives `/users/5` for a `/users/{id:int}` route.
+
+A route in a [subdomain group](/docs/{{version}}/routing#route-group-subdomain-routing) is the exception to the "path only" rule: its URL needs the host, so `route` returns an absolute URL for it.
+
+<a name="signed-urls"></a>
+## Signed URLs
+
+Venom allows you to easily create "signed" URLs to named routes. These URLs have a "signature" hash appended to the query string which allows Venom to verify that the URL has not been modified since it was created. Signed URLs are especially useful for routes that are publicly accessible yet need a layer of protection against URL manipulation.
+
+For example, you might use signed URLs to implement a public "unsubscribe" link that is emailed to your customers. To create a signed URL to a named route, use the `signedRoute` method of the `URL` class:
+
+```python
+from venom import URL
+
+URL.signedRoute('unsubscribe', {'user': 1})
+```
+
+The signature is an HMAC of the whole URL made with your [application key](/docs/{{version}}/configuration#the-application-key), so changing any part of the URL, or the key, makes it invalid. `signature` and `expires` are reserved: passing either as a parameter raises a `ValueError`.
+
+A signed URL is absolute by default, built from the host of the current request (or `APP_URL` outside a request). You may exclude the domain from the signed URL hash by providing `absolute=False` to the `signedRoute` method:
+
+```python
+URL.signedRoute('unsubscribe', {'user': 1}, absolute=False)
+```
+
+If you would like to generate a temporary signed route URL that expires after a specified amount of time, you may use the `temporarySignedRoute` method. When Venom validates a temporary signed route URL, it will ensure that the expiration timestamp that is encoded into the signed URL has not elapsed. The expiration may be a number of seconds from now, a `timedelta`, or a `datetime`:
+
+```python
+from datetime import timedelta
+
+URL.temporarySignedRoute('unsubscribe', timedelta(minutes=30), {'user': 1})
+
+URL.temporarySignedRoute('unsubscribe', 1800, {'user': 1})
+```
+
+<a name="validating-signed-route-requests"></a>
+### Validating Signed Route Requests
+
+To verify that an incoming request has a valid signature, you should call the `hasValidSignature` method on the incoming request:
+
+```python
+from venom import Route, abort, ctx
+
+
+@Route.get('/unsubscribe/{user}').name('unsubscribe')
+def unsubscribe(request: ctx.Request, user):
+    if not request.hasValidSignature():
+        abort(401)
+
+    # ...
+```
+
+`hasValidSignature` is `False` when the signature is missing or wrong, and when a temporary URL has expired. For a URL signed with `absolute=False`, call `request.hasValidRelativeSignature()`. Sometimes, you may need to allow your application's frontend to append data to a signed URL. You may name query parameters that should be ignored when validating the signature with the `ignoreQuery` argument:
+
+```python
+if not request.hasValidSignature(ignoreQuery=['page', 'order']):
+    abort(401)
+```
+
+`URL.hasValidSignature()` checks the current request the same way, from code that has no request in hand.
+
+Instead of validating signed URLs using the incoming request instance, you may assign the `signed` [middleware](/docs/{{version}}/middleware) to the route. If the incoming request does not have a valid signature, the middleware will automatically return a `403` HTTP response:
+
+```python
+Route.post('/unsubscribe/{user}', [UnsubscribeController, 'store']).name('unsubscribe').middleware('signed')
+```
+
+If your signed URLs do not include the domain in the URL hash, you should provide the `relative` argument to the middleware:
+
+```python
+Route.post('/unsubscribe/{user}', [UnsubscribeController, 'store']).name('unsubscribe').middleware('signed:relative')
+```
+
+Query parameters the `signed` middleware should always ignore, such as tracking tags an email service adds to links, are listed in `bootstrap/app.py`. The names must match exactly:
+
+```python
+app = Application.configure(basePath).withMiddleware(
+    lambda middleware: middleware.validateSignatures(exclude=['utm_source', 'utm_campaign'])).create()
+```
+
+<a name="responding-to-invalid-signed-routes"></a>
+### Responding to Invalid Signed Routes
+
+When someone visits a signed URL that has expired or been changed, the `signed` middleware raises an `InvalidSignatureException`, which renders as a generic error page for the `403` HTTP status code. However, you can customize this behavior by defining a custom "render" function for the `InvalidSignatureException` exception in your application's `bootstrap/app.py` file:
+
+```python
+from venom import InvalidSignatureException, response
+
+
+def renderInvalidSignature(error: InvalidSignatureException, request):
+    return response().view('errors.link-expired', {}, 403)
+
+
+app = Application.configure(basePath).withExceptions(
+    lambda exceptions: exceptions.render(renderInvalidSignature)).create()
+```
+
+The [error handling documentation](/docs/{{version}}/errors#rendering-exceptions) explains render callbacks.
 
 <a name="urls-in-views"></a>
 ## URLs in Views
@@ -220,5 +344,35 @@ Storage.disk('public').url('avatars/ada.png')   # 'http://localhost:8000/storage
 Storage.disk('s3').temporaryUrl('reports/q4.pdf', 300)   # valid for five minutes
 ```
 
-> [!NOTE]
-> Laravel's signed route URLs (`URL::signedRoute`) and URL defaults are not available in Venom yet.
+<a name="default-values"></a>
+## Default Values
+
+For some applications, you may wish to specify request-wide default values for certain URL parameters. For example, imagine many of your routes define a `{locale}` parameter:
+
+```python
+Route.get('/{locale}/posts', [PostController, 'index']).name('post.index')
+```
+
+It is cumbersome to always pass the `locale` every time you call the `route` helper. So, you may use the `URL.defaults` method to define a default value for this parameter that will always be applied:
+
+```python
+from venom import URL
+
+URL.defaults({'locale': 'en'})
+
+route('post.index')                   # '/en/posts'
+route('post.index', {'locale': 'fr'})   # '/fr/posts'
+```
+
+A value you pass to `route` always wins over the default.
+
+> [!WARNING]
+> Venom keeps these defaults for the whole process, not for one request. Set them where every request shares them, such as the `boot` method of a service provider, rather than per user in a middleware.
+
+A single route can carry its own default with the `defaults` method. It is used when you generate that route's URL without the parameter:
+
+```python
+Route.get('/{locale}/docs', [DocsController, 'index']).name('docs').defaults('locale', 'en')
+
+route('docs')   # '/en/docs'
+```

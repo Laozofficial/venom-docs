@@ -3,9 +3,13 @@
 - [Introduction](#introduction)
     - [When Fakes Are Reset](#when-fakes-are-reset)
 - [Mocking Objects](#mocking-objects)
+    - [Partial Mocks](#partial-mocks)
+    - [Spies](#spies)
+    - [Using unittest.mock Directly](#using-unittest-mock-directly)
 - [Bus Fake](#bus-fake)
     - [Faking a Subset of Jobs](#faking-a-subset-of-bus-jobs)
     - [Job Chains](#bus-job-chains)
+    - [Job Batches](#bus-job-batches)
 - [Event Fake](#event-fake)
     - [Faking a Subset of Events](#faking-a-subset-of-events)
     - [Scoped Event Fakes](#scoped-event-fakes)
@@ -18,6 +22,7 @@
 - [Queue Fake](#queue-fake)
     - [Job Chains](#queue-job-chains)
 - [Storage Fake](#storage-fake)
+- [Interacting With Time](#interacting-with-time)
 
 <a name="introduction"></a>
 ## Introduction
@@ -76,10 +81,82 @@ Mail.restore()
 <a name="mocking-objects"></a>
 ## Mocking Objects
 
-When you need to replace one of your own objects with a stand-in, use Python's standard
-`unittest.mock` module. Laravel's `this.mock()`, `this.partialMock()` and `this.spy()` helpers,
-which wrap Mockery and the service container, do not exist in Venom; `unittest.mock.patch`
-covers the same ground.
+When you need to replace one of your own classes with a stand-in for a test, use the `mock`
+method of your test case. Give it the class (or its dotted path as a string) and, optionally, a
+function that sets the mock up. From then on, building the class anywhere in your application
+returns the mock instead of a real instance:
+
+```python
+from venom.testing import TestCase
+from app.Services.PaymentGateway import PaymentGateway
+
+
+class ChargeTest(TestCase):
+    def test_the_charge_route_uses_the_gateway(this):
+        this.mock(PaymentGateway, lambda mock: setattr(mock.charge, 'return_value', 'mocked'))
+
+        this.getJson('/charge').assertJson({'charged': 'mocked'})
+```
+
+The mock is a standard `unittest.mock.MagicMock`, limited to the attributes the real class has,
+and `mock` returns it, so you may also set it up and check its calls with the usual `unittest.mock`
+methods:
+
+```python
+gateway = this.mock(PaymentGateway)
+gateway.charge.return_value = 'mocked'
+
+this.getJson('/charge')
+
+gateway.charge.assert_called_once_with(500)
+```
+
+The swap is undone when the test ends.
+
+> [!NOTE]
+> Laravel's `mock` swaps a binding in the service container. Python code usually builds its
+> objects directly (`PaymentGateway()`), so Venom's `mock` replaces the class, for the length of
+> the test, in every loaded module that imported it, with a factory that returns the mock.
+
+<a name="partial-mocks"></a>
+### Partial Mocks
+
+When you only need to change a few methods and let the rest run for real, use `partialMock`. It
+wraps a real instance of the class: methods you give a return value are mocked, the others call
+through to the real implementation:
+
+```python
+partial = this.partialMock('app.Services.PaymentGateway.PaymentGateway')
+partial.charge.return_value = 'partial'
+
+partial.refund(3)   # runs the real refund method
+
+this.getJson('/charge').assertJson({'charged': 'partial'})
+
+partial.charge.assert_called_once_with(500)
+```
+
+<a name="spies"></a>
+### Spies
+
+`spy` gives a mock to make assertions about after the code under test has run, instead of setting
+expectations up front. It records every call made to it:
+
+```python
+from app.Services.PaymentGateway import PaymentGateway
+
+spy = this.spy(PaymentGateway)
+
+this.post('/orders/1/refund')
+
+spy.refund.assert_called_once()
+```
+
+<a name="using-unittest-mock-directly"></a>
+### Using unittest.mock Directly
+
+Python's standard `unittest.mock` module is always there too. `patch` replaces an attribute for
+the length of a `with` block and puts the original back afterwards:
 
 ```python
 from unittest import mock
@@ -95,9 +172,7 @@ class WeatherTest(TestCase):
         forecast.assert_called_once()
 ```
 
-`patch` replaces the attribute for the length of the `with` block and puts the original back
-afterwards. Name the attribute where your code looks it up, which is usually the module that
-imports it.
+Name the attribute where your code looks it up, which is usually the module that imports it.
 
 <a name="bus-fake"></a>
 ## Bus Fake
@@ -206,6 +281,33 @@ after it:
 
 ```python
 Bus.assertDispatchedWithoutChain(ShipOrder)
+```
+
+<a name="bus-job-batches"></a>
+### Job Batches
+
+With the bus faked, a [batch of jobs](/docs/{{version}}/queues#job-batching) is recorded instead of
+run. Call `assertBatched` on the facade (or on the fake `Bus.fake()` returns). The function you give
+receives each pending batch, with its `jobs`, its `batchName` and its `options` (such as the
+`queue` it goes to), and returns whether it is the batch you expect:
+
+```python
+from venom import Bus
+
+Bus.fake()
+
+# ...
+
+Bus.assertBatched(lambda batch: batch.batchName == 'Import CSV' and len(batch.jobs) == 10)
+```
+
+`assertBatchCount` asserts how many batches were dispatched, and `assertNothingBatched` that none
+were:
+
+```python
+fake.assertBatchCount(3)
+
+fake.assertNothingBatched()
 ```
 
 <a name="event-fake"></a>
@@ -830,3 +932,56 @@ Storage.fake('public', {'url': '/files'})
 > [!NOTE]
 > The disk assertions are methods of every disk, not only fakes, so you may use them on a real
 > local disk too.
+
+<a name="interacting-with-time"></a>
+## Interacting With Time
+
+When testing, you may occasionally need to change the time returned by `Carbon.now()` and the
+`now` helper. Your test case can move the clock and freeze it. The time is put back at the end of
+every test:
+
+```python
+from venom import Carbon
+
+
+def test_time_can_be_manipulated(this):
+    # Travel into the future...
+    this.travel(5).milliseconds()
+    this.travel(5).seconds()
+    this.travel(5).minutes()
+    this.travel(5).hours()
+    this.travel(5).days()
+    this.travel(5).weeks()
+    this.travel(5).years()
+
+    # Travel into the past...
+    this.travel(-5).hours()
+
+    # Travel to an explicit time...
+    this.travelTo(Carbon.now().subHours(6))
+
+    # Return back to the present time...
+    this.travelBack()
+```
+
+Each call freezes the clock at the new time, so it does not move on while the test runs.
+
+You may also give `travelTo` a function. The clock is moved for the length of the call only, and
+the function receives the frozen time when it takes an argument. Its return value is returned:
+
+```python
+year = this.travelTo(Carbon.parse('2030-06-01'), lambda now: now.year)
+```
+
+`freezeTime` freezes the clock at the current time, and `freezeSecond` at the start of the current
+second. Both accept a function in the same way:
+
+```python
+this.freezeTime(lambda: this.post('/orders'))
+
+this.freezeSecond()
+```
+
+> [!NOTE]
+> These helpers move Venom's `Carbon` clock. Code that calls Python's `datetime.now()` directly
+> is not affected.

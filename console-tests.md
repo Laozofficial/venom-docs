@@ -1,6 +1,10 @@
 # Console Tests
 
 - [Introduction](#introduction)
+- [Success / Failure Expectations](#success-failure-expectations)
+- [Input / Output Expectations](#input-output-expectations)
+    - [Confirmation Expectations](#confirmation-expectations)
+    - [Reading the Output](#reading-the-output)
 - [Running a Command in a Test](#running-a-command-in-a-test)
     - [Capturing Output](#capturing-output)
     - [Exit Codes](#exit-codes)
@@ -17,11 +21,110 @@ In addition to simplifying HTTP testing, Venom lets you test your application's
 [custom console commands](/docs/{{version}}/console): run a command by name, read what it printed,
 and check the exit code it returned.
 
+<a name="success-failure-expectations"></a>
+## Success / Failure Expectations
+
+To start, let's explore how to make assertions regarding a command's exit code. To accomplish
+this, use the `artisan` method of your test case to run the command, then `assertExitCode` to
+assert that the command finished with a given exit code:
+
+```python
+from venom.testing import TestCase
+
+
+class InspireCommandTest(TestCase):
+    def test_console_command(this):
+        this.artisan('inspire').assertExitCode(0)
+```
+
+The second argument of `artisan` takes the command's arguments and options, written the same way
+as for [`Artisan.call`](/docs/{{version}}/console#calling-commands-from-your-code): a dict, where
+keys starting with `-` are options, or a list of strings as typed. The whole command line may also
+be given as one string:
+
+```python
+this.artisan('mail:send', {'user': 1, '--queue': 'default'}).assertExitCode(0)
+this.artisan('mail:send 1 --queue=default').assertExitCode(0)
+```
+
+`assertSuccessful` (or `assertOk`) asserts an exit code of `0`, and `assertFailed` asserts any
+other code. An unknown command counts as a failure, as it does in the terminal:
+
+```python
+this.artisan('inspire').assertSuccessful()
+
+this.artisan('no-such-command').assertFailed()
+```
+
+<a name="input-output-expectations"></a>
+## Input / Output Expectations
+
+Venom lets you answer a command's questions from the test, with `expectsQuestion`, and check
+what it prints, with `expectsOutput`. Given this command:
+
+```python
+# routes/console.py
+from venom import Artisan
+
+
+@Artisan.command('question')
+def question(command):
+    name = command.ask('What is your name?')
+    language = command.choice('Which language do you prefer?', ['Python', 'Ruby', 'PHP'])
+    command.line(f'Your name is {name} and you prefer {language}.')
+```
+
+You may test it like this:
+
+```python
+def test_console_command(this):
+    this.artisan('question')         .expectsQuestion('What is your name?', 'Taylor Otwell')         .expectsChoice('Which language do you prefer?', 'Python', ['Python', 'Ruby', 'PHP'])         .expectsOutput('Your name is Taylor Otwell and you prefer Python.')         .doesntExpectOutput('Your name is Taylor Otwell and you prefer Ruby.')         .assertExitCode(0)
+```
+
+A question is matched by its exact text, and its answer is returned to the command as if the
+user had typed it. The test fails when the command asks a question you did not expect, or when a
+question you expected is never asked. `expectsQuestion` answers every kind of prompt: `ask`,
+`secret`, `anticipate`, `confirm` and `choice`. `expectsChoice` is the same, for readability; its
+list of choices is accepted but not checked. For a `choice` with `multiple=True`, answer with a
+list.
+
+`expectsOutput` and `doesntExpectOutput` compare whole lines of output. To check for a piece of
+a line, use `expectsOutputToContain`:
+
+```python
+this.artisan('question')     .expectsQuestion('What is your name?', 'Taylor Otwell')     .expectsQuestion('Which language do you prefer?', 'Python')     .expectsOutputToContain('Taylor Otwell')     .assertExitCode(0)
+```
+
+The command runs when you call the first assertion (`assertExitCode`, `assertSuccessful`,
+`assertOk` or `assertFailed`). A chain without one still runs, and its expectations are still
+checked, when the test ends.
+
+<a name="confirmation-expectations"></a>
+### Confirmation Expectations
+
+When the command asks a yes or no question with `confirm`, use `expectsConfirmation`. The answer
+is `'yes'` or `'no'` (or `True` or `False`), and it defaults to `'no'`:
+
+```python
+this.artisan('module:import')     .expectsConfirmation('Do you really wish to run this command?', 'no')     .assertExitCode(1)
+```
+
+<a name="reading-the-output"></a>
+### Reading the Output
+
+`output` runs the command, checks its expectations and returns everything it printed, the
+questions it asked included, for assertions of your own:
+
+```python
+output = this.artisan('greet')     .expectsQuestion('What is your name?', 'Bo')     .expectsQuestion('Shout?', False)     .output()
+
+this.assertIn('Hello Bo', output)
+```
+
 > [!NOTE]
-> Laravel's `this.artisan('inspire')` helper, with `assertExitCode`, `expectsOutput`,
-> `expectsQuestion` and `expectsConfirmation`, does not exist in Venom yet. This page shows how
-> to test commands with the console application itself, which gives you the same checks: the exit
-> code is the return value, and the output is a string you assert on.
+> The rest of this page shows the lower-level way to test commands: running them on the console
+> application yourself and reading its output streams. It is useful when you want the error stream
+> on its own, or a command class run without the application.
 
 <a name="running-a-command-in-a-test"></a>
 ## Running a Command in a Test
@@ -76,8 +179,8 @@ def test_the_command_reports_on_the_right_stream(this):
     this.assertEqual(errors.getvalue(), '')
 ```
 
-Laravel's `expectsOutput` and `doesntExpectOutput` become `assertIn` and `assertNotIn` on the
-captured text:
+With the console application, Laravel's `expectsOutput` and `doesntExpectOutput` become
+`assertIn` and `assertNotIn` on the captured text:
 
 ```python
 output = stream.getvalue()
@@ -90,8 +193,8 @@ this.assertNotIn('Traceback', output)
 ### Exit Codes
 
 Both `run` and `call` return the command's exit code. A `handle` method that returns nothing exits
-with `0`; one that returns a number exits with that number. Laravel's `assertExitCode(0)`,
-`assertSuccessful()` and `assertFailed()` become a comparison:
+with `0`; one that returns a number exits with that number. With the console application,
+`assertExitCode(0)`, `assertSuccessful()` and `assertFailed()` become a comparison:
 
 ```python
 this.assertEqual(application.run(['inspire']), 0)  # assertSuccessful

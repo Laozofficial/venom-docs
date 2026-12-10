@@ -29,6 +29,39 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-6"></a>
+### venom-orm 0.0.6
+
+Released December 10, 2026, with Venom 0.0.11. VenomORM stands on its own: everything below works
+in Flask, FastAPI, Django or a script.
+
+- **The `venomorm` command**: migrations, seeding, `schema:dump`, `db:show`, `db:table`,
+  `model:show`, `model:prune`, `model:types` and the generators, without Venom. See
+  [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone#migrations-and-the-venomorm-command).
+- **Connections** are per thread and reconnect after a dropped connection; `DB.listen`,
+  `DB.afterCommit`, `DB.disconnect`. See [database](/docs/{{version}}/database).
+- **Models**: strict mode, `GlobalScope` classes, `HasUuids`, `HasVersion4Uuids` and `HasUlids`,
+  `Prunable` and `MassPrunable`, `withoutEvents` and the quiet methods, `touches`, `append()`. See
+  [VenomORM](/docs/{{version}}/venomorm).
+- **Casts**: Enum classes, `CastsAttributes` classes, `Castable`, `AsCollection`, `AsArrayObject`,
+  `AsEnumCollection`, `encrypted` and `hashed` casts, `withCasts`. See
+  [mutators and casts](/docs/{{version}}/venomorm-mutators).
+- **Relationships**: `withCount`, `withSum`, `withExists` and the other aggregates,
+  `whereRelation`, `withWhereHas`, `whereBelongsTo`, the morph queries, per-parent eager load limits,
+  pivot models with `using()`, `as_()`, the `wherePivot` family and `withPivotValue`. See
+  [relationships](/docs/{{version}}/venomorm-relationships).
+- **Query builder**: JSON paths, full text search, date conditions, `whereAny`/`whereAll`,
+  subqueries and lateral joins, `sole`, `explain`, `toRawSql`, streaming with `lazyById` and
+  `cursor`, and cursor pagination. See [queries](/docs/{{version}}/queries).
+- **Schema**: timezone, ULID and spatial columns, generated columns, full text indexes, schema
+  introspection, and on SQLite `change()` and later foreign keys now rebuild the table. See
+  [migrations](/docs/{{version}}/migrations).
+- **Seeders**: `callWith`, `callOnce` and `WithoutModelEvents`. See [seeding](/docs/{{version}}/seeding).
+
+```shell
+pip install --upgrade "venom-orm>=0.0.6,<0.1"
+```
+
 <a name="venom-orm-0-0-5"></a>
 ### venom-orm 0.0.5
 

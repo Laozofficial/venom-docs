@@ -4,6 +4,9 @@
 - [Writing Seeders](#writing-seeders)
     - [Using Model Factories](#using-model-factories)
     - [Calling Additional Seeders](#calling-additional-seeders)
+    - [Passing Parameters to Seeders](#passing-parameters-to-seeders)
+    - [Calling a Seeder Once](#calling-a-seeder-once)
+    - [Muting Model Events](#muting-model-events)
     - [Writing Output](#writing-output)
 - [Running Seeders](#running-seeders)
     - [Seeding While Migrating](#seeding-while-migrating)
@@ -151,11 +154,71 @@ class DatabaseSeeder(Seeder):
 
 `this.call(UserSeeder, PostSeeder)` works the same way. Each seeder `call` runs is created fresh and receives the running command, so it can [write output](#writing-output) too. When the seeders run from the console, each one is announced as `Seeding: UserSeeder` and then `Seeded:  UserSeeder`.
 
-`callSilent` runs seeders without those lines, and without passing the command along:
+`callSilent` runs seeders without those lines. The called seeders still receive the command, so anything they write themselves is still shown:
 
 ```python
 this.callSilent(UserSeeder)
 ```
+
+<a name="passing-parameters-to-seeders"></a>
+### Passing Parameters to Seeders
+
+A seeder's `run` method may take arguments. `callWith` runs one seeder, or a list of them, and passes a dict of keyword arguments to each `run`:
+
+```python
+class UserSeeder(Seeder):
+    @public
+    def run(this, count=10):
+        User.factory().count(count).create()
+
+
+class DatabaseSeeder(Seeder):
+    @public
+    def run(this):
+        this.callWith(UserSeeder, {'count': 50})
+```
+
+`call`, `callOnce` and `callSilent` take the same dict as a `parameters` keyword argument:
+
+```python
+this.call(UserSeeder, PostSeeder, parameters={'count': 5})
+
+this.callSilent(UserSeeder, parameters={'count': 5})
+```
+
+<a name="calling-a-seeder-once"></a>
+### Calling a Seeder Once
+
+Several seeders may depend on the same lookup data. `callOnce` runs a seeder only the first time it is asked for, so each of them can ask for it safely:
+
+```python
+class PostSeeder(Seeder):
+    @public
+    def run(this):
+        this.callOnce(LookupSeeder)
+
+        Post.factory().count(20).create()
+```
+
+`callOnce` accepts one class or a list, and an optional dict of parameters as its second argument. VenomORM remembers which seeders ran through `callOnce` for as long as the Python process lives. A long-running process that seeds more than once, such as a test suite, can clear that memory with `Seeder.forgetCalledOnce()`.
+
+<a name="muting-model-events"></a>
+### Muting Model Events
+
+While seeding, you may not want your models to fire their [events](/docs/{{version}}/venomorm#events), for example an observer that sends a welcome email for every user a factory creates. Add the `WithoutModelEvents` mixin to the seeder, as Laravel's trait of the same name, and no model event fires while it runs, including in the seeders it calls:
+
+```python
+from venom import public
+from venomorm import Seeder, WithoutModelEvents
+
+
+class DatabaseSeeder(Seeder, WithoutModelEvents):
+    @public
+    def run(this):
+        this.call(UserSeeder, PostSeeder)
+```
+
+The events are muted when the seeder is run by `db:seed`, `migrate --seed` or `call`, which all call the seeder object itself. Calling its `run` method directly skips the mixin, so in your own code run the seeder as `DatabaseSeeder()()`.
 
 <a name="writing-output"></a>
 ### Writing Output
@@ -193,6 +256,14 @@ venom db:seed --class=database.seeders.demo.DemoSeeder
 
 When the seeder cannot be found, the command says which file it expected and how to create it with `make:seeder`.
 
+The `--database` option seeds another connection: the seeders run with it as the default connection. When `APP_ENV` is `production`, the command asks before it runs, and the `--force` option skips the question:
+
+```shell
+venom db:seed --database=pgsql
+
+venom db:seed --force
+```
+
 <a name="seeding-while-migrating"></a>
 ### Seeding While Migrating
 
@@ -222,7 +293,7 @@ LookupSeeder().run()
 <a name="seeding-outside-venom"></a>
 ## Seeding Outside Venom
 
-A seeder is a plain class, so you can run one anywhere VenomORM is configured: create it and call `run`. `call` works the same way without the console; nothing is printed because `command` is `None`:
+A seeder is a plain class, so you can run one anywhere VenomORM is configured: create it and call it. `call` works the same way without the console; nothing is printed because `command` is `None`:
 
 ```python
 from venomorm import DB
@@ -231,5 +302,7 @@ from database.seeders.DatabaseSeeder import DatabaseSeeder
 
 DB.configure({'default': 'sqlite', 'connections': {'sqlite': {'driver': 'sqlite', 'database': 'app.sqlite'}}})
 
-DatabaseSeeder().run()
+DatabaseSeeder()()
 ```
+
+Calling the seeder object runs `run` and honours [`WithoutModelEvents`](#muting-model-events). The standalone `venomorm db:seed` command does the same as `venom db:seed`; see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone#migrations-and-the-venomorm-command).

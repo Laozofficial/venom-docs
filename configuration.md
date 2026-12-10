@@ -15,7 +15,15 @@
     - [Setting Configuration Values at Runtime](#setting-configuration-values-at-runtime)
 - [Writing Your Own Configuration Files](#writing-your-own-configuration-files)
     - [Defaults](#defaults)
+- [Configuration Caching](#configuration-caching)
 - [Debug Mode](#debug-mode)
+- [Maintenance Mode](#maintenance-mode)
+    - [Bypassing Maintenance Mode](#bypassing-maintenance-mode)
+    - [Pre-Rendering the Maintenance Mode View](#pre-rendering-the-maintenance-mode-view)
+    - [Redirecting Maintenance Mode Requests](#redirecting-maintenance-mode-requests)
+    - [Excluding Paths](#maintenance-mode-excluding-paths)
+    - [Disabling Maintenance Mode](#disabling-maintenance-mode)
+    - [Maintenance Mode and Queues](#maintenance-mode-queues)
 - [The Application Key](#the-application-key)
 - [Configuration in Tests](#configuration-in-tests)
 
@@ -345,6 +353,41 @@ boots. They read the same environment variables:
 Your `config/app.py` is merged over these defaults key by key, so a key you leave out of your file
 keeps its default.
 
+<a name="configuration-caching"></a>
+## Configuration Caching
+
+To give your application a speed boost, you should cache all of your configuration files into a single
+file using the `config:cache` command. This will combine all of the configuration options for your
+application into a single file which can be quickly loaded by the framework:
+
+```shell
+venom config:cache
+```
+
+The cache is written to `bootstrap/cache/config.json`. While it exists, Venom reads it at boot instead
+of running the files in `config/`. You should typically run the `config:cache` command as part of your
+production deployment process. The command should not be run during local development as
+configuration options will frequently need to be changed during the course of your application's
+development.
+
+The cached file holds the values as they were when you ran the command, including everything read from
+`.env`. A change to `config/` or `.env` has no effect until you cache again. The `config:clear` command
+may be used to purge the cached configuration:
+
+```shell
+venom config:clear
+```
+
+Because the cache is a JSON file, every configuration value must be a string, a number, a boolean,
+`None`, a list or a dict. If a value is anything else, such as a class or a function, `config:cache`
+stops and names it:
+
+```
+Your configuration files are not serializable: config('custom.handler') is a object. ...
+```
+
+Name a class by its dotted path in a string instead, as `config/middleware.py` does.
+
 <a name="debug-mode"></a>
 ## Debug Mode
 
@@ -372,12 +415,161 @@ APP_DEBUG=false
 > In production, `APP_DEBUG` must always be `false`. With debug mode on, the error page shows your
 > source code, file paths and error messages to anyone who can make your application fail.
 
+<a name="maintenance-mode"></a>
+## Maintenance Mode
+
+When your application is in maintenance mode, a custom view will be displayed for all requests into
+your application. This makes it easy to "disable" your application while it is updating or when you
+are performing maintenance. A maintenance mode check runs in front of the router, so every request is
+covered, even one no route matches. When the application is in maintenance mode, a `503` status code
+is returned.
+
+To enable maintenance mode, execute the `down` command:
+
+```shell
+venom down
+```
+
+The command writes the file `storage/framework/down`, and every web server process sees it at once;
+nothing needs restarting. A request that expects JSON, or any request under `/api`, receives
+`{"message": "Service Unavailable"}`.
+
+If you would like the `Refresh` HTTP header to be sent with all maintenance mode responses, you may
+provide the `refresh` option when invoking the `down` command. The `Refresh` header will instruct the
+browser to automatically refresh the page after the specified number of seconds:
+
+```shell
+venom down --refresh=15
+```
+
+You may also provide a `retry` option to the `down` command, which will be set as the `Retry-After`
+HTTP header's value, although browsers generally ignore this header:
+
+```shell
+venom down --retry=60
+```
+
+The `status` option changes the status code of the maintenance response, which is `503` by default:
+
+```shell
+venom down --status=200
+```
+
+Your code can ask whether the application is down:
+
+```python
+if app.isDownForMaintenance():
+    ...
+```
+
+<a name="bypassing-maintenance-mode"></a>
+### Bypassing Maintenance Mode
+
+To allow maintenance mode to be bypassed using a secret token, you may use the `secret` option to
+specify a maintenance mode bypass token:
+
+```shell
+venom down --secret="1630542a-246b-4b66-afa1-dd72a4c43515"
+```
+
+After placing the application in maintenance mode, you may navigate to the application URL matching
+this token and Venom will issue a maintenance mode bypass cookie to your browser:
+
+```
+https://example.com/1630542a-246b-4b66-afa1-dd72a4c43515
+```
+
+If you would like Venom to generate the secret token for you, you may use the `with-secret` option.
+The secret will be displayed to you once the application is in maintenance mode:
+
+```shell
+venom down --with-secret
+```
+
+When accessing this hidden route, you will then be redirected to the `/` route of the application.
+Once the cookie has been issued to your browser, you will be able to browse the application normally
+as if it was not in maintenance mode. The cookie, `venom_maintenance`, lasts twelve hours and is
+signed with the secret, so it cannot be forged and stops working once the application is brought back
+up and taken down with another secret.
+
+> [!NOTE]
+> Your maintenance mode secret should typically consist of alpha-numeric characters and, optionally,
+> dashes. You should avoid using characters that have special meaning in URLs such as `?` or `&`.
+
+<a name="pre-rendering-the-maintenance-mode-view"></a>
+### Pre-Rendering the Maintenance Mode View
+
+If you utilize the `venom down` command during deployment, your users may still occasionally
+encounter errors if they access the application while your dependencies or configuration are
+updating. To avoid this, you may pre-render a maintenance mode view that will be returned at the very
+beginning of the request cycle. This view is rendered once, when you run the `down` command, and the
+HTML is stored in the down file:
+
+```shell
+venom down --render=errors.maintenance
+```
+
+The view receives a `retryAfter` variable with the value of the `retry` option.
+
+<a name="redirecting-maintenance-mode-requests"></a>
+### Redirecting Maintenance Mode Requests
+
+While in maintenance mode, Venom will display the maintenance mode view for all application URLs the
+user attempts to access. If you wish, you may instruct Venom to redirect all requests to a specific
+URL. This may be accomplished using the `redirect` option. For example, you may wish to redirect all
+requests to the `/status` URI:
+
+```shell
+venom down --redirect=/status
+```
+
+The `/status` page itself is still answered with the maintenance response, unless you
+[exclude](#maintenance-mode-excluding-paths) it.
+
+<a name="maintenance-mode-excluding-paths"></a>
+### Excluding Paths
+
+Some URLs should keep working while the application is down, such as a payment provider's webhook.
+List them, with `*` wildcards, using the `preventRequestsDuringMaintenance` method in your
+application's `bootstrap/app.py` file:
+
+```python
+from pathlib import Path
+
+from venom import Application
+
+app = Application.configure(Path(__file__).resolve().parent.parent).withMiddleware(
+    lambda middleware: middleware.preventRequestsDuringMaintenance(exclude=['webhooks/*', 'status'])
+).create()
+```
+
+<a name="disabling-maintenance-mode"></a>
+### Disabling Maintenance Mode
+
+To disable maintenance mode, use the `up` command:
+
+```shell
+venom up
+```
+
+<a name="maintenance-mode-queues"></a>
+### Maintenance Mode and Queues
+
+While your application is in maintenance mode, no [queued jobs](/docs/{{version}}/queues) will be
+handled. The jobs will continue to be handled as normal once the application is out of maintenance
+mode. A worker started with `venom queue:work --force` keeps working anyway; see [workers and maintenance mode](/docs/{{version}}/queues#workers-and-maintenance-mode).
+
+Scheduled tasks are skipped too, unless they are marked with
+[`evenInMaintenanceMode`](/docs/{{version}}/scheduling#maintenance-mode).
+
 <a name="the-application-key"></a>
 ## The Application Key
 
 `config('app.key')` is read from `APP_KEY`. The framework signs the session cookie with it, so a
-visitor cannot change the cookie's value without the application noticing. `venom new` writes a
-random key into `.env`. Generate a new one with:
+visitor cannot change the cookie's value without the application noticing. It also
+[encrypts your other cookies](/docs/{{version}}/responses#cookie-encryption) and signs
+[signed URLs](/docs/{{version}}/urls#signed-urls). `venom new` writes a random key into `.env`.
+Generate a new one with:
 
 ```shell
 venom key:generate
@@ -394,7 +586,8 @@ venom key:generate --show
 ```
 
 > [!WARNING]
-> Changing the key signs everyone out: existing session cookies no longer verify.
+> Changing the key signs everyone out: existing session cookies no longer verify. Encrypted cookies
+> read as missing, and signed URLs made with the old key are rejected.
 
 <a name="configuration-in-tests"></a>
 ## Configuration in Tests

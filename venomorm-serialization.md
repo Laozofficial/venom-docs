@@ -36,7 +36,7 @@ return user.toDict()
 
 `toArray` is an alias of `toDict`, for those who know the Laravel name.
 
-Attributes go through their [casts](/docs/{{version}}/venomorm-mutators#attribute-casting), so a `boolean` column is a `bool` and an `array` column a `dict` or `list`. Models read through a many-to-many relationship include their `pivot` row.
+Attributes go through their [casts](/docs/{{version}}/venomorm-mutators#attribute-casting), so a `boolean` column is a `bool` and an `array` column a `dict` or `list`. An [enum cast](/docs/{{version}}/venomorm-mutators#enum-casting) gives the enum member and a [custom cast](/docs/{{version}}/venomorm-mutators#custom-casts) its object, as they are. Models read through a many-to-many relationship include their `pivot` row.
 
 To turn a model's attributes into a `dict` without its relationships, use `getAttributes`:
 
@@ -158,6 +158,12 @@ Likewise, to hide attributes that are usually visible, use `makeHidden`:
 return user.makeHidden('email', 'phone').toDict()
 ```
 
+Collections of models have both methods too, and apply them to every model in the collection:
+
+```python
+return User.all().makeHidden('email').toDict()
+```
+
 > [!NOTE]
 > `makeVisible` removes names from `hidden`. It does not add them to a model's `visible` list, so it cannot bring back a column that `visible` leaves out.
 
@@ -193,6 +199,29 @@ user.toDict()
 
 > [!NOTE]
 > In Laravel, `$appends = ['is_admin']` uses the snake case name. VenomORM's `appends` uses the name the accessor is declared with, and the key in the output is that name too.
+
+#### Appending at Run Time
+
+To append values to one model instance, use its `append` method. It adds to the model's `appends` and returns the model. `setAppends` replaces the whole list for that instance, and `getAppends` returns it:
+
+```python
+return user.append('isAdmin').toDict()
+
+return user.setAppends(['isAdmin']).toDict()
+
+user.getAppends()   # ['isAdmin']
+```
+
+`append` also takes a list: `user.append(['isAdmin', 'fullName'])`.
+
+To append values to every model in a [collection](/docs/{{version}}/venomorm-collections#method-appendattributes), use the collection's `appendAttributes` method:
+
+```python
+return User.all().appendAttributes('isAdmin').toDict()
+```
+
+> [!NOTE]
+> Laravel's collection method is `append`. A VenomORM collection is a Python `list`, whose `append` adds an item, so the collection method is named `appendAttributes` instead.
 
 <a name="date-serialization"></a>
 ## Date Serialization

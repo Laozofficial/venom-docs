@@ -117,7 +117,22 @@ from app.Http.Controllers import StripeWebhookController
 Route.post('/stripe/webhook', [StripeWebhookController, 'handle']).withoutMiddleware('csrf')
 ```
 
-To exclude many URIs, or URIs by pattern, extend the middleware and list them in its `exclude` attribute. Patterns may use `*` wildcards:
+To exclude many URIs, or URIs by pattern, list them with the `validateCsrfTokens` method in your application's `bootstrap/app.py` file. Patterns may use `*` wildcards:
+
+```python
+from pathlib import Path
+
+from venom import Application
+
+app = Application.configure(Path(__file__).resolve().parent.parent).withMiddleware(
+    lambda middleware: middleware.validateCsrfTokens(exclude=[
+        'stripe/*',
+        'webhooks/github',
+    ])
+).create()
+```
+
+Or, you may extend the middleware and list them in its `exclude` attribute:
 
 ```python
 # app/Http/Middleware/VerifyCsrfToken.py
@@ -137,15 +152,17 @@ Patterns are matched against the request path, without the leading slash. Then p
 from pathlib import Path
 
 from venom import Application
-from venom.http.core_middleware import StartSession
+from venom.http.core_middleware import EncryptCookies, StartSession
 
 app = Application(Path(__file__).resolve().parent.parent)
 
 from app.Http.Middleware import VerifyCsrfToken  # noqa: E402
 
-app.middleware.group('web', [StartSession, VerifyCsrfToken])
+app.middleware.group('web', [EncryptCookies, StartSession, VerifyCsrfToken])
 app.middleware.alias('csrf', VerifyCsrfToken)
 ```
+
+The patterns from `validateCsrfTokens` and from the `exclude` attribute are both applied.
 
 > [!NOTE]
 > Laravel's `except` property is called `exclude` in Venom, because `except` is a reserved word in Python. Patterns are compared with the path only, so write `'foo/bar'` rather than a full URL.
@@ -190,7 +207,7 @@ Venom stores the current CSRF token in an `XSRF-TOKEN` cookie that is included w
 This cookie is primarily sent as a developer convenience since some JavaScript frameworks and libraries, like Angular and Axios, automatically place its value in the `X-XSRF-TOKEN` header on same-origin requests. The cookie is not `HttpOnly`, so your own JavaScript may read it too.
 
 > [!NOTE]
-> Laravel encrypts the `XSRF-TOKEN` cookie. Venom sends the token as it is, and the middleware compares the `X-XSRF-TOKEN` header with the session's token directly.
+> Laravel encrypts the `XSRF-TOKEN` cookie. Venom sends the token as it is, and the middleware compares the `X-XSRF-TOKEN` header with the session's token directly. The [cookie encryption](/docs/{{version}}/responses#cookie-encryption) middleware leaves this cookie alone for that reason.
 
 To stop sending the cookie, set `addHttpCookie = False` on your own subclass of the middleware:
 

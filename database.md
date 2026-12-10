@@ -19,6 +19,12 @@
 - [Database Transactions](#database-transactions)
     - [Manually Using Transactions](#manually-using-transactions)
     - [Nested Transactions](#nested-transactions)
+    - [After Commit Callbacks](#after-commit-callbacks)
+- [Listening for Query Events](#listening-for-query-events)
+- [Connection Lifecycle](#connection-lifecycle)
+    - [Connections and Threads](#connections-and-threads)
+    - [Lost Connections](#lost-connections)
+    - [Disconnecting and Reconnecting](#disconnecting-and-reconnecting)
 - [Raw SQL With and Without an ORM](#raw-sql-with-and-without-an-orm)
     - [How DB Uses VenomORM's Connection](#how-db-uses-venomorms-connection)
     - [The Query Log](#the-query-log)
@@ -101,6 +107,13 @@ A connection understands these keys:
 | `password` | MySQL, MariaDB, PostgreSQL | `''` | That user's password. |
 | `charset` | MySQL, MariaDB | `utf8mb4` | The connection character set. |
 | `foreign_key_constraints` | SQLite | `True` | Turns on `PRAGMA foreign_keys` when the connection opens. |
+| `busy_timeout` | SQLite | `5000` | How many milliseconds to wait for a lock held by another connection before giving up. |
+| `journal_mode` | SQLite | | Sets `PRAGMA journal_mode`, such as `wal`, when the connection opens. |
+| `synchronous` | SQLite | | Sets `PRAGMA synchronous`, such as `normal`, when the connection opens. |
+| `unix_socket` | MySQL, MariaDB | | Connect through a Unix socket instead of `host` and `port`. |
+| `sslmode` | PostgreSQL | | The SSL mode, such as `require` or `verify-full`. |
+| `search_path` | PostgreSQL | | The schemas to search, set with `set search_path to ...` when the connection opens. |
+| `options` | MySQL, MariaDB, PostgreSQL | | A `dict` of extra keyword arguments for the driver's `connect` call (PyMySQL or psycopg). |
 | `prefix` | all, with VenomORM | `''` | A prefix the query builder adds to every table name. |
 
 Connections open lazily: nothing connects to a database until the first query runs.
@@ -131,6 +144,18 @@ Foreign key constraints are turned on for every SQLite connection. To turn them 
 },
 ```
 
+When several threads or processes write to the same SQLite file, as a web server and a queue worker do, SQLite's write-ahead log lets readers carry on while one connection writes. Set `journal_mode` to turn it on, `synchronous` to tune how often SQLite waits for the disk, and `busy_timeout` (in milliseconds, `5000` by default) for how long a connection waits for another one's lock:
+
+```python
+'sqlite': {
+    'driver': 'sqlite',
+    'database': env('DB_DATABASE', 'database/database.sqlite'),
+    'busy_timeout': 10000,
+    'journal_mode': 'wal',
+    'synchronous': 'normal',
+},
+```
+
 <a name="mysql-and-mariadb-configuration"></a>
 ### MySQL and MariaDB Configuration
 
@@ -147,6 +172,25 @@ DB_PASSWORD=secret
 
 MariaDB works the same way with `DB_CONNECTION=mariadb`. Both talk to the server through the PyMySQL driver, with `utf8mb4` as the character set unless you set `charset` on the connection, and with autocommit on, so a statement is saved as soon as it runs unless you are inside a [transaction](#database-transactions).
 
+To connect through a Unix socket, set `unix_socket`. Anything else PyMySQL's `connect` accepts, such as SSL settings or a connect timeout, goes in the `options` dict:
+
+```python
+'mysql': {
+    'driver': 'mysql',
+    'unix_socket': '/var/run/mysqld/mysqld.sock',
+    'database': env('DB_DATABASE', 'venom'),
+    'username': env('DB_USERNAME', 'root'),
+    'password': env('DB_PASSWORD', ''),
+    'options': {
+        'connect_timeout': 5,
+        'ssl': {'ca': '/etc/ssl/certs/ca.pem'},
+    },
+},
+```
+
+> [!NOTE]
+> In Laravel, `options` holds PDO attributes. In Venom it holds keyword arguments for the Python driver's `connect` function, so it takes the names PyMySQL (or psycopg, for PostgreSQL) documents.
+
 <a name="postgresql-configuration"></a>
 ### PostgreSQL Configuration
 
@@ -162,6 +206,22 @@ DB_PASSWORD=secret
 ```
 
 PostgreSQL connections use the psycopg driver (version 3), with autocommit on.
+
+`sslmode` sets the SSL mode, and `search_path` the schemas PostgreSQL looks in for unqualified table names. Other psycopg `connect` arguments go in `options`:
+
+```python
+'pgsql': {
+    'driver': 'pgsql',
+    'host': env('DB_HOST', '127.0.0.1'),
+    'port': env('DB_PORT', '5432'),
+    'database': env('DB_DATABASE', 'venom'),
+    'username': env('DB_USERNAME', 'postgres'),
+    'password': env('DB_PASSWORD', ''),
+    'sslmode': 'require',
+    'search_path': 'tenant_one,public',
+    'options': {'connect_timeout': 5, 'application_name': 'venom'},
+},
+```
 
 <a name="installing-database-drivers"></a>
 ### Installing Database Drivers
@@ -426,6 +486,77 @@ with DB.transaction():
 
 The transaction methods work per connection. To use a transaction on another connection, start it there: `with DB.connection('pgsql').transaction():`.
 
+<a name="after-commit-callbacks"></a>
+### After Commit Callbacks
+
+Some work should only happen once the data is really saved: sending an email about an order, or pushing a job that reads the order back. `afterCommit` runs a callable when the current transaction commits. Outside a transaction, it runs the callable straight away:
+
+```python
+from venomorm import DB
+
+with DB.transaction():
+    order = Order.create({'total': 4500})
+
+    DB.afterCommit(lambda: sendReceipt(order))
+
+# The receipt is sent here, after the commit
+```
+
+Inside [nested transactions](#nested-transactions), the callable waits for the outermost transaction to commit. If the transaction it was registered in rolls back, the callable is forgotten and never runs. `afterCommit` acts on the default connection; use `DB.connection('pgsql').afterCommit(...)` for another. [Model observers](/docs/{{version}}/venomorm#observers) can use the same mechanism to handle their events only after the commit.
+
+<a name="listening-for-query-events"></a>
+## Listening for Query Events
+
+To be called for every query your application runs, for example to log slow queries, register a listener with `DB.listen`. The listener receives a `QueryExecuted` object, with the query's `sql`, its `bindings`, the `time` it took in milliseconds, its `connection` and its `connectionName`:
+
+```python
+from venom import Log
+from venomorm import DB
+
+
+def logSlowQuery(query):
+    if query.time > 500:
+        Log.warning('Slow query', {'sql': query.sql, 'bindings': query.bindings, 'time': query.time})
+
+
+DB.listen(logSlowQuery)
+```
+
+A good place to register it is the `boot` method of your `AppServiceProvider`. `DB.listen` listens to every connection, including ones opened later. To listen to one connection only, call `listen` on it: `DB.connection('pgsql').listen(logSlowQuery)`.
+
+> [!NOTE]
+> `from venom import DB` forwards the raw SQL methods and transactions only. Import `DB` from `venomorm` for `listen`, `afterCommit`, `disconnect` and `reconnect`, or call them on the connection: `DB.connection().listen(...)`.
+
+<a name="connection-lifecycle"></a>
+## Connection Lifecycle
+
+<a name="connections-and-threads"></a>
+### Connections and Threads
+
+A connection opens the first time a query runs, and then stays open for reuse. Each thread gets its own driver connection and its own transaction state. A web server that answers requests on several threads therefore never mixes two requests in one transaction: a transaction opened in one thread is invisible to the others, and so are the rows it has not committed yet.
+
+The one exception is an in-memory SQLite database (`:memory:`), which exists only inside the connection that created it. It keeps a single connection that every thread shares, with a lock around each query.
+
+<a name="lost-connections"></a>
+### Lost Connections
+
+Database servers close connections that sit idle for too long, and a restarted server drops every connection. When a query fails because the connection was lost (MySQL's "server has gone away", or PostgreSQL closing the connection), VenomORM opens a new connection and runs the query once more. It only does so outside a transaction: inside one, the work done so far is gone with the old connection, so the error is raised for you to handle.
+
+<a name="disconnecting-and-reconnecting"></a>
+### Disconnecting and Reconnecting
+
+`DB.disconnect()` closes the calling thread's connection to the default database, and `DB.disconnect('pgsql')` to another one. The configuration is kept, so the next query opens a new connection. `DB.reconnect()` closes the connection and opens a new one at once:
+
+```python
+from venomorm import DB
+
+DB.disconnect()
+
+DB.reconnect('pgsql')
+```
+
+`DB.purge()` closes the connections of every thread and forgets the connection objects, as described in [configuring connections outside Venom](#configuring-connections-outside-venom).
+
 <a name="raw-sql-with-and-without-an-orm"></a>
 ## Raw SQL With and Without an ORM
 
@@ -534,7 +665,7 @@ DB.getDefaultConnection()          # 'sqlite'
 DB.setDefaultConnection('reporting')
 ```
 
-`DB.purge()` closes every open connection, and `DB.purge('reporting')` closes one. A connection object also has `disconnect()` and `reconnect()`, and `raw()` hands you the underlying DB-API connection when you need the driver itself.
+`DB.purge()` closes every open connection, and `DB.purge('reporting')` closes one. A connection object also has `disconnect()` and `reconnect()` (see [connection lifecycle](#connection-lifecycle)), and `raw()` hands you the calling thread's underlying DB-API connection when you need the driver itself.
 
 Inside a Venom application you never call `DB.configure`: the service provider does it from `config/database.py` when the application boots.
 
@@ -546,14 +677,36 @@ VenomORM's `Schema` facade can tell you about the tables in your database:
 ```python
 from venomorm import Schema
 
-Schema.getTables()                           # ['migrations', 'posts', 'users']
+Schema.getTableListing()                     # ['migrations', 'posts', 'users']
 Schema.hasTable('users')                     # True
 Schema.getColumnListing('users')             # ['id', 'name', 'email', ...]
 Schema.hasColumn('users', 'email')           # True
 Schema.hasColumns('users', ['name', 'email'])
 ```
 
-To inspect another connection, start from `Schema.connection('pgsql')`. The rest of the `Schema` facade is covered in the [migrations documentation](/docs/{{version}}/migrations).
+`getTables`, `getViews`, `getColumns`, `getIndexes` and `getForeignKeys` describe each of them in detail. To inspect another connection, start from `Schema.connection('pgsql')`. The rest of the `Schema` facade is covered in the [migrations documentation](/docs/{{version}}/migrations#inspecting-tables).
+
+From the console, `db:show` gives an overview of your database, with its platform, version, connection details, tables and their sizes:
+
+```shell
+venom db:show
+```
+
+Add `--counts` for the number of rows in each table (it can be slow on a large database), `--views` to list the views, `--database` to inspect another connection, and `--json` for output a script can read:
+
+```shell
+venom db:show --database=pgsql --counts --views
+
+venom db:show --json
+```
+
+`db:table` describes one table: each column with its type, its indexes and its foreign keys, and the table's size. Run it without a table name to see the tables you can pick from:
+
+```shell
+venom db:table users
+
+venom db:table users --json
+```
 
 <a name="using-another-orm"></a>
 ## Using Another ORM

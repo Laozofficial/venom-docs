@@ -177,6 +177,8 @@ The helpers that read the current request (`session`, `auth`, `cookie`, `csrf_to
 [policy](#method-policy)
 [redirect](#method-redirect)
 [report](#method-report)
+[report_if](#method-report-if)
+[report_unless](#method-report-unless)
 [request](#method-request)
 [rescue](#method-rescue)
 [response](#method-response)
@@ -1434,6 +1436,18 @@ url()
 # 'https://example.com'
 ```
 
+The value is a string that also carries the URL generator's methods, so you may ask it for the current or previous URL:
+
+```python
+url().current()
+
+url().full()
+
+url().previous()
+```
+
+See [URL generation](/docs/{{version}}/urls#generating-urls).
+
 <a name="miscellaneous"></a>
 ## Miscellaneous
 
@@ -2020,7 +2034,7 @@ return redirect().back().withErrors({'email': 'Unknown address.'}).withInput()
 <a name="method-report"></a>
 #### `report()`
 
-The `report` function sends an exception to the [log](/docs/{{version}}/logging), the way an unhandled exception would be, and lets your code carry on:
+The `report` function reports an exception using your [exception handler](/docs/{{version}}/errors#reporting-exceptions), the way an unhandled exception would be, and lets your code carry on. The handler's `dontReport` list, report callbacks, levels and throttling apply:
 
 ```python
 from venom import report
@@ -2036,6 +2050,36 @@ A string is logged as an error message:
 
 ```python
 report('Something went wrong.')
+```
+
+<a name="method-report-if"></a>
+#### `report_if()`
+
+The `report_if` function will report an exception using your [exception handler](/docs/{{version}}/errors#reporting-exceptions) if a given condition is true. The condition may be a value or a function that returns one:
+
+```python
+from venom import report_if
+
+report_if(shouldReport, error)
+
+report_if(True, 'Something went wrong.')
+
+report_if(lambda: shouldReport, error)
+```
+
+<a name="method-report-unless"></a>
+#### `report_unless()`
+
+The `report_unless` function will report an exception using your [exception handler](/docs/{{version}}/errors#reporting-exceptions) if a given condition is false:
+
+```python
+from venom import report_unless
+
+report_unless(reportingDisabled, error)
+
+report_unless(False, 'Something went wrong.')
+
+report_unless(lambda: reportingDisabled, error)
 ```
 
 <a name="method-request"></a>

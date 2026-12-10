@@ -25,6 +25,9 @@ Use encryption for data that your application must read back later, such as an A
 third-party service, kept in the database. Passwords are different: they should never be readable
 again, so store them with [hashing](/docs/{{version}}/hashing) instead.
 
+Venom uses the same encrypter for the cookies your web routes send: see
+[cookies and encryption](/docs/{{version}}/responses#cookie-encryption).
+
 The AES itself comes from the [cryptography](https://cryptography.io) package, which
 `venom-framework` installs for you. Python's standard library has no AES, and encryption code is the
 one place where nobody should write their own primitives.

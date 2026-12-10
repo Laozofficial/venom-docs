@@ -14,6 +14,7 @@
     - [Seeding Before Every Test](#seeding-before-every-test)
     - [Running a Specific Seeder](#running-a-specific-seeder)
 - [Asserting Database State](#asserting-database-state)
+    - [Database Assertions](#database-assertions)
     - [Through Your Models](#through-your-models)
     - [Through the Query Builder](#through-the-query-builder)
     - [Through Raw SQL](#through-raw-sql)
@@ -298,7 +299,8 @@ Each test still starts from the freshly seeded state. A row one test adds is gon
 <a name="running-a-specific-seeder"></a>
 ### Running a Specific Seeder
 
-To run one seeder instead of `DatabaseSeeder`, create it and call its `run` method inside the test:
+To run seeders inside a test, use the `seed` method. With no argument it runs `DatabaseSeeder`.
+Pass a seeder class, its name, or a list of them to run others:
 
 ```python
 from venom.testing import RefreshDatabase, TestCase
@@ -310,25 +312,63 @@ class CountryTest(TestCase, RefreshDatabase):
     def setUp(this):
         super().setUp()
 
-        LookupSeeder().run()
+        this.seed(LookupSeeder)
 
     def test_the_lookups_are_seeded(this):
         this.assertEqual(Country.count(), 3)
         this.assertTrue(Country.where('code', 'NG').exists())
 ```
 
-> [!NOTE]
-> Laravel's `this.seed(OrderStatusSeeder::class)` helper does not exist in Venom yet. Calling
-> `run()` on the seeder does the same work, on the same in-memory database.
+A name without dots, such as `this.seed('LookupSeeder')`, is imported from
+`database/seeders/LookupSeeder.py`. A dotted name is a module path whose last part is the class.
+
+A seeder that uses the [`WithoutModelEvents`](/docs/{{version}}/seeding#muting-model-events) mixin
+runs with model events muted here too, as it does under `venom db:seed`.
 
 <a name="asserting-database-state"></a>
 ## Asserting Database State
 
-> [!NOTE]
-> Venom does not have Laravel's database assertions (`assertDatabaseHas`, `assertDatabaseMissing`,
-> `assertDatabaseCount`, `assertModelExists`, `assertSoftDeleted` and the rest) yet. Query the
-> database directly and use the [unittest assertions](/docs/{{version}}/testing#unittest-assertions),
-> as shown below.
+Venom's `TestCase` has Laravel's database assertions. You may also query the database directly
+and use the [unittest assertions](/docs/{{version}}/testing#unittest-assertions), as the sections
+after this one show.
+
+<a name="database-assertions"></a>
+### Database Assertions
+
+Each assertion takes a table name, or a model class or instance whose table is used, and returns
+the test case, so assertions chain. The ones that read rows take an optional `connection` name:
+
+```python
+from venom.testing import RefreshDatabase, TestCase
+from app.Models import Post
+
+
+class PostFormTest(TestCase, RefreshDatabase):
+    def test_a_post_is_stored(this):
+        this.post('/posts', {'title': 'From a test', 'body': 'A body long enough to pass.'})
+
+        this.assertDatabaseHas('posts', {'title': 'From a test'})             .assertDatabaseCount(Post, 1)
+```
+
+| Assertion | Passes when |
+| --- | --- |
+| `assertDatabaseHas(table, data, connection=None)` | A row matches every column in `data`. A `None` value matches `NULL`. |
+| `assertDatabaseMissing(table, data, connection=None)` | No row matches `data`. |
+| `assertDatabaseCount(table, count, connection=None)` | The table has exactly `count` rows. |
+| `assertDatabaseEmpty(table, connection=None)` | The table has no rows. |
+| `assertModelExists(model)` | The model's row, found by its primary key, is in the database. |
+| `assertModelMissing(model)` | The model's row is not in the database. |
+| `assertSoftDeleted(table, data=None, connection=None, deletedAtColumn=None)` | The matching row is there with its `deleted_at` set. Pass a model instance instead of a table to check that model. |
+| `assertNotSoftDeleted(table, data=None, connection=None, deletedAtColumn=None)` | The matching row is there and its `deleted_at` is `NULL`. |
+
+```python
+def test_a_post_can_be_deleted(this):
+    post = Post.factory().create()
+
+    this.delete(f'/posts/{post.id}')
+
+    this.assertModelMissing(post)
+```
 
 <a name="through-your-models"></a>
 ### Through Your Models

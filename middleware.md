@@ -7,13 +7,18 @@
     - [Function Middleware](#function-middleware)
 - [Registering Middleware](#registering-middleware)
     - [Global Middleware](#global-middleware)
+    - [Middleware That Runs Before Routing](#middleware-before-routing)
     - [Assigning Middleware to Routes](#assigning-middleware-to-routes)
     - [Middleware Groups](#middleware-groups)
     - [Venom's Default Middleware Groups](#default-middleware-groups)
     - [Middleware Aliases](#middleware-aliases)
     - [Controller Middleware](#controller-middleware)
     - [The Order Middleware Runs In](#middleware-order)
+    - [Sorting Middleware](#sorting-middleware)
+    - [Excluding Paths and Names From Built-in Middleware](#excluding-from-built-in-middleware)
+    - [Registering Middleware in config/middleware.py](#registering-in-config)
 - [Middleware Parameters](#middleware-parameters)
+- [Terminable Middleware](#terminable-middleware)
 - [Registering From a Service Provider](#registering-from-a-service-provider)
 
 <a name="introduction"></a>
@@ -202,6 +207,30 @@ from app.Http.Middleware import AddResponseTime  # noqa: E402
 app.middleware.alias('response.time', AddResponseTime)
 ```
 
+Laravel 11's chained form works too. `withMiddleware` hands your function the same registry, and `create` returns the application:
+
+```python
+from pathlib import Path
+
+from venom import Application
+from app.Http.Middleware import AddResponseTime
+
+app = Application.configure(Path(__file__).resolve().parent.parent).withMiddleware(
+    lambda middleware: middleware.alias('response.time', AddResponseTime)
+).create()
+```
+
+A function is easier to read when it does several things:
+
+```python
+def middleware(middleware):
+    middleware.alias('response.time', AddResponseTime)
+    middleware.web(append=[EnsureUserIsSubscribed])
+
+
+app = Application.configure(basePath).withMiddleware(middleware).create()
+```
+
 <a name="global-middleware"></a>
 ### Global Middleware
 
@@ -229,6 +258,26 @@ app.middleware.use(LogRequests, AddResponseTime)
 
 ```python
 app.middleware.remove(LogRequests)
+```
+
+Global middleware run as the first layers of each route's pipeline, once the router has picked the route.
+
+<a name="middleware-before-routing"></a>
+### Middleware That Runs Before Routing
+
+Two of Venom's middleware wrap the whole application and see every request before the router does, even a request that matches no route:
+
+| Middleware | Purpose |
+|---|---|
+| `HandleCors` | Answers CORS preflight requests and adds CORS headers. See [CORS](/docs/{{version}}/routing#cors). |
+| `PreventRequestsDuringMaintenance` | Answers `503` while the application is in [maintenance mode](/docs/{{version}}/configuration#maintenance-mode). |
+
+They run in that order. To turn one of them off, remove it like any other middleware:
+
+```python
+from venom import HandleCors
+
+app.middleware.remove(HandleCors)
 ```
 
 <a name="assigning-middleware-to-routes"></a>
@@ -314,8 +363,11 @@ Venom includes predefined `web` and `api` middleware groups that contain common 
 
 | The `web` Middleware Group |
 |---|
+| `venom.http.core_middleware.EncryptCookies` |
 | `venom.http.core_middleware.StartSession` |
 | `venom.http.core_middleware.VerifyCsrfToken` |
+
+`EncryptCookies` encrypts the cookies your web routes send and decrypts the ones they receive; see [cookies and encryption](/docs/{{version}}/responses#cookie-encryption).
 
 The `api` group is empty by default. Add token authentication or rate limiting to it as your API needs them.
 
@@ -341,14 +393,14 @@ app.middleware.web(append=[MyVerifyCsrfToken], remove=[VerifyCsrfToken])
 Or, you may redefine the group entirely:
 
 ```python
-from venom.http.core_middleware import StartSession
+from venom.http.core_middleware import EncryptCookies, StartSession
 from app.Http.Middleware import VerifyCsrfToken
 
-app.middleware.group('web', [StartSession, VerifyCsrfToken])
+app.middleware.group('web', [EncryptCookies, StartSession, VerifyCsrfToken])
 ```
 
 > [!WARNING]
-> `StartSession` must stay ahead of `VerifyCsrfToken` and of anything else that reads the session, since it is what loads the session for the request.
+> `StartSession` must stay ahead of `VerifyCsrfToken` and of anything else that reads the session, since it is what loads the session for the request. The [priority list](#sorting-middleware) keeps Venom's own middleware in that order for you.
 
 <a name="middleware-aliases"></a>
 ### Middleware Aliases
@@ -392,9 +444,11 @@ For convenience, some of Venom's built-in middleware are aliased by default. For
 | `scopes` | CheckAbilities |
 | `scope` | CheckForAnyAbility |
 | `csrf` | `venom.http.core_middleware.VerifyCsrfToken` |
+| `encrypt.cookies` | `venom.http.core_middleware.EncryptCookies` |
+| `signed` | `venom.http.core_middleware.ValidateSignature` |
 | `throttle` | ThrottleRequests |
 
-The authentication and authorization middleware are described in the [authentication](/docs/{{version}}/authentication) and [authorization](/docs/{{version}}/authorization) documentation, and `throttle` in [rate limiting](/docs/{{version}}/routing#rate-limiting).
+The authentication and authorization middleware are described in the [authentication](/docs/{{version}}/authentication) and [authorization](/docs/{{version}}/authorization) documentation, `throttle` in [rate limiting](/docs/{{version}}/routing#rate-limiting), and `signed` in [signed URLs](/docs/{{version}}/urls#validating-signed-route-requests).
 
 On a web route, `auth` redirects a guest to the login page and `verified` redirects to the verification notice. On a route in `routes/api.py` they answer in JSON instead: `auth` answers `401` with `{"message": "Unauthenticated."}`, and `verified`, `can` and `throttle` answer `403` or `429` with a JSON `message`. See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
 
@@ -430,6 +484,77 @@ For each route, Venom builds one pipeline in this order:
 Groups and aliases are expanded in place. A middleware named twice with the same parameters runs only once. Middleware listed with `withoutMiddleware` are then taken out.
 
 The pipeline is built on the route's first request and reused after that, so register middleware while the application boots (in `bootstrap/app.py` or a service provider), not inside a route.
+
+<a name="sorting-middleware"></a>
+### Sorting Middleware
+
+Rarely, you may need your middleware to execute in a specific order but not have control over their order when they are assigned to the route. In these situations, you may specify your middleware priority using the `priority` method. Middleware in the priority list run in the list's order wherever they appear in a route's pipeline; middleware that are not in the list keep their places:
+
+```python
+from venom.http.core_middleware import EncryptCookies, StartSession, VerifyCsrfToken
+from app.Http.Middleware import EnsureTeamIsSelected
+
+app.middleware.priority([
+    EncryptCookies,
+    StartSession,
+    EnsureTeamIsSelected,
+    VerifyCsrfToken,
+])
+```
+
+Calling `priority` replaces the whole list. By default it holds Venom's own middleware in Laravel's order: `EncryptCookies`, `StartSession`, `VerifyCsrfToken`, `Authenticate`, `AuthenticateWithBasicAuth`, `ThrottleRequests` and `Authorize`. To add one middleware without restating the list, place it relative to one already there:
+
+```python
+app.middleware.prependToPriorityList(StartSession, EnsureTeamIsSelected)   # just before StartSession
+app.middleware.appendToPriorityList(VerifyCsrfToken, EnsureTeamIsSelected)  # just after VerifyCsrfToken
+```
+
+<a name="excluding-from-built-in-middleware"></a>
+### Excluding Paths and Names From Built-in Middleware
+
+Several of Venom's middleware take a list of things to leave alone. The registry has a shortcut for each, as Laravel 11's `bootstrap/app.php` does:
+
+```python
+def middleware(middleware):
+    middleware.encryptCookies(exclude=['theme'])
+    middleware.validateCsrfTokens(exclude=['stripe/*', 'webhooks/*'])
+    middleware.validateSignatures(exclude=['utm_source', 'utm_campaign'])
+    middleware.preventRequestsDuringMaintenance(exclude=['webhooks/*'])
+
+
+app = Application.configure(basePath).withMiddleware(middleware).create()
+```
+
+| Method | What `exclude` lists |
+|---|---|
+| `encryptCookies` | Cookie names that stay plain text. See [cookie encryption](/docs/{{version}}/responses#cookie-encryption). |
+| `validateCsrfTokens` | URIs, with `*` wildcards, that skip the CSRF check. See [excluding URIs](/docs/{{version}}/csrf#csrf-excluding-uris). |
+| `validateSignatures` | Query parameters the `signed` middleware ignores. See [signed URLs](/docs/{{version}}/urls#validating-signed-route-requests). |
+| `preventRequestsDuringMaintenance` | URIs, with `*` wildcards, that keep working in [maintenance mode](/docs/{{version}}/configuration#maintenance-mode). |
+
+> [!NOTE]
+> Laravel names the argument `except`, a reserved word in Python. Venom calls it `exclude`, as it does for resource routes.
+
+<a name="registering-in-config"></a>
+### Registering Middleware in config/middleware.py
+
+Instead of code, you may list middleware in a `config/middleware.py` file. Venom reads it while the application boots. Every key is optional:
+
+```python
+config = {
+    'groups': {
+        'tracked': ['app.Http.Middleware.TrackVisits', 'app.Http.Middleware.AddResponseTime'],
+    },
+    'aliases': {
+        'subscribed': 'app.Http.Middleware.EnsureUserIsSubscribed',
+    },
+    'append': ['app.Http.Middleware.LogRequests'],
+    'prepend': [],
+    'priority': [],
+}
+```
+
+`groups` and `aliases` work like `group` and `alias`, `append` and `prepend` add global middleware, and `priority` replaces the [priority list](#sorting-middleware). Each entry may be the dotted path of a class, as above, or an alias name. Dotted paths keep the file plain data, so it still works with `venom config:cache`.
 
 <a name="middleware-parameters"></a>
 ## Middleware Parameters
@@ -479,6 +604,30 @@ class EnsureUserHasRole(Middleware):
 
 Parameters always arrive as strings. Give them defaults when a route may leave them out: `def handle(this, request, next, maxAttempts='60', decayMinutes='1')`. A `handle` that takes only `request` and `next` is simply called without them.
 
+<a name="terminable-middleware"></a>
+## Terminable Middleware
+
+Sometimes a middleware may need to do some work after the HTTP response has been sent to the browser. If you define a `terminate` method on your middleware, it will automatically be called after the response is sent to the browser:
+
+```python
+from venom import Middleware, public
+
+
+class TerminatingMiddleware(Middleware):
+    @public
+    def handle(this, request, next):
+        return next(request)
+
+    @public
+    def terminate(this, request, response):
+        # ...
+        pass
+```
+
+The `terminate` method should receive both the request and the response. Venom calls it on the same middleware instance that handled the request, so `handle` can leave data on `this` for `terminate` to use. Each request gets a fresh instance.
+
+An exception raised in `terminate` cannot change the response, which is already gone; it is [reported](/docs/{{version}}/errors#reporting-exceptions) and the remaining `terminate` methods still run.
+
 <a name="registering-from-a-service-provider"></a>
 ## Registering From a Service Provider
 
@@ -495,5 +644,4 @@ class AppServiceProvider(ServiceProvider):
         this.app.middleware.alias('subscribed', EnsureUserIsSubscribed)
 ```
 
-> [!NOTE]
-> Venom does not have terminable middleware (Laravel's `terminate` method) yet. Work that should happen after the response is sent belongs in a [queued job](/docs/{{version}}/queues).
+Work that takes more than a moment after the response belongs in a [queued job](/docs/{{version}}/queues) rather than a `terminate` method, since `terminate` still runs inside the web server process.

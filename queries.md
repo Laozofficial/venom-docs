@@ -6,29 +6,40 @@
     - [Retrieving a Single Row or Column From a Table](#retrieving-a-single-row-or-column-from-a-table)
     - [Retrieving a List of Column Values](#retrieving-a-list-of-column-values)
     - [Chunking Results](#chunking-results)
+    - [Streaming Results Lazily](#streaming-results-lazily)
     - [Aggregates](#aggregates)
 - [Select Statements](#select-statements)
+    - [Subquery Selects](#subquery-selects)
 - [Raw Expressions](#raw-expressions)
     - [Raw Methods](#raw-methods)
 - [Joins](#joins)
+    - [Subquery Joins](#subquery-joins)
+    - [Lateral Joins](#lateral-joins)
 - [Unions](#unions)
 - [Basic Where Clauses](#basic-where-clauses)
     - [Where Clauses](#where-clauses)
     - [Or Where Clauses](#or-where-clauses)
     - [Where Not Clauses](#where-not-clauses)
+    - [Where Any / All / None Clauses](#where-any-all-none-clauses)
+    - [JSON Where Clauses](#json-where-clauses)
     - [Additional Where Clauses](#additional-where-clauses)
     - [Logical Grouping](#logical-grouping)
 - [Advanced Where Clauses](#advanced-where-clauses)
     - [Where Exists Clauses](#where-exists-clauses)
     - [Subquery Where Clauses](#subquery-where-clauses)
+    - [Full Text Where Clauses](#full-text-where-clauses)
 - [Ordering, Grouping, Limit and Offset](#ordering-grouping-limit-and-offset)
     - [Ordering](#ordering)
     - [Grouping](#grouping)
     - [Limit and Offset](#limit-and-offset)
 - [Conditional Clauses](#conditional-clauses)
+- [Before Query Callbacks](#before-query-callbacks)
 - [Insert Statements](#insert-statements)
+    - [Inserting From a Query](#inserting-from-a-query)
     - [Upserts](#upserts)
 - [Update Statements](#update-statements)
+    - [Updating JSON Columns](#updating-json-columns)
+    - [Update Statements With Joins](#update-statements-with-joins)
     - [Increment and Decrement](#increment-and-decrement)
 - [Delete Statements](#delete-statements)
 - [Pessimistic Locking](#pessimistic-locking)
@@ -112,6 +123,20 @@ To get a single row by its `id` column, use `find`:
 user = DB.table('users').find(3)
 ```
 
+When exactly one row should match, use `sole`. It returns that row, and raises a `RecordsNotFoundException` when nothing matched or a `MultipleRecordsFoundException` when more than one row did, so a broken assumption fails loudly instead of quietly picking the first row:
+
+```python
+from venomorm import MultipleRecordsFoundException, RecordsNotFoundException
+
+user = DB.table('users').where('email', 'ada@example.com').sole()
+```
+
+The exception for several rows carries how many it found, as its `count` attribute. `soleValue` does the same for one column, as `value` does for `first`:
+
+```python
+city = DB.table('users').where('email', 'ada@example.com').soleValue('city')
+```
+
 <a name="retrieving-a-list-of-column-values"></a>
 ### Retrieving a List of Column Values
 
@@ -133,6 +158,14 @@ titles = DB.table('roles').pluck('title', 'name')
 
 titles['admin']    # 'Admin'
 titles.all()       # {'admin': 'Admin', 'editor': 'Editor', 'viewer': 'Viewer'}
+```
+
+`implode` joins the values of a column into one string, with the glue you give it:
+
+```python
+names = DB.table('users').orderBy('id').implode('name', ', ')
+
+# 'Ada, Grace, Linus'
 ```
 
 <a name="chunking-results"></a>
@@ -164,8 +197,76 @@ DB.table('users').orderBy('id').chunk(100, handle)
 DB.table('users').orderBy('id').each(lambda user, index: print(index, user['name']), 500)
 ```
 
+The callback may also take only the chunk, when you do not need the page number:
+
+```python
+DB.table('users').orderBy('id').chunk(100, lambda users: print(len(users)))
+```
+
 > [!WARNING]
 > Chunking pages through the results with `limit` and `offset`. Always give the query an `orderBy`, so each chunk picks up where the last one stopped, and be careful when you update the rows you are chunking: if the update changes which rows match the query, rows can be skipped.
+
+If you are updating or deleting rows while chunking through them, use `chunkById` instead. It pages by "rows whose `id` is greater than the last one seen", ordering by `id` for you, so changing rows inside the callback never shifts a page:
+
+```python
+def deactivate(users, page):
+    DB.table('users') \
+        .whereIn('id', [user['id'] for user in users]) \
+        .update({'active': False})
+
+DB.table('users').where('active', True).chunkById(100, deactivate)
+```
+
+`chunkById` takes the key column as its third argument, `id` by default, and the name that column comes back under as the fourth, for when you select it with an alias:
+
+```python
+DB.table('users') \
+    .select('users.id as user_id', 'name') \
+    .chunkById(100, handle, column='users.id', alias='user_id')
+```
+
+The key must be in the results, or the method raises a `QueryException`. `chunkByIdDesc` walks the rows from the highest id down, and `eachById` is the one-row-at-a-time form, with the chunk size as its second argument:
+
+```python
+DB.table('users').eachById(lambda user, index: print(user['name']), 500)
+```
+
+As with `chunk`, returning `False` from the callback stops the walk, and the method then returns `False`.
+
+<a name="streaming-results-lazily"></a>
+### Streaming Results Lazily
+
+The `lazy` method works like `chunk`, reading the rows in chunks, but instead of passing each chunk to a callback it returns a `LazyCollection`. You iterate it as one stream of rows, and a new chunk is fetched only when the previous one is used up:
+
+```python
+for user in DB.table('users').orderBy('id').lazy():
+    ...
+```
+
+The chunk size is the first argument, 1000 by default. Nothing runs until you start reading, and you may chain the lazy collection's methods, which only fetch what they need:
+
+```python
+names = DB.table('users').orderBy('id').lazy(500).take(10).pluck('name').all()
+```
+
+Like `chunk`, `lazy` needs an `orderBy` and raises a `QueryException` without one. If you update the rows while iterating over them, use `lazyById` or `lazyByIdDesc`, which page by id as `chunkById` does and take the same `column` and `alias` arguments:
+
+```python
+for user in DB.table('users').where('active', True).lazyById(200, column='id'):
+    DB.table('users').where('id', user['id']).update({'active': False})
+```
+
+`cursor` runs the query once and reads its rows from the database driver one at a time. It also returns a `LazyCollection`:
+
+```python
+for user in DB.table('users').cursor():
+    ...
+```
+
+> [!NOTE]
+> On SQLite, `cursor` streams the rows from disk. The MySQL and PostgreSQL drivers read the whole result into memory before the first row is handed over, as PHP's PDO does in Laravel, so for a very large table on those databases use `lazyById` instead.
+
+A `LazyCollection` has most of the methods of a regular collection. See the [collections documentation](/docs/{{version}}/venomorm-collections) for the list.
 
 <a name="aggregates"></a>
 ### Aggregates
@@ -223,7 +324,60 @@ query = DB.table('users').select('name')
 users = query.addSelect('age').get()
 ```
 
-Columns may be qualified with their table, as in `users.name`; the builder quotes each part for your database.
+Columns may be qualified with their table, as in `users.name`; the builder quotes each part for your database. A column may also be a path into a JSON column, such as `meta->tags[0] as first_tag`; see [JSON where clauses](#json-where-clauses).
+
+<a name="subquery-selects"></a>
+### Subquery Selects
+
+`selectSub` adds a subquery to the select clause under an alias. The subquery may be a query you built, or a callable that fills one in:
+
+```python
+postCount = DB.table('posts') \
+    .selectRaw('count(*)') \
+    .whereColumn('posts.user_id', 'users.id')
+
+users = DB.table('users') \
+    .select('id', 'name') \
+    .selectSub(postCount, 'posts_count') \
+    .get()
+```
+
+You may do the same with `select` or `addSelect` by passing a `dict` of aliases to subqueries. When `addSelect` adds a subquery to a query that selects nothing yet, the table's own columns are kept:
+
+```python
+lastLogin = DB.table('logins') \
+    .select('at') \
+    .whereColumn('logins.user_id', 'users.id') \
+    .orderByDesc('at') \
+    .limit(1)
+
+users = DB.table('users').addSelect({'last_login': lastLogin}).get()
+
+# select "users".*, (select "at" from "logins" where ... limit 1) as "last_login" from "users"
+```
+
+#### From Subqueries
+
+`fromSub` selects from a subquery instead of a table. Give the subquery an alias to refer to its columns. `DB.query()`, on VenomORM's `DB` facade, starts a query with no table yet:
+
+```python
+from venomorm import DB
+
+totals = DB.table('orders') \
+    .selectRaw('user_id, sum(total) as spent') \
+    .groupBy('user_id')
+
+bigSpenders = DB.query() \
+    .fromSub(totals, 'totals') \
+    .where('spent', '>', 1000) \
+    .get()
+```
+
+`fromRaw` replaces the `from` clause with raw SQL, with optional bindings:
+
+```python
+DB.query().fromRaw('(select ? as n) as "t"', [3]).get()
+```
 
 <a name="raw-expressions"></a>
 ## Raw Expressions
@@ -295,6 +449,17 @@ orders = DB.table('orders') \
     .get()
 ```
 
+#### `groupByRaw`
+
+`groupByRaw` adds a raw string to the `group by` clause:
+
+```python
+orders = DB.table('orders') \
+    .select('city', 'state') \
+    .groupByRaw('city, state') \
+    .get()
+```
+
 <a name="joins"></a>
 ## Joins
 
@@ -363,6 +528,44 @@ The second query produces:
 ```sql
 select * from "users" left join "posts" on "users"."id" = "posts"."user_id" and "posts"."published" = ?
 ```
+
+<a name="subquery-joins"></a>
+### Subquery Joins
+
+`joinSub`, `leftJoinSub` and `rightJoinSub` join a query to a subquery. Each takes the subquery, an alias for it, and the join's columns, as `join` does. Here, every user is joined to the time of their latest published post:
+
+```python
+latestPosts = DB.table('posts') \
+    .selectRaw('user_id, MAX(created_at) as last_post_created_at') \
+    .where('is_published', True) \
+    .groupBy('user_id')
+
+users = DB.table('users') \
+    .joinSub(latestPosts, 'latest_posts', 'users.id', '=', 'latest_posts.user_id') \
+    .get()
+```
+
+The fourth argument may be a callable, as with [advanced joins](#joins), to build the `on` conditions yourself.
+
+<a name="lateral-joins"></a>
+### Lateral Joins
+
+A lateral join lets a subquery read the columns of the row it is joined to, which makes "the latest three posts of each user" a single query. `joinLateral` and `leftJoinLateral` take the subquery and an alias; the join has no `on` conditions, because the subquery does the matching itself:
+
+```python
+latestPosts = DB.table('posts') \
+    .select('id as post_id', 'title as post_title', 'created_at as post_created_at') \
+    .whereColumn('user_id', 'users.id') \
+    .orderBy('created_at', 'desc') \
+    .limit(3)
+
+users = DB.table('users') \
+    .joinLateral(latestPosts, 'latest_posts') \
+    .get()
+```
+
+> [!WARNING]
+> Lateral joins are supported on PostgreSQL and on MySQL 8.0.14 or later. SQLite has none, so compiling a query with a lateral join there raises a `QueryException`.
 
 <a name="unions"></a>
 ## Unions
@@ -478,22 +681,148 @@ users = DB.table('users').whereNot('name', 'Ada').get()
 # select * from "users" where not ("name" = ?)
 ```
 
+`orWhereNot` joins the negated condition with `or`.
+
+<a name="where-any-all-none-clauses"></a>
+### Where Any / All / None Clauses
+
+Sometimes you need to apply the same condition to several columns. For example, to find users whose name, email or phone contains a search term, use `whereAny`:
+
+```python
+users = DB.table('users') \
+    .where('active', True) \
+    .whereAny(['name', 'email', 'phone'], 'like', 'Example%') \
+    .get()
+```
+
+The query above produces this SQL:
+
+```sql
+select * from "users" where "active" = ? and ("name" like ? or "email" like ? or "phone" like ?)
+```
+
+`whereAll` matches only when every column meets the condition:
+
+```python
+posts = DB.table('posts') \
+    .where('published', True) \
+    .whereAll(['title', 'content'], 'like', '%Venom%') \
+    .get()
+```
+
+```sql
+select * from "posts" where "published" = ? and ("title" like ? and "content" like ?)
+```
+
+`whereNone` matches only when no column meets it:
+
+```python
+albums = DB.table('albums') \
+    .where('published', True) \
+    .whereNone(['title', 'lyrics', 'tags'], 'like', '%explicit%') \
+    .get()
+```
+
+```sql
+select * from "albums" where "published" = ? and not ("title" like ? or "lyrics" like ? or "tags" like ?)
+```
+
+As with `where`, you may leave out the operator to compare with `=`. `orWhereAny`, `orWhereAll` and `orWhereNone` join the group with `or`.
+
+<a name="json-where-clauses"></a>
+### JSON Where Clauses
+
+The query builder can query JSON columns on SQLite, MySQL and PostgreSQL, writing each database's own JSON functions for you. Point into a JSON column with the `->` operator:
+
+```python
+users = DB.table('users') \
+    .where('preferences->dining->meal', 'salad') \
+    .get()
+```
+
+A segment ending in `[n]` reads an array element, so `options->languages[0]` is the first language. JSON paths work in `select`, `orderBy`, `groupBy`, `pluck` and `value` too:
+
+```python
+row = DB.table('users').select('name', 'meta->tags[1] as second_tag').first()
+
+teams = DB.table('users').orderBy('id').pluck('meta->team')
+```
+
+Comparing a path with `True` or `False` compares it with the JSON boolean, so `where('meta->active', True)` finds rows whose `active` is the JSON value `true`.
+
+`whereJsonContains` checks that a JSON array holds a value:
+
+```python
+users = DB.table('users') \
+    .whereJsonContains('options->languages', 'en') \
+    .get()
+```
+
+Pass a list to require every value in it:
+
+```python
+users = DB.table('users') \
+    .whereJsonContains('options->languages', ['en', 'de']) \
+    .get()
+```
+
+`whereJsonDoesntContain` is the negation. On MySQL and PostgreSQL you may also pass a `dict` to check that a JSON object contains those keys and values.
+
+> [!WARNING]
+> SQLite has no `json_contains`, so there the builder checks each wanted value against `json_each` of the array. That handles single values and lists, but passing a `dict` raises a `QueryException` on SQLite.
+
+`whereJsonContainsKey` checks that a key, or an array index, exists in the JSON, and `whereJsonDoesntContainKey` that it does not:
+
+```python
+users = DB.table('users') \
+    .whereJsonContainsKey('preferences->dietary_requirements') \
+    .get()
+
+users = DB.table('users') \
+    .whereJsonContainsKey('options->languages[1]') \
+    .get()
+```
+
+On PostgreSQL the column must be given with a path, such as `options->languages`; a bare column raises a `QueryException`.
+
+`whereJsonLength` compares the length of a JSON array. Leave out the operator for `=`:
+
+```python
+users = DB.table('users') \
+    .whereJsonLength('options->languages', 0) \
+    .get()
+
+users = DB.table('users') \
+    .whereJsonLength('options->languages', '>', 1) \
+    .get()
+```
+
+Each of these has an `or` form: `orWhereJsonContains`, `orWhereJsonDoesntContain`, `orWhereJsonContainsKey`, `orWhereJsonDoesntContainKey` and `orWhereJsonLength`.
+
 <a name="additional-where-clauses"></a>
 ### Additional Where Clauses
 
-**whereLike**
+**whereLike / orWhereLike / whereNotLike / orWhereNotLike**
 
-`whereLike` adds a `like` clause:
+`whereLike` adds a pattern match that ignores case by default:
 
 ```python
 users = DB.table('users').whereLike('name', '%john%').get()
 ```
 
-On PostgreSQL the match is case-insensitive by default (it is written as `ilike`); pass `caseSensitive=True` for a plain `like`. On SQLite and MySQL, `like` keeps the case rules of the database itself.
+Pass `caseSensitive=True` for a match that respects case:
 
 ```python
 users = DB.table('users').whereLike('name', '%John%', caseSensitive=True).get()
 ```
+
+`orWhereLike` joins with `or`, and `whereNotLike` and `orWhereNotLike` exclude the rows that match:
+
+```python
+users = DB.table('users').whereNotLike('name', '%john%').get()
+```
+
+Each database is asked in its own terms. On PostgreSQL the case-insensitive match is `ilike` and the case-sensitive one `like`. On MySQL it is `like`, which follows the column's collation (case-insensitive for the default collations), and `like binary` when case matters. SQLite's `like` ignores ASCII case, so a case-sensitive match there is written as `glob`, with your `%` and `_` wildcards converted for you.
 
 **whereIn / whereNotIn / orWhereIn / orWhereNotIn**
 
@@ -524,6 +853,16 @@ comments = DB.table('comments').whereIn('user_id', lambda query: query.from_('us
 > [!NOTE]
 > Laravel's builder method `from` is spelled `from_` in Venom, because `from` is a Python keyword. `table` is an alias you may use instead.
 
+**whereIntegerInRaw / whereIntegerNotInRaw**
+
+For a very long list of integer ids, `whereIntegerInRaw` and `whereIntegerNotInRaw` write the integers into the SQL instead of binding each one, which keeps the query under the driver's limit on bindings. Every value goes through `int()` first, so anything that is not an integer raises a `ValueError` instead of reaching the SQL:
+
+```python
+users = DB.table('users').whereIntegerInRaw('id', range(1, 10000)).get()
+```
+
+`orWhereIntegerInRaw` and `orWhereIntegerNotInRaw` join with `or`.
+
 **whereBetween / orWhereBetween**
 
 `whereBetween` checks that a column's value is between two values:
@@ -532,13 +871,39 @@ comments = DB.table('comments').whereIn('user_id', lambda query: query.from_('us
 users = DB.table('users').whereBetween('votes', [1, 100]).get()
 ```
 
-**whereNotBetween**
+**whereNotBetween / orWhereNotBetween**
 
 `whereNotBetween` checks that it lies outside them:
 
 ```python
 users = DB.table('users').whereNotBetween('votes', [1, 100]).get()
 ```
+
+**whereBetweenColumns / whereNotBetweenColumns / orWhereBetweenColumns / orWhereNotBetweenColumns**
+
+`whereBetweenColumns` checks that a column's value is between the values of two other columns of the same row:
+
+```python
+patients = DB.table('patients') \
+    .whereBetweenColumns('weight', ['minimum_allowed_weight', 'maximum_allowed_weight']) \
+    .get()
+```
+
+`whereNotBetweenColumns` checks that it lies outside them.
+
+**whereValueBetween / whereValueNotBetween / orWhereValueBetween / orWhereValueNotBetween**
+
+`whereValueBetween` turns that around: it checks that a value you give is between two columns of the row:
+
+```python
+products = DB.table('products') \
+    .whereValueBetween(100, ['min_price', 'max_price']) \
+    .get()
+
+# select * from "products" where ? between "min_price" and "max_price"
+```
+
+`whereValueNotBetween` checks that the value lies outside them.
 
 **whereNull / whereNotNull / orWhereNull / orWhereNotNull**
 
@@ -564,6 +929,64 @@ users = DB.table('users').whereDate('created_at', '>=', datetime.date(2016, 12, 
 
 A `date` or `datetime` value is reduced to its `YYYY-MM-DD` part.
 
+**whereMonth / whereDay / whereYear / whereTime**
+
+`whereMonth` compares a column's value against a month of the year:
+
+```python
+users = DB.table('users').whereMonth('created_at', '12').get()
+```
+
+`whereDay` compares against a day of the month:
+
+```python
+users = DB.table('users').whereDay('created_at', '31').get()
+```
+
+`whereYear` compares against a year:
+
+```python
+users = DB.table('users').whereYear('created_at', '2016').get()
+```
+
+`whereTime` compares against a time of day:
+
+```python
+users = DB.table('users').whereTime('created_at', '=', '11:20:45').get()
+```
+
+Each accepts an operator before the value, and each has an `or` form: `orWhereDate`, `orWhereMonth`, `orWhereDay`, `orWhereYear` and `orWhereTime`. Days and months may be given as numbers or as `date` values; the builder pads them as each database returns them, and SQLite compares through `strftime`, PostgreSQL through casts and `extract`.
+
+**wherePast / whereFuture / whereToday / whereBeforeToday / whereAfterToday**
+
+`wherePast` and `whereFuture` check whether a column's value is before or after the current moment:
+
+```python
+invoices = DB.table('invoices').wherePast('due_at').get()
+
+invoices = DB.table('invoices').whereFuture('due_at').get()
+```
+
+`whereNowOrPast` and `whereNowOrFuture` include the current moment as well:
+
+```python
+invoices = DB.table('invoices').whereNowOrPast('due_at').get()
+
+invoices = DB.table('invoices').whereNowOrFuture('due_at').get()
+```
+
+`whereToday`, `whereBeforeToday` and `whereAfterToday` compare the date part of a column with today's date:
+
+```python
+invoices = DB.table('invoices').whereToday('due_at').get()
+
+invoices = DB.table('invoices').whereBeforeToday('due_at').get()
+
+invoices = DB.table('invoices').whereAfterToday('due_at').get()
+```
+
+`whereTodayOrBefore` and `whereTodayOrAfter` include today. Each method accepts a list of columns, which must all match, and has an `or` form, such as `orWherePast` or `orWhereToday`. The current time comes from VenomORM's clock, the same one its timestamps use.
+
 **whereColumn / orWhereColumn**
 
 `whereColumn` checks that two columns are equal, or compares them with an operator:
@@ -572,6 +995,15 @@ A `date` or `datetime` value is reduced to its `YYYY-MM-DD` part.
 users = DB.table('users').whereColumn('first_name', 'last_name').get()
 
 users = DB.table('users').whereColumn('updated_at', '>', 'created_at').get()
+```
+
+You may also pass a list of comparisons. They are grouped and joined with `and`:
+
+```python
+users = DB.table('users').whereColumn([
+    ['first_name', '=', 'last_name'],
+    ['updated_at', '>', 'created_at'],
+]).get()
 ```
 
 <a name="logical-grouping"></a>
@@ -650,6 +1082,37 @@ users = DB.table('users') \
 select * from "users" where "votes" > (select count(*) from "posts")
 ```
 
+<a name="full-text-where-clauses"></a>
+### Full Text Where Clauses
+
+`whereFullText` and `orWhereFullText` add full text search clauses. On MySQL, the columns need a [full text index](/docs/{{version}}/migrations#creating-indexes), which you add in a migration with `table.fullText(...)`:
+
+```python
+users = DB.table('users') \
+    .whereFullText('bio', 'web developer') \
+    .get()
+```
+
+Pass a list to search several columns at once:
+
+```python
+posts = DB.table('posts') \
+    .whereFullText(['title', 'body'], 'query builder') \
+    .get()
+```
+
+Each database writes its own search:
+
+- **MySQL** writes `match (...) against (? in natural language mode)`. Pass `{'mode': 'boolean'}` as the third argument for boolean mode, or `{'expanded': True}` for query expansion.
+- **PostgreSQL** writes `to_tsvector(...) @@ plainto_tsquery(...)` with the `english` configuration. Pass `{'language': 'french'}` to choose another, and `{'mode': 'phrase'}` or `{'mode': 'websearch'}` for `phraseto_tsquery` or `websearch_to_tsquery`.
+- **SQLite** has no full text index here, so the builder falls back to `like '%...%'` on each column, joined with `or`. It finds rows that contain the whole search text, without ranking or stemming.
+
+```python
+posts = DB.table('posts') \
+    .whereFullText('body', '+venom -laravel', {'mode': 'boolean'}) \
+    .get()
+```
+
 <a name="ordering-grouping-limit-and-offset"></a>
 ## Ordering, Grouping, Limit and Offset
 
@@ -695,6 +1158,21 @@ user = DB.table('users').oldest('updated_at').first()
 randomUser = DB.table('users').inRandomOrder().first()
 ```
 
+On MySQL you may pass a seed, `inRandomOrder(7)`, to get the same order again on later queries. SQLite and PostgreSQL ignore the seed.
+
+#### Ordering by a Subquery
+
+`orderBy` also accepts a query, or a callable that builds one, and orders by the value it selects. Here, users are ordered by their latest login:
+
+```python
+users = DB.table('users') \
+    .orderBy(
+        DB.table('logins').select('at').whereColumn('logins.user_id', 'users.id').orderByDesc('at').limit(1),
+        'desc',
+    ) \
+    .get()
+```
+
 #### Removing Existing Orderings
 
 `reorder` removes every ordering from the query:
@@ -733,6 +1211,30 @@ users = DB.table('users') \
     .having('account_id', '>', 100) \
     .get()
 ```
+
+`havingBetween` keeps the groups whose value lies in a range, and `havingNotBetween` the ones outside it. The column may be a raw expression, so you can filter on an aggregate:
+
+```python
+from venomorm import DB
+
+report = DB.table('orders') \
+    .selectRaw('customer_id, count(*) as number_of_orders') \
+    .groupBy('customer_id') \
+    .havingBetween(DB.raw('count(*)'), [5, 15]) \
+    .get()
+```
+
+`havingNull` and `havingNotNull` check a grouped column for `NULL`, and take a list of columns too:
+
+```python
+cities = DB.table('users') \
+    .select('city') \
+    .groupBy('city') \
+    .havingNotNull('city') \
+    .get()
+```
+
+`orHavingBetween`, `orHavingNull` and `orHavingNotNull` join with `or`. To group by a raw expression, see [`groupByRaw`](#raw-methods).
 
 For a `having` clause on an aggregate, use [`havingRaw`](#raw-methods).
 
@@ -800,6 +1302,22 @@ def onlyActive(query):
 users = DB.table('users').tap(onlyActive).get()
 ```
 
+<a name="before-query-callbacks"></a>
+## Before Query Callbacks
+
+`beforeQuery` registers a callable that receives the query just before it is compiled or run. Unlike `tap`, which runs at once, the callback waits until the query reaches a terminal method (`get`, `count`, `pluck`, `exists`, `update`, `delete`, the chunking and lazy methods, `toSql` and the rest), and then runs once:
+
+```python
+def onlyAdults(query):
+    query.where('age', '>=', 18)
+
+adults = DB.table('people').beforeQuery(onlyAdults).count()
+
+# select count(*) as aggregate from "people" where "age" >= ?
+```
+
+A copy made with `clone()` before the query ran keeps its own copy of the callbacks. VenomORM's [global scopes](/docs/{{version}}/venomorm#global-scopes) are applied the same way, so they reach every terminal method of a model query.
+
 <a name="insert-statements"></a>
 ## Insert Statements
 
@@ -839,6 +1357,22 @@ id = DB.table('users').insertGetId({'email': 'john@example.com', 'votes': 0})
 ```
 
 On PostgreSQL the builder adds `returning "id"` to the insert for you. If the key column has another name, pass it as the second argument: `insertGetId({...}, 'user_id')`.
+
+<a name="inserting-from-a-query"></a>
+### Inserting From a Query
+
+`insertUsing` inserts the rows a query selects, in a single `insert into ... select` statement, so the rows never travel through Python. The first argument lists the columns to fill, in the order the query selects them; it returns the number of rows inserted:
+
+```python
+inserted = DB.table('pruned_users').insertUsing(
+    ['id', 'name', 'email', 'email_verified_at'],
+    DB.table('users')
+        .select('id', 'name', 'email', 'email_verified_at')
+        .where('updated_at', '<=', '2025-01-01'),
+)
+```
+
+`insertOrIgnoreUsing` does the same and skips rows that would break a unique constraint, as `insertOrIgnore` does.
 
 <a name="upserts"></a>
 ### Upserts
@@ -885,6 +1419,49 @@ DB.table('users').updateOrInsert(
 
 When it inserts, the new row has the columns of both arguments.
 
+<a name="updating-json-columns"></a>
+### Updating JSON Columns
+
+To change one key inside a JSON column, use the `->` syntax in the key of the update. The rest of the JSON is kept:
+
+```python
+affected = DB.table('users')     .where('id', 1)     .update({'options->enabled': True})
+```
+
+Nested paths work, as does mixing JSON keys with ordinary columns in the same update. A `NULL` column starts as an empty object. Booleans, numbers, strings, lists and dicts are written as their JSON values:
+
+```python
+DB.table('users').where('id', 1).update({
+    'meta->profile->theme': 'dark',
+    'meta->tags': ['admin', 'beta'],
+    'name': 'Ada',
+})
+```
+
+The builder writes `json_set` on SQLite and MySQL, and `jsonb_set` on PostgreSQL.
+
+<a name="update-statements-with-joins"></a>
+### Update Statements With Joins
+
+`update` and `delete` honour the query's joins on every database. Use them to change rows chosen through another table:
+
+```python
+DB.table('users')     .join('bans', 'bans.user_id', '=', 'users.id')     .where('bans.active', True)     .update({'users.banned': True})
+```
+
+MySQL writes the join into the `update` itself. SQLite and PostgreSQL have no such syntax, so the builder updates the rows whose row id (`rowid`, or `ctid` on PostgreSQL) is in a subquery with your joins and conditions. `delete` works the same way.
+
+On PostgreSQL you may instead use `updateFrom`, which writes PostgreSQL's own `update ... from`: the joined tables go into the `from` list and their `on` conditions into the `where`. That also lets the new values read the joined tables:
+
+```python
+from venomorm import DB
+
+DB.table('users')     .join('moves', 'moves.user_id', '=', 'users.id')     .updateFrom({'city': DB.raw('"moves"."city"')})
+```
+
+> [!WARNING]
+> `updateFrom` is PostgreSQL only. On SQLite and MySQL it raises a `QueryException`; use `update` with joins there.
+
 <a name="increment-and-decrement"></a>
 ### Increment and Decrement
 
@@ -905,6 +1482,19 @@ A third argument is a `dict` of other columns to update in the same statement:
 ```python
 DB.table('users').where('id', 1).increment('votes', 1, {'name': 'John'})
 ```
+
+`incrementEach` and `decrementEach` change several columns at once, in one statement. Pass a `dict` of columns and amounts, and optionally a second `dict` of other columns to set:
+
+```python
+DB.table('users').incrementEach({
+    'votes': 5,
+    'balance': 100,
+})
+
+DB.table('users').where('id', 1).decrementEach({'credits': 2}, {'status': 'spending'})
+```
+
+The amounts must be numbers. Anything else raises a `QueryException`, because the amount is written into the SQL rather than bound.
 
 <a name="delete-statements"></a>
 ## Delete Statements
@@ -964,6 +1554,16 @@ with DB.transaction():
 
 MySQL and MariaDB write `for update` and `lock in share mode`; PostgreSQL writes `for update` and `for share`. SQLite has no row locks, so both methods are ignored there.
 
+#### Custom Lock Clauses
+
+Laravel's `lock()` method is called `lockWith` in Venom, because `lock` is the attribute where the builder keeps the current lock. Pass `True` for an exclusive lock, `False` for a shared one, or the lock clause itself as a string, for clauses such as `skip locked`:
+
+```python
+job = DB.table('jobs')     .where('reserved', False)     .orderBy('id')     .lockWith('for update skip locked')     .first()
+```
+
+The string is written into the SQL as it is, so never build it from user input. As with the other locks, SQLite ignores it.
+
 <a name="bindings"></a>
 ## Bindings
 
@@ -1010,6 +1610,25 @@ DB.table('users').where('votes', '>', 100).toRawSql()
 DB.table('users').where('votes', '>', 100).dump().get()
 
 # select * from "users" where "votes" > ? [100]
+```
+
+`dumpRawSql` prints the SQL with its bindings in place, as `toRawSql` returns it, and also returns the query:
+
+```python
+DB.table('users').where('votes', '>', 100).dumpRawSql().get()
+
+# select * from "users" where "votes" > 100
+```
+
+#### Explaining a Query
+
+`explain` asks the database how it would run the query and returns its plan as a collection, one `dict` per row of the plan. It writes `explain query plan` on SQLite and `explain` on MySQL and PostgreSQL, so the columns of each row are the ones your database returns:
+
+```python
+plan = DB.table('users').where('email', 'ada@example.com').explain()
+
+for step in plan:
+    print(step)
 ```
 
 The SQL you see is exactly what runs: VenomORM's grammars for SQLite, MySQL and PostgreSQL are its own, written against the DB-API drivers directly. On MySQL and PostgreSQL the placeholders in `toSql` show as `%s`, the style their drivers use.

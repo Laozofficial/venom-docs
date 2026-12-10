@@ -487,8 +487,18 @@ if request.hasCookie('theme'):
 
 All of the request's cookies are in the `cookies` dict.
 
-> [!NOTE]
-> Laravel encrypts every cookie it sets. Venom signs the session cookie with your `APP_KEY` so it cannot be forged, but other cookies are stored and read as plain text. Do not put secrets in them.
+On routes in the `web` middleware group, the cookies Venom sets are encrypted with your `APP_KEY`, and `request.cookie` returns them already decrypted. A cookie that cannot be decrypted, because a visitor changed it or because it was written before encryption was on, reads as missing. Cookies you [exclude from encryption](/docs/{{version}}/responses#cookie-encryption) are read as plain text.
+
+The `Cookie` class reads cookies the same way from anywhere in the request, and sees cookies queued earlier in the same request too:
+
+```python
+from venom import Cookie
+
+theme = Cookie.get('theme', 'light')
+
+if Cookie.has('theme'):
+    pass
+```
 
 To set cookies on the response, see [attaching cookies to responses](/docs/{{version}}/responses#attaching-cookies-to-responses).
 
@@ -610,6 +620,8 @@ request.hasSession()     # False on api routes
 user = request.user()          # the default guard's user, or None
 user = request.user('api')     # a named guard
 ```
+
+To your editor, `request.user()`, `auth().user()` and `ctx.Auth`'s `user()` return your application's `app.Models.User` model when the project has [model types](/docs/{{version}}/venomorm-types), so `request.user().email` completes and is checked. Without model types the user is typed loosely, as any object with `getAuthIdentifier()`. The typing changes nothing at run time.
 
 And it validates itself, returning only the validated fields; see [validation](/docs/{{version}}/validation):
 

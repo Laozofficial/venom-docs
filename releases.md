@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.11](#venom-0-0-11)
+    - [Upgrading to 0.0.11](#upgrading-to-0-0-11)
 - [Venom 0.0.10](#venom-0-0-10)
 - [Venom 0.0.9](#venom-0-0-9)
 - [Venom 0.0.8](#venom-0-0-8)
@@ -218,6 +220,68 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-11"></a>
+## Venom 0.0.11
+
+Venom 0.0.11 was released on December 10, 2026, together with
+[venom-orm 0.0.6](/docs/{{version}}/package-releases#venom-orm-0-0-6). It closes most of the
+remaining distance to Laravel 12 in the framework core, and makes VenomORM a complete ORM that also
+stands on its own.
+
+**HTTP and routing**
+
+- Route parameter constraints, custom binding keys (`{post:slug}`), scoped bindings, `Route.bind`,
+  `Route.model`, `missing()`, subdomain routing, controller groups, singleton resources and shallow
+  resources. See [routing](/docs/{{version}}/routing).
+- Signed URLs and the `signed` middleware. See [URL generation](/docs/{{version}}/urls).
+- CORS, encrypted cookies, middleware priority and terminable middleware. See
+  [middleware](/docs/{{version}}/middleware).
+- The `/up` health route, maintenance mode (`venom down` and `venom up`) and the `optimize`,
+  `config:cache`, `route:cache` and `event:cache` commands. See [deployment](/docs/{{version}}/deployment).
+- Exception settings in `bootstrap/app.py` with `withExceptions`. See [errors](/docs/{{version}}/errors).
+
+**Services**
+
+- Job batches, job middleware, timeouts, encrypted jobs and queue monitoring. See
+  [queues](/docs/{{version}}/queues).
+- Slack and Vonage notifications, a Slack log channel, a Redis session driver, and SFTP, FTP, scoped
+  and read-only disks.
+- New generators (`make:cast`, `make:observer`, `make:rule`, `make:provider`, `make:enum` and more),
+  `vendor:publish`, `stub:publish` and `Artisan.call`. See [console](/docs/{{version}}/console).
+- Testing helpers: database assertions, `this.artisan(...)` expectations, mocks and spies, time
+  travel and `Exceptions.fake()`. See [testing](/docs/{{version}}/testing).
+
+**VenomORM 0.0.6**
+
+- Strict mode, global scope classes, unique ids (`HasUuids`, `HasUlids`), prunable models, class
+  and enum casts, encrypted and hashed casts, relationship aggregates (`withCount`, `withSum`, ...),
+  per-parent eager load limits, pivot models and the full query builder (JSON, full text, date
+  conditions, subqueries, lateral joins, streaming with `lazyById` and cursor pagination).
+- VenomORM works in Flask, FastAPI, Django or any script, with its own `venomorm` command. See
+  [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone).
+
+<a name="upgrading-to-0-0-11"></a>
+### Upgrading to 0.0.11
+
+```shell
+pip install --upgrade "venom-framework[venomorm]>=0.0.11,<0.1"
+```
+
+These changes can be noticed by an existing app:
+
+- **Cookies are encrypted.** `EncryptCookies` now runs first in the `web` group. A cookie the app
+  set before the upgrade does not decrypt, so it reads as absent once and is set again. The session
+  cookie and `XSRF-TOKEN` stay as they were, so nobody is logged out. To keep a cookie plain text,
+  for example one read by JavaScript, exclude it: `app.middleware.encryptCookies(exclude=['theme'])`.
+- **`public/` only serves files that exist.** Earlier, every unmatched URL was handed to the static
+  files and `Route.fallback` never ran. A fallback route now receives them.
+- **Queued jobs time out after 60 seconds**, the default of Laravel's worker, unless the job sets
+  `timeout`. Give a job that may run longer its own `timeout`, or `timeout = 0` for no limit.
+- **`ThrottlesExceptions` counts its window in seconds**, as Laravel 12 does:
+  `ThrottlesExceptions(10, 5 * 60)`.
+- **On SQLite, `change()` and foreign keys added later work.** Migrations that skipped these on
+  SQLite now rebuild the table. Run your migrations against a copy first if you relied on the skip.
 
 <a name="venom-0-0-10"></a>
 ## Venom 0.0.10

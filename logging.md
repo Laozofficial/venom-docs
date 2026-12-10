@@ -64,6 +64,7 @@ Each log channel is powered by a "driver". The driver determines how and where t
 | `stdout` | writes to standard output |
 | `errorlog` / `python` | hands each line to Python's standard `logging` module |
 | `syslog` | writes to the system log |
+| `slack` | posts each message to a Slack incoming webhook |
 | `null` | discards every message |
 | `array` | keeps messages in memory, for tests |
 | `custom` | calls a factory you name to build the channel |
@@ -114,6 +115,33 @@ The `syslog` channel identifies itself with `ident` (`venom` by default). On Win
 ```python
 'syslog': {'driver': 'syslog', 'ident': 'shop', 'level': 'warning'},
 ```
+
+<a name="configuring-the-slack-channel"></a>
+#### Configuring the Slack Channel
+
+The `slack` driver posts each message to a Slack [incoming webhook](https://slack.com/apps/A0F7XDUAZ-incoming-webhooks), through Venom's [HTTP client](/docs/{{version}}/http-client). It requires a `url` option, the webhook URL Slack gave you:
+
+```python
+'slack': {
+    'driver': 'slack',
+    'url': env('LOG_SLACK_WEBHOOK_URL'),
+    'username': 'Venom Log',
+    'emoji': ':boom:',
+    'level': 'critical',
+},
+```
+
+The channel only records `critical` messages and above unless you set another `level`, so Slack hears about what someone must see, not every line. Its other options:
+
+| Name | Description | Default |
+|---|---|---|
+| `username` | the name the message is posted as | `Venom Log` |
+| `emoji` | the icon: an emoji such as `:boom:`, or an image URL | `:boom:` |
+| `channel` | a Slack channel to post to, instead of the webhook's own | the webhook's |
+| `short` | post a one-line title (`production.CRITICAL: Disk full`) instead of the message with its level, environment and context | `False` |
+| `context` | include the message's context as JSON | `True` |
+
+A failed post raises an exception. Inside a [stack](#building-log-stacks) with `ignore_exceptions` set to `True`, the other channels still write when Slack cannot be reached.
 
 <a name="channel-prerequisites"></a>
 ### Channel Prerequisites

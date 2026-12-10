@@ -7,10 +7,15 @@
     - [Customizing Request Headers](#customizing-request-headers)
     - [Cookies](#cookies)
     - [Session / Authentication](#session-and-authentication)
+    - [The Previous URL](#the-previous-url)
+    - [Skipping Middleware](#skipping-middleware)
     - [Debugging Responses](#debugging-responses)
     - [Exception Handling](#exception-handling)
 - [Testing JSON APIs](#testing-json-apis)
     - [Asserting Against JSON](#asserting-against-json)
+    - [Asserting Exact JSON Matches](#verifying-exact-match)
+    - [Asserting JSON Fragments and Counts](#asserting-json-fragments-and-counts)
+    - [Asserting Against JSON Structure](#assert-json-structure)
     - [Reading JSON Values](#reading-json-values)
     - [Testing Validation Errors](#testing-validation-errors)
 - [Testing File Uploads](#testing-file-uploads)
@@ -19,6 +24,7 @@
     - [Response Assertions](#response-assertions)
     - [Validation Assertions](#validation-assertions)
     - [Session Assertions](#session-assertions)
+    - [Authentication Assertions](#authentication-assertions)
 
 <a name="introduction"></a>
 ## Introduction
@@ -196,18 +202,35 @@ That is the same as `this.withHeaders({'Authorization': 'Bearer my-token'})`.
 <a name="cookies"></a>
 ### Cookies
 
-Cookies set by a response are kept by the test client and sent with the next request in the same
-test, exactly as a browser would. Venom does not have Laravel's `withCookie` method yet; to send
-a cookie of your own, set it on the underlying test client before the request:
+You may use the `withCookie` or `withCookies` methods to set cookie values before making a
+request. The `withCookie` method accepts a cookie name and value as its two arguments, while the
+`withCookies` method accepts a dictionary of name and value pairs:
 
 ```python
-def test_the_theme_cookie_is_read(this):
-    this.client.cookies.set('theme', 'dark')
+def test_interacting_with_cookies(this):
+    response = this.withCookie('color', 'blue').get('/')
 
-    this.get('/').assertSee('theme-dark')
+    response = this.withCookies({
+        'color': 'blue',
+        'name': 'Taylor',
+    }).get('/')
 ```
 
-You may read a cookie a response set from the raw response's headers:
+As in Laravel, these cookies are encrypted with your application key the way the
+[cookie encryption](/docs/{{version}}/responses#attaching-cookies-to-responses) middleware expects, so
+`request.cookie('color')` in your route reads the plain value. A cookie the application does not
+encrypt (one listed in the middleware's exceptions, or every cookie when there is no application
+key) is sent as is. To send a raw value regardless, use `withUnencryptedCookie` or
+`withUnencryptedCookies`:
+
+```python
+this.withUnencryptedCookie('consent', 'yes').get('/')
+```
+
+Cookies set by a response are kept by the test client and sent with the next request in the same
+test, exactly as a browser would. To check the cookies a response set, use
+[assertCookie](#assert-cookie) and the other cookie assertions. You may also read them from the
+raw response's headers:
 
 ```python
 def test_the_session_cookie_is_http_only(this):
@@ -280,6 +303,39 @@ class ApiUserTest(TestCase, RefreshDatabase):
         this.getJson('/api/user').assertUnauthorized()
 ```
 
+<a name="the-previous-url"></a>
+### The Previous URL
+
+The `from_` method sets the page a request comes from. It sends the `Referer` header and stores
+the URL in the session as the previous URL, so `back()` and the redirect after a failed
+validation return to it:
+
+```python
+def test_a_failed_form_returns_to_the_form(this):
+    this.from_('/posts/create') \
+        .post('/posts', {'title': ''}) \
+        .assertRedirect('/posts/create')
+```
+
+> [!NOTE]
+> The method is `from_` with a trailing underscore, because `from` is a reserved word in Python.
+
+<a name="skipping-middleware"></a>
+### Skipping Middleware
+
+When testing your application, you may find it convenient to skip middleware for some of your
+tests. This lets you test your routes and controllers in isolation from the middleware in front
+of them. `withoutMiddleware` with no arguments skips every middleware for the requests that
+follow; given a middleware class, an alias, or a list of them, it skips only those:
+
+```python
+def test_the_dashboard_without_any_middleware(this):
+    this.withoutMiddleware().get('/dashboard').assertOk()
+
+def test_the_dashboard_without_authentication(this):
+    this.withoutMiddleware('auth').get('/dashboard').assertOk()
+```
+
 <a name="debugging-responses"></a>
 ### Debugging Responses
 
@@ -326,6 +382,39 @@ def test_a_missing_post_is_a_404(this):
 def test_an_unexpected_error_is_a_500(this):
     this.get('/broken').assertStatus(500)
 ```
+
+Sometimes you want to know that an exception was reported, whether or not the response shows it.
+Call `Exceptions.fake()` first. From then on, every exception the application reports, an
+unhandled one or one passed to the `report` helper, is recorded, and you may assert on it:
+
+```python
+from venom import Exceptions
+from venom.testing import TestCase
+
+
+class ReportingTest(TestCase):
+    def test_a_failed_charge_is_reported(this):
+        Exceptions.fake()
+
+        this.post('/charge').assertStatus(500)
+
+        Exceptions.assertReported(PaymentFailed)
+        Exceptions.assertReported(lambda error: str(error) == 'Card declined.')
+        Exceptions.assertNotReported(KeyError)
+        Exceptions.assertReportedCount(1)
+
+    def test_nothing_goes_wrong(this):
+        Exceptions.fake()
+
+        this.get('/').assertOk()
+
+        Exceptions.assertNothingReported()
+```
+
+`assertReported` and `assertNotReported` take an exception class, or a callable that receives
+each reported exception and returns whether it is the one you mean. `Exceptions` may be imported
+from `venom` or from `venom.testing`; both work. The fake is removed when the test ends, or
+earlier with `Exceptions.restore()`.
 
 <a name="testing-json-apis"></a>
 ## Testing JSON APIs
@@ -385,20 +474,69 @@ def test_asserting_a_value_inside_a_list(this):
     response.assertJsonPath('data.0.name', 'a').assertJsonPath('data.1.name', 'b')
 ```
 
-> [!NOTE]
-> Venom does not have Laravel's `assertExactJson`, `assertJsonFragment`, `assertJsonCount`,
-> `assertJsonStructure` or the fluent `AssertableJson` closure yet. For those checks, read the
-> decoded body with `response.json()` and use the [unittest assertions](/docs/{{version}}/testing#unittest-assertions).
+<a name="verifying-exact-match"></a>
+### Asserting Exact JSON Matches
+
+As previously mentioned, the `assertJson` method may be used to assert that a fragment of JSON
+exists within the JSON response. If you would like to verify that a given value exactly matches
+the JSON returned by your application, use the `assertExactJson` method:
 
 ```python
-def test_the_api_lists_three_posts(this):
-    Post.factory().count(3).create()
+def test_asserting_an_exact_json_match(this):
+    response = this.postJson('/user', {'name': 'Sally'})
 
-    data = this.getJson('/api/posts').assertOk().json('data')
-
-    this.assertEqual(len(data), 3)
-    this.assertIn('title', data[0])
+    response.assertStatus(201).assertExactJson({'created': True})
 ```
+
+<a name="asserting-json-fragments-and-counts"></a>
+### Asserting JSON Fragments and Counts
+
+`assertJsonFragment` passes when an object anywhere in the response, at any depth, holds every
+key and value you give. `assertJsonMissing` asserts the opposite:
+
+```python
+response = this.getJson('/api/users')
+
+response.assertJsonFragment({'name': 'Linus'})
+response.assertJsonMissing({'name': 'Grace'})
+```
+
+`assertJsonCount` asserts the number of items in the response, or in the list at a "dot"
+notation key:
+
+```python
+this.getJson('/api/users').assertJsonCount(2, 'data')
+```
+
+`assertJsonMissingPath` asserts that a path is not present at all, and `assertJsonIsArray` and
+`assertJsonIsObject` check the type of the response or of a key:
+
+```python
+response.assertJsonMissingPath('meta.page')
+response.assertJsonIsArray('data').assertJsonIsObject('meta')
+```
+
+The fluent `AssertableJson` closure Laravel accepts in `assertJson` does not exist in Venom.
+
+<a name="assert-json-structure"></a>
+### Asserting Against JSON Structure
+
+If you would like to verify that your JSON response has a given structure, without checking the
+values, use the `assertJsonStructure` method. List the keys that must be present; a dictionary
+describes a nested object, and the key `'*'` checks every item of a list:
+
+```python
+def test_the_users_api_shape(this):
+    this.getJson('/api/users').assertJsonStructure({
+        'data': {
+            '*': ['id', 'name', 'tags'],
+        },
+        'meta': ['total'],
+    })
+```
+
+Where Laravel writes `['meta' => ['total']]` inside a list, Venom uses a dictionary, since a
+Python list cannot hold key and value pairs.
 
 <a name="reading-json-values"></a>
 ### Reading JSON Values
@@ -525,9 +663,34 @@ class PostPagesTest(TestCase, RefreshDatabase):
 > the text you give. Fang's `{{ }}` escapes output, so a title like `Tom & Jerry` appears in the
 > HTML as `Tom &amp; Jerry`. Assert on the escaped form in that case.
 
+A response that rendered a view also lets you assert on the view itself. `assertViewIs` checks
+the view's name, and `assertViewHas` checks the data handed to it. Use "dot" notation to reach
+into nested data, and pass a callable as the value to check it any way you like:
+
+```python
+def test_the_home_page_view(this):
+    this.get('/home') \
+        .assertViewIs('welcome') \
+        .assertViewHas('message', 'Hi') \
+        .assertViewHas('user.name', 'Ada') \
+        .assertViewHas('posts', lambda posts: len(posts) == 3)
+```
+
+Leave the value out to only check that the key is there. `assertViewHasAll` checks several keys
+at once, from a dictionary of keys and values or a list of keys, and `assertViewMissing` checks
+that a key was not given to the view:
+
+```python
+response.assertViewHasAll({'message': 'Hi', 'user.name': 'Ada'})
+
+response.assertViewMissing('secret')
+```
+
+When a request renders more than one view, these assertions look at the last one.
+
 > [!NOTE]
-> Venom does not have Laravel's `this.view()` and `this.blade()` helpers, or the `assertViewIs`
-> and `assertViewHas` assertions, yet. Test a view through the route that renders it.
+> Venom does not have Laravel's `this.view()` and `this.blade()` helpers. Test a view through the
+> route that renders it.
 
 <a name="available-assertions"></a>
 ## Available Assertions
@@ -540,20 +703,82 @@ when testing your application. These assertions may be accessed on the response 
 by the `get`, `post`, `put`, `patch`, `delete`, `getJson`, `postJson`, `putJson`, `patchJson` and
 `deleteJson` test methods. Each returns the response, so they chain.
 
+[assertClientError](#assert-client-error)
+[assertCookie](#assert-cookie)
+[assertCookieExpired](#assert-cookie-expired)
+[assertCookieMissing](#assert-cookie-missing)
 [assertCreated](#assert-created)
 [assertDontSee](#assert-dont-see)
+[assertDownload](#assert-download)
+[assertExactJson](#assert-exact-json)
 [assertForbidden](#assert-forbidden)
 [assertHeader](#assert-header)
 [assertJson](#assert-json)
+[assertJsonCount](#assert-json-count)
+[assertJsonFragment](#assert-json-fragment)
+[assertJsonIsArray](#assert-json-is-array)
+[assertJsonIsObject](#assert-json-is-object)
+[assertJsonMissing](#assert-json-missing)
+[assertJsonMissingPath](#assert-json-missing-path)
 [assertJsonPath](#assert-json-path)
+[assertJsonStructure](#assert-json-structure-assertion)
 [assertNoContent](#assert-no-content)
 [assertNotFound](#assert-not-found)
 [assertOk](#assert-ok)
+[assertPlainCookie](#assert-plain-cookie)
 [assertRedirect](#assert-redirect)
+[assertRedirectToRoute](#assert-redirect-to-route)
 [assertSee](#assert-see)
+[assertServerError](#assert-server-error)
 [assertStatus](#assert-status)
+[assertSuccessful](#assert-successful)
 [assertUnauthorized](#assert-unauthorized)
 [assertUnprocessable](#assert-unprocessable)
+[assertViewHas](#assert-view-has)
+[assertViewHasAll](#assert-view-has-all)
+[assertViewIs](#assert-view-is)
+[assertViewMissing](#assert-view-missing)
+
+<a name="assert-client-error"></a>
+#### assertClientError
+
+Assert that the response has a client error (>= 400, < 500) HTTP status code:
+
+```python
+this.get('/posts/999').assertClientError()
+```
+
+<a name="assert-cookie"></a>
+#### assertCookie
+
+Assert that the response sets the given cookie. Give a value to also check it. As in Laravel, an
+encrypted cookie is decrypted before it is compared, so you compare against the plain value:
+
+```python
+this.get('/flavour').assertCookie('flavour', 'mint')
+```
+
+Pass `encrypted=False`, or use [assertPlainCookie](#assert-plain-cookie), to compare the raw value
+instead.
+
+<a name="assert-cookie-expired"></a>
+#### assertCookieExpired
+
+Assert that the response sets the given cookie and that it is expired, which is how a cookie is
+deleted:
+
+```python
+this.post('/logout').assertCookieExpired('remember_me')
+```
+
+<a name="assert-cookie-missing"></a>
+#### assertCookieMissing
+
+Assert that the response does not set the given cookie:
+
+```python
+this.get('/').assertCookieMissing('tracking')
+```
 
 <a name="assert-created"></a>
 #### assertCreated
@@ -571,6 +796,27 @@ Assert that the given string is not contained within the response body:
 
 ```python
 this.get('/posts').assertDontSee('Hidden draft')
+```
+
+<a name="assert-download"></a>
+#### assertDownload
+
+Assert that the response is a file download, meaning its `Content-Disposition` header is
+`attachment`. Give a file name to also check the name the file is offered under:
+
+```python
+this.get('/report').assertDownload()
+
+this.get('/report').assertDownload('report.csv')
+```
+
+<a name="assert-exact-json"></a>
+#### assertExactJson
+
+Assert that the response's JSON is exactly the given value, with nothing more and nothing less:
+
+```python
+this.getJson('/status').assertExactJson({'ok': True})
 ```
 
 <a name="assert-forbidden"></a>
@@ -604,6 +850,61 @@ Keys you do not name are ignored:
 this.getJson('/status').assertJson({'ok': True, 'framework': 'Venom'})
 ```
 
+<a name="assert-json-count"></a>
+#### assertJsonCount
+
+Assert that the response's JSON (or the list at the given "dot" notation key) has the expected
+number of items:
+
+```python
+this.getJson('/api/users').assertJsonCount(2, 'data')
+```
+
+<a name="assert-json-fragment"></a>
+#### assertJsonFragment
+
+Assert that an object anywhere in the response's JSON holds every key and value of the fragment:
+
+```python
+this.getJson('/api/users').assertJsonFragment({'name': 'Linus'})
+```
+
+<a name="assert-json-is-array"></a>
+#### assertJsonIsArray
+
+Assert that the response's JSON, or the value at the given key, is a list:
+
+```python
+this.getJson('/api/users').assertJsonIsArray('data')
+```
+
+<a name="assert-json-is-object"></a>
+#### assertJsonIsObject
+
+Assert that the response's JSON, or the value at the given key, is an object:
+
+```python
+this.getJson('/api/users').assertJsonIsObject('meta')
+```
+
+<a name="assert-json-missing"></a>
+#### assertJsonMissing
+
+Assert that no object in the response's JSON holds every key and value of the fragment:
+
+```python
+this.getJson('/api/users').assertJsonMissing({'name': 'Grace'})
+```
+
+<a name="assert-json-missing-path"></a>
+#### assertJsonMissingPath
+
+Assert that the response's JSON has nothing at the given "dot" notation path:
+
+```python
+this.getJson('/api/users').assertJsonMissingPath('meta.page')
+```
+
 <a name="assert-json-path"></a>
 #### assertJsonPath
 
@@ -612,6 +913,16 @@ notation. Numbers index into lists:
 
 ```python
 this.getJson('/api/posts').assertJsonPath('data.0.title', 'Hello world')
+```
+
+<a name="assert-json-structure-assertion"></a>
+#### assertJsonStructure
+
+Assert that the response's JSON has the given structure. See
+[Asserting Against JSON Structure](#assert-json-structure):
+
+```python
+this.getJson('/api/users').assertJsonStructure({'data': {'*': ['id', 'name']}, 'meta': ['total']})
 ```
 
 <a name="assert-no-content"></a>
@@ -641,6 +952,15 @@ Assert that the response has a 200 HTTP status code:
 this.get('/').assertOk()
 ```
 
+<a name="assert-plain-cookie"></a>
+#### assertPlainCookie
+
+Assert that the response sets the given cookie, comparing its raw value without decrypting it:
+
+```python
+this.get('/').assertPlainCookie('consent', 'yes')
+```
+
 <a name="assert-redirect"></a>
 #### assertRedirect
 
@@ -654,6 +974,18 @@ this.get('/blog').assertRedirect('/posts')
 this.get('/admin/dashboard').assertRedirect()
 ```
 
+<a name="assert-redirect-to-route"></a>
+#### assertRedirectToRoute
+
+Assert that the response is a redirect to the given [named route](/docs/{{version}}/routing#named-routes),
+with the given parameters when the route takes any:
+
+```python
+this.get('/go-home').assertRedirectToRoute('home')
+
+this.post('/posts', data).assertRedirectToRoute('posts.show', {'post': 1})
+```
+
 <a name="assert-see"></a>
 #### assertSee
 
@@ -661,6 +993,15 @@ Assert that the given string is contained within the response body:
 
 ```python
 this.get('/').assertSee('Welcome')
+```
+
+<a name="assert-server-error"></a>
+#### assertServerError
+
+Assert that the response has a server error (>= 500, < 600) HTTP status code:
+
+```python
+this.get('/broken').assertServerError()
 ```
 
 <a name="assert-status"></a>
@@ -671,6 +1012,15 @@ Assert that the response has a given HTTP status code. When it fails, the messag
 
 ```python
 this.get('/teapot').assertStatus(418)
+```
+
+<a name="assert-successful"></a>
+#### assertSuccessful
+
+Assert that the response has a successful (>= 200 and < 300) HTTP status code:
+
+```python
+this.getJson('/api/users').assertSuccessful()
 ```
 
 <a name="assert-unauthorized"></a>
@@ -689,6 +1039,47 @@ Assert that the response has an unprocessable entity (422) HTTP status code:
 
 ```python
 this.postJson('/api/posts', {}).assertUnprocessable()
+```
+
+<a name="assert-view-has"></a>
+#### assertViewHas
+
+Assert that the view the response rendered was given a piece of data. Give a value, or a callable
+that checks the value, to check more than its presence. Keys may use "dot" notation:
+
+```python
+this.get('/home').assertViewHas('message', 'Hi')
+
+this.get('/home').assertViewHas('user.name', 'Ada')
+```
+
+<a name="assert-view-has-all"></a>
+#### assertViewHasAll
+
+Assert that the view was given every key of a list, or every key and value of a dictionary:
+
+```python
+this.get('/home').assertViewHasAll({'message': 'Hi'})
+
+this.get('/home').assertViewHasAll(['message', 'user'])
+```
+
+<a name="assert-view-is"></a>
+#### assertViewIs
+
+Assert that the response rendered the given view:
+
+```python
+this.get('/home').assertViewIs('welcome')
+```
+
+<a name="assert-view-missing"></a>
+#### assertViewMissing
+
+Assert that the view was not given the key:
+
+```python
+this.get('/home').assertViewMissing('secret')
 ```
 
 <a name="validation-assertions"></a>
@@ -768,6 +1159,7 @@ These assertions read the session the last response left behind, straight from t
 [assertSessionHas](#assert-session-has)
 [assertSessionHasErrors](#assert-session-has-errors)
 [assertSessionHasNoErrors](#assert-session-has-no-errors)
+[assertSessionMissing](#assert-session-missing)
 
 <a name="assert-session-has"></a>
 #### assertSessionHas
@@ -807,3 +1199,50 @@ Assert that the session has no validation errors:
 this.post('/posts', {'title': 'A fine title', 'body': 'A body long enough to pass.'}) \
     .assertSessionHasNoErrors()
 ```
+
+<a name="assert-session-missing"></a>
+#### assertSessionMissing
+
+Assert that the session does not contain the given key:
+
+```python
+this.get('/remember').assertSessionMissing('other')
+```
+
+<a name="authentication-assertions"></a>
+### Authentication Assertions
+
+Venom also provides a variety of authentication related assertions. Unlike the assertions above,
+these are called on the test itself, not on a response. They read the session the test client
+carries, so they see a user logged in by `actingAs` or by a login route the test called.
+
+<a name="assert-authenticated"></a>
+#### assertAuthenticated
+
+Assert that a user is authenticated:
+
+```python
+this.post('/login', {'email': user.email, 'password': 'password'})
+
+this.assertAuthenticated()
+```
+
+<a name="assert-guest"></a>
+#### assertGuest
+
+Assert that no user is authenticated:
+
+```python
+this.assertGuest()
+```
+
+<a name="assert-authenticated-as"></a>
+#### assertAuthenticatedAs
+
+Assert that a specific user is authenticated, compared by their identifier:
+
+```python
+this.actingAs(user).assertAuthenticatedAs(user)
+```
+
+Each of the three takes a guard name as its last argument, to look at that guard only.

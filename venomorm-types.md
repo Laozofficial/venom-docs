@@ -143,9 +143,21 @@ Each column is typed from its cast when the model has one, and from the column's
 | `datetime` casts, and the `created_at`, `updated_at` and `deleted_at` columns | `Carbon` |
 | `date` cast | `datetime.date` |
 | binary columns | `bytes` |
-| `array`, `json`, `collection`, `encrypted` and custom casts | `Any` |
+| `array`, `json`, `object`, `collection`, `encrypted` and `hashed` casts | `Any` |
+| [enum casts](/docs/{{version}}/venomorm-mutators#enum-casting), `AsCollection` and the other cast classes, and [custom casts](/docs/{{version}}/venomorm-mutators#custom-casts) | `Any` |
 
 A column whose value depends on the database driver, such as a boolean or decimal column without a cast, is typed as `Any`. A cast makes it exact, which is also what makes its value exact at runtime. See [attribute casting](/docs/{{version}}/venomorm-mutators#attribute-casting).
+
+Every cast works at runtime, whatever its type in the stub. A cast class can return anything, so its column reads as `Any`. To give such a column an exact type, annotate it on the model, as described in [attributes that appear at runtime](#attributes-that-appear-at-runtime). Your annotation is kept in the stub in place of the generated type:
+
+```python
+class Server(Model):
+    status: ServerStatus
+
+    casts = {
+        'status': ServerStatus,
+    }
+```
 
 <a name="relationships"></a>
 ### Relationships

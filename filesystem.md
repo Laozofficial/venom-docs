@@ -6,6 +6,9 @@
     - [The Public Disk](#the-public-disk)
     - [Driver Prerequisites](#driver-prerequisites)
     - [Amazon S3 Compatible Filesystems](#amazon-s3-compatible-filesystems)
+    - [FTP Driver Configuration](#ftp-driver-configuration)
+    - [SFTP Driver Configuration](#sftp-driver-configuration)
+    - [Scoped and Read-Only Filesystems](#scoped-and-read-only-filesystems)
 - [Obtaining Disk Instances](#obtaining-disk-instances)
     - [On-Demand Disks](#on-demand-disks)
 - [Retrieving Files](#retrieving-files)
@@ -161,6 +164,101 @@ Many storage services speak the S3 API: MinIO, Cloudflare R2, DigitalOcean Space
     'use_path_style_endpoint': True,
     'url': 'http://localhost:9000/' + str(env('MINIO_BUCKET')),
 },
+```
+
+<a name="ftp-driver-configuration"></a>
+### FTP Driver Configuration
+
+The `ftp` driver uses Python's standard library, so it needs no extra package. Add a disk for it to `config/filesystems.py`:
+
+```python
+'ftp': {
+    'driver': 'ftp',
+    'host': env('FTP_HOST'),
+    'username': env('FTP_USERNAME'),
+    'password': env('FTP_PASSWORD'),
+
+    # Optional FTP Settings...
+    # 'port': 21,
+    # 'root': '/uploads',
+    # 'passive': True,
+    # 'ssl': False,
+    # 'timeout': 30,
+},
+```
+
+`ssl` connects over FTPS (FTP over TLS), `passive` turns passive mode on or off, and `root` is the folder on the server every path is relative to. The disk opens one connection the first time it is used and keeps it; `disconnect()` closes it.
+
+<a name="sftp-driver-configuration"></a>
+### SFTP Driver Configuration
+
+The `sftp` driver talks SSH through the `paramiko` package. Install it with the `sftp` extra:
+
+```shell
+pip install "venom-framework[sftp]"
+```
+
+Then add a disk for it. It authenticates with a password, a private key, or both:
+
+```python
+'sftp': {
+    'driver': 'sftp',
+    'host': env('SFTP_HOST'),
+
+    # Settings for basic authentication...
+    'username': env('SFTP_USERNAME'),
+    'password': env('SFTP_PASSWORD'),
+
+    # Settings for SSH key based authentication...
+    'privateKey': env('SFTP_PRIVATE_KEY'),
+    'passphrase': env('SFTP_PASSPHRASE'),
+
+    # Optional SFTP Settings...
+    # 'port': 22,
+    # 'root': '/var/www',
+    # 'permissions': {'file': {'public': 0o644, 'private': 0o600}},
+},
+```
+
+`privateKey` is either the path to a key file or the key itself; Ed25519, ECDSA and RSA keys are accepted. `permissions` sets the file mode each [visibility](#file-visibility) gives a file; without it, public files get `0o644` and private ones `0o600`. `paramiko` is imported the first time the disk is used, so an application that never touches the disk does not need it.
+
+<a name="scoped-and-read-only-filesystems"></a>
+### Scoped and Read-Only Filesystems
+
+A scoped disk is another disk with every path placed under a prefix. Use it to give one part of your application its own corner of a shared disk. Name the disk it scopes with `disk`, and the folder with `prefix`:
+
+```python
+'avatars': {
+    'driver': 'scoped',
+    'disk': 's3',
+    'prefix': 'path/to/avatars',
+},
+```
+
+Writing `1.png` to the `avatars` disk writes `path/to/avatars/1.png` on the `s3` disk, and listing the `avatars` disk returns paths without the prefix:
+
+```python
+Storage.disk('avatars').put('1.png', content)
+
+Storage.disk('avatars').files()  # ['1.png']
+```
+
+A read-only disk lets you read files but refuses every change. Add `'read-only': True` to any disk:
+
+```python
+'archive': {
+    'driver': 'local',
+    'root': 'storage/app/archive',
+    'read-only': True,
+},
+```
+
+On a read-only disk, `put`, `delete`, `copy`, `move`, `setVisibility`, `makeDirectory` and `deleteDirectory` change nothing and return `False`. With `'throw': True` they raise an `UnableToWriteFile` exception instead.
+
+Both work with [on-demand disks](#on-demand-disks) too:
+
+```python
+disk = Storage.build({'driver': 'scoped', 'disk': 'local', 'prefix': 'tenants/7'})
 ```
 
 <a name="obtaining-disk-instances"></a>

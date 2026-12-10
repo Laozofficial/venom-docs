@@ -7,7 +7,12 @@
     - [Generating Job Classes](#generating-job-classes)
     - [Class Structure](#class-structure)
     - [Unique Jobs](#unique-jobs)
+    - [Encrypted Jobs](#encrypted-jobs)
 - [Job Middleware](#job-middleware)
+    - [Rate Limiting](#rate-limiting)
+    - [Preventing Job Overlaps](#preventing-job-overlaps)
+    - [Throttling Exceptions](#throttling-exceptions)
+    - [Skipping Jobs](#skipping-jobs)
 - [Dispatching Jobs](#dispatching-jobs)
     - [Delayed Dispatching](#delayed-dispatching)
     - [Synchronous Dispatching](#synchronous-dispatching)
@@ -16,22 +21,35 @@
     - [Customizing the Queue and Connection](#customizing-the-queue-and-connection)
     - [Max Job Attempts and Timeout](#max-job-attempts-and-timeout)
     - [Error Handling](#error-handling)
+- [Job Batching](#job-batching)
+    - [Defining Batchable Jobs](#defining-batchable-jobs)
+    - [Dispatching Batches](#dispatching-batches)
+    - [Chains and Batches](#chains-and-batches)
+    - [Adding Jobs to Batches](#adding-jobs-to-batches)
+    - [Inspecting Batches](#inspecting-batches)
+    - [Cancelling Batches](#cancelling-batches)
+    - [Batch Failures](#batch-failures)
+    - [Pruning Batches](#pruning-batches)
 - [Queueing Closures](#queueing-closures)
 - [Running the Queue Worker](#running-the-queue-worker)
     - [The `queue:work` Command](#the-queue-work-command)
     - [Queue Priorities](#queue-priorities)
     - [Queue Workers and Deployment](#queue-workers-and-deployment)
     - [Job Expiration](#job-expiration)
+    - [Workers and Maintenance Mode](#workers-and-maintenance-mode)
 - [Supervisor Configuration](#supervisor-configuration)
 - [Dealing With Failed Jobs](#dealing-with-failed-jobs)
     - [Cleaning Up After Failed Jobs](#cleaning-up-after-failed-jobs)
     - [Retrying Failed Jobs](#retrying-failed-jobs)
     - [Storing Failed Jobs](#storing-failed-jobs)
+    - [Pruning Failed Jobs](#pruning-failed-jobs)
 - [Clearing Jobs From Queues](#clearing-jobs-from-queues)
+- [Monitoring Your Queues](#monitoring-your-queues)
 - [Job Events](#job-events)
 - [Testing](#testing)
     - [Faking a Subset of Jobs](#faking-a-subset-of-jobs)
     - [Testing Job Chains](#testing-job-chains)
+    - [Testing Job Batches](#testing-job-batches)
     - [Faking the Queue](#faking-the-queue)
 - [Custom Queue Drivers](#custom-queue-drivers)
 
@@ -40,7 +58,7 @@
 
 While building your web application, some tasks take too long to run during a web request: parsing an uploaded CSV, resizing images, calling a slow API. Venom lets you move them into queued jobs that run in the background, so your application answers quickly.
 
-Venom's queues share one API across several backends: a database table, Redis, or no queue at all. The configuration lives in `config/queue.py`:
+Venom's queues share one API across several backends: a database table, Redis, Amazon SQS, or no queue at all. The configuration lives in `config/queue.py`:
 
 ```python
 from venom import env
@@ -54,6 +72,10 @@ config = {
                      'queue': 'default', 'retry_after': 90, 'after_commit': False},
         'redis': {'driver': 'redis', 'connection': 'default', 'queue': 'default', 'retry_after': 90,
                   'block_for': None, 'after_commit': False},
+        'sqs': {'driver': 'sqs', 'key': env('AWS_ACCESS_KEY_ID'), 'secret': env('AWS_SECRET_ACCESS_KEY'),
+                'prefix': env('SQS_PREFIX', 'https://sqs.us-east-1.amazonaws.com/your-account-id'),
+                'queue': env('SQS_QUEUE', 'default'), 'suffix': env('SQS_SUFFIX'),
+                'region': env('AWS_DEFAULT_REGION', 'us-east-1')},
         'null': {'driver': 'null'},
     },
     # Where jobs that ran out of tries are kept. `venom queue:failed` lists them.
@@ -108,6 +130,22 @@ venom migrate
 The `redis` driver talks to a Redis server through Venom's built-in client, so no extra package is needed. Its `connection` option names a Redis connection from the `redis` section of `config/database.py`, or the server described by the `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` environment variables.
 
 `block_for` sets how many seconds a worker waits on Redis for a job to arrive before it loops again. `None` means it checks and returns at once.
+
+<a name="amazon-sqs"></a>
+### Amazon SQS
+
+The `sqs` driver talks to Amazon SQS through `boto3`. Install it with the `sqs` extra:
+
+```shell
+pip install "venom-framework[sqs]"
+```
+
+`prefix` is your account's SQS address, `queue` the default queue's name and `suffix` an optional ending added to every queue name, such as `-production`, so `prefix/queue` plus the suffix is the queue's URL. A queue name that is already a full `https://` URL is used as it is. `key`, `secret` and `region` are your AWS credentials; leave `key` and `secret` empty to let `boto3` find credentials itself, from an IAM role for example. A `token` option passes a session token, and `endpoint` points the driver at an SQS compatible service, such as a local emulator.
+
+`boto3` is imported the first time the connection is used, so an application that never touches SQS does not need it.
+
+> [!NOTE]
+> SQS allows a delay of at most 15 minutes, so a job delayed longer is delivered after 15 minutes. A job's attempts come from SQS's own receive count.
 
 <a name="creating-jobs"></a>
 ## Creating Jobs
@@ -203,6 +241,19 @@ class UpdateSearchIndex(Job, ShouldBeUniqueUntilProcessing):
 > [!NOTE]
 > Unique jobs use [cache locks](/docs/{{version}}/cache#atomic-locks). Use a cache store that all your servers share, such as `redis` or `database`, when you run workers on more than one machine.
 
+<a name="encrypted-jobs"></a>
+### Encrypted Jobs
+
+A queued job is stored in a table or a broker until a worker runs it. To keep the data it holds private, inherit `ShouldBeEncrypted`: the job is [encrypted](/docs/{{version}}/encryption) with your `APP_KEY` before it is queued, and decrypted when the worker picks it up:
+
+```python
+from venom import Job, ShouldBeEncrypted
+
+
+class UpdateSearchIndex(Job, ShouldBeEncrypted):
+    ...
+```
+
 <a name="job-middleware"></a>
 ## Job Middleware
 
@@ -230,8 +281,138 @@ class ProcessPodcast(Job):
         return [SkipWhenPaused()]
 ```
 
+Venom ships the middleware Laravel does, ready to use. They live in `venom.queue.middleware` and are also exported from `venom`.
+
+<a name="rate-limiting"></a>
+### Rate Limiting
+
+`RateLimited` runs a job only as often as a named rate limiter allows. Define the limiter with `RateLimiter.for_`, usually in a service provider's `boot` method. The limiter receives the job, so it can limit per user, per customer, or by anything the job holds:
+
+```python
+from venom import Limit, RateLimiter, ServiceProvider, public
+
+
+class AppServiceProvider(ServiceProvider):
+    @public
+    def boot(this):
+        RateLimiter.for_('backups', lambda job: Limit.perHour(1).by(job.user.id) if not job.user.vipCustomer() else Limit.none())
+```
+
 > [!NOTE]
-> Laravel ships ready-made job middleware such as `RateLimited` and `WithoutOverlapping`. Venom has none yet; write your own as above.
+> The method is `for_` because `for` is a Python keyword. The limiter and its limits are the same ones the [rate limiter](/docs/{{version}}/rate-limiting) uses for routes.
+
+Then attach the limiter to the job:
+
+```python
+from venom import Job, RateLimited
+
+
+class ProcessBackup(Job):
+    def middleware(this):
+        return [RateLimited('backups')]
+```
+
+When the limit is reached, the job is released back onto the queue until the limit resets. Each release uses one of the job's attempts, so you may want to raise its `tries`. To drop a rate limited job instead of releasing it, call `dontRelease`:
+
+```python
+return [RateLimited('backups').dontRelease()]
+```
+
+<a name="preventing-job-overlaps"></a>
+### Preventing Job Overlaps
+
+`WithoutOverlapping` lets only one job with a given key run at a time. Imagine a job that updates a user's credit score: two of them for the same user must not run together:
+
+```python
+from venom import Job, WithoutOverlapping
+
+
+class UpdateCreditScore(Job):
+    def middleware(this):
+        return [WithoutOverlapping(this.user.id)]
+```
+
+An overlapping job is released back onto the queue straight away. To wait before it is tried again, give `releaseAfter` the number of seconds; to delete it instead, call `dontRelease`:
+
+```python
+return [WithoutOverlapping(this.order.id).releaseAfter(60)]
+
+return [WithoutOverlapping(this.order.id).dontRelease()]
+```
+
+The middleware holds a [cache lock](/docs/{{version}}/cache#atomic-locks) while the job runs. If a worker dies mid-job, the lock could stay behind; `expireAfter` lets it lapse after that many seconds:
+
+```python
+return [WithoutOverlapping(this.order.id).expireAfter(180)]
+```
+
+The key is scoped to the job's class, so different jobs with the same key may still run together. To share the lock between job classes, call `shared`:
+
+```python
+class ProviderIsDown(Job):
+    def middleware(this):
+        return [WithoutOverlapping(f'status:{this.provider}').shared()]
+
+
+class ProviderIsUp(Job):
+    def middleware(this):
+        return [WithoutOverlapping(f'status:{this.provider}').shared()]
+```
+
+> [!WARNING]
+> The lock lives in the cache. Every worker must share one cache store, such as `redis` or `database`, for it to work across machines.
+
+<a name="throttling-exceptions"></a>
+### Throttling Exceptions
+
+`ThrottlesExceptions` is kind to a third-party service that is having trouble. After the job raises a number of exceptions, further attempts are held back until a period has passed. Its arguments are the number of exceptions allowed and the period in seconds, as in Laravel 12:
+
+```python
+from venom import Job, ThrottlesExceptions
+
+
+class SyncInvoices(Job):
+    tries = 25
+
+    def middleware(this):
+        return [ThrottlesExceptions(10, 5 * 60)]
+```
+
+Here, after 10 exceptions within 5 minutes (300 seconds), the job is released until the 5 minutes are over. Before the limit is reached, a job that raised is released to be tried again at once; `backoff` sets the minutes to wait after each exception instead:
+
+```python
+return [ThrottlesExceptions(10, 5 * 60).backoff(5)]
+```
+
+The exceptions are counted per job class. To share the count between jobs that call the same service, give them the same key with `by`:
+
+```python
+return [ThrottlesExceptions(10, 10 * 60).by('key')]
+```
+
+Only some exceptions may be worth throttling. `when` receives the exception and says whether to count it; any other exception is raised as usual. `deleteWhen` deletes the job instead, for an exception class or when a function says so:
+
+```python
+return [ThrottlesExceptions(10, 10 * 60)
+        .when(lambda error: isinstance(error, ConnectionError))
+        .deleteWhen(CustomerDeletedException)]
+```
+
+<a name="skipping-jobs"></a>
+### Skipping Jobs
+
+`Skip` deletes a job without running it. `Skip.when` skips it when the condition is true, and `Skip.unless` when it is false. The condition is a value, or a function called when the job is about to run:
+
+```python
+from venom import Job, Skip
+
+
+class SendReminder(Job):
+    def middleware(this):
+        return [Skip.when(lambda: this.order.cancelled)]
+```
+
+`SkipIfBatchCancelled` skips a job of a [batch](#job-batching) once the batch was cancelled.
 
 <a name="dispatching-jobs"></a>
 ## Dispatching Jobs
@@ -427,6 +608,26 @@ class ProcessPodcast(Job):
     tries = 5
 ```
 
+<a name="max-exceptions"></a>
+### Max Exceptions
+
+A job may be released many times without anything going wrong, by a [rate limit](#rate-limiting) for example, but should fail after a few real errors. Set `tries` high and `maxExceptions` to the number of exceptions allowed:
+
+```python
+from venom import Job
+
+
+class ProcessPodcast(Job):
+    tries = 25
+
+    maxExceptions = 3
+
+    def handle(this):
+        ...
+```
+
+The job may be attempted up to 25 times, but fails as soon as it has raised 3 exceptions. The count is kept in the [cache](/docs/{{version}}/cache).
+
 <a name="time-based-attempts"></a>
 ### Time Based Attempts
 
@@ -443,15 +644,30 @@ class ProcessPodcast(Job):
 <a name="timeout"></a>
 ### Timeout
 
-Set the longest a job may run with the worker's `--timeout` option or the job's `timeout` attribute:
+Jobs can get stuck: a remote API that never answers, a loop that never ends. The worker stops a job that runs longer than its timeout, 60 seconds unless you set another with the worker's `--timeout` option:
+
+```shell
+venom queue:work --timeout=30
+```
+
+A job can set its own timeout in seconds, which wins over the worker's:
 
 ```python
 class ProcessPodcast(Job):
     timeout = 120
 ```
 
+When the time is up, a `TimeoutExceededException` is raised inside the job. Like any exception, the job is then released to be tried again until it has used its attempts. To fail it straight away instead, set `failOnTimeout`:
+
+```python
+class ProcessPodcast(Job):
+    timeout = 120
+
+    failOnTimeout = True
+```
+
 > [!WARNING]
-> Venom records the timeout on each job, but the worker does not enforce it yet: a job that runs too long is not stopped. Keep long-running work bounded inside `handle` until it does.
+> Python cannot stop a thread from outside, so the exception is delivered to the job the way a signal would be. Code waiting inside a C call, such as a socket read, only notices when that call returns: give network calls their own timeouts too. Jobs on the `sync` connection run inside the request and have no timeout.
 
 <a name="error-handling"></a>
 ### Error Handling
@@ -506,6 +722,261 @@ def handle(this):
 ```
 
 `delete` removes the job from the queue without failing it.
+
+<a name="job-batching"></a>
+## Job Batching
+
+Job batching lets you dispatch a set of jobs and run code when they have all finished, or when one of them fails. Batches are kept in the `job_batches` table, which holds their progress. Create its migration with `queue:batches-table`, and migrate:
+
+```shell
+venom queue:batches-table
+
+venom migrate
+```
+
+The `batching` section of `config/queue.py` can name another `table` or `database` connection. When your application has no database, or `driver` is `array`, batches are kept in memory instead, which suits the `sync` connection and tests:
+
+```python
+'batching': {'driver': 'database', 'database': env('DB_CONNECTION'), 'table': 'job_batches'},
+```
+
+<a name="defining-batchable-jobs"></a>
+### Defining Batchable Jobs
+
+A batchable job is a normal queued job that inherits the `Batchable` mixin. It gives the job `batch()`, which returns the batch it runs in, so the job can check whether the batch was cancelled. Generate one with `--batched`:
+
+```shell
+venom make:job ImportCsv --batched
+```
+
+```python
+from venom import Batchable, Job
+
+
+class ImportCsv(Job, Batchable):
+    def __init__(this, start, end):
+        this.start = start
+        this.end = end
+
+    def handle(this):
+        if this.batch() is not None and this.batch().cancelled():
+            # Determine if the batch has been cancelled...
+            return
+
+        # Import a portion of the CSV file...
+```
+
+<a name="dispatching-batches"></a>
+### Dispatching Batches
+
+Dispatch a batch with `Bus.batch`, and attach the callbacks you need:
+
+```python
+from venom import Bus, Log
+from app.Jobs.ImportCsv import ImportCsv
+
+
+def importFinished(batch):
+    # All jobs completed successfully...
+    Log.info(f'Batch {batch.id} imported everything')
+
+
+def importFailed(batch, error):
+    # First batch job failure detected...
+    Log.error(f'Batch {batch.id} failed: {error}')
+
+
+def importDone(batch):
+    # The batch has finished executing...
+    ...
+
+
+batch = (Bus.batch([
+    ImportCsv(1, 100),
+    ImportCsv(101, 200),
+    ImportCsv(201, 300),
+])
+    .progress(lambda batch: ...)  # A single job has completed successfully...
+    .then(importFinished)
+    .catch(importFailed)
+    .finally_(importDone)
+    .dispatch())
+
+return batch.id
+```
+
+| Callback | When it runs | Receives |
+|---|---|---|
+| `progress` | after each job that finished, successfully or not | the batch |
+| `then` | when every job succeeded | the batch |
+| `catch` | on the first job that failed for good | the batch and the exception |
+| `finally_` | when every job has run, whatever the outcome | the batch |
+
+> [!NOTE]
+> The method is `finally_` because `finally` is a Python keyword.
+
+The batch's ID, `batch.id`, lets you [look it up](#inspecting-batches) later.
+
+> [!WARNING]
+> The callbacks are stored with the batch, so a worker in another process can run them. Use functions defined at the top level of a module: a lambda or a nested function cannot be stored, and only runs in the process that dispatched the batch, which is enough for the `sync` connection and tests but not for a real worker.
+
+<a name="naming-batches"></a>
+#### Naming Batches
+
+Give a batch a name with `name`, so it is easy to recognize when you inspect it:
+
+```python
+Bus.batch([...]).then(importFinished).name('Import CSV').dispatch()
+```
+
+<a name="batch-connection-queue"></a>
+#### Batch Connection and Queue
+
+`onConnection` and `onQueue` set the connection and queue for every job of the batch:
+
+```python
+Bus.batch([...]).onConnection('redis').onQueue('imports').dispatch()
+```
+
+`dispatchIf(condition)` dispatches the batch only when the condition is true.
+
+<a name="chains-and-batches"></a>
+### Chains and Batches
+
+A list inside a batch is a [chain](#job-chaining): its jobs run one after another, while the batch's other entries run alongside it. Here two chains run at the same time, and the `then` callback runs when both have finished:
+
+```python
+from app.Jobs import ReleasePodcast, SendPodcastReleaseNotification
+
+Bus.batch([
+    [ReleasePodcast(1), SendPodcastReleaseNotification(1)],
+    [ReleasePodcast(2), SendPodcastReleaseNotification(2)],
+]).then(podcastsReleased).dispatch()
+```
+
+<a name="adding-jobs-to-batches"></a>
+### Adding Jobs to Batches
+
+Sometimes you only know which jobs a batch needs once it is running: a job that loads thousands of records may queue a job per record. Call `add` on the batch, from one of its own jobs:
+
+```python
+from venom import Batchable, Job
+
+
+class LoadImportBatch(Job, Batchable):
+    def handle(this):
+        if this.batch().cancelled():
+            return
+
+        this.batch().add([ImportContacts(this.file, chunk) for chunk in range(1, 1001)])
+```
+
+<a name="inspecting-batches"></a>
+### Inspecting Batches
+
+The batch callbacks receive a `Batch`, and `Bus.findBatch` finds one by its ID, or returns `None`. A batch has these attributes and methods:
+
+```python
+# The UUID of the batch...
+batch.id
+
+# The name of the batch (if applicable)...
+batch.name
+
+# The number of jobs assigned to the batch...
+batch.totalJobs
+
+# The number of jobs that have not been processed by the queue...
+batch.pendingJobs
+
+# The number of jobs that have failed...
+batch.failedJobs
+
+# The number of jobs that have been processed thus far...
+batch.processedJobs()
+
+# The completion percentage of the batch (0-100)...
+batch.progress()
+
+# Indicates if the batch has finished executing...
+batch.finished()
+
+# Indicates if any job of the batch has failed...
+batch.hasFailures()
+
+# Cancel the execution of the batch...
+batch.cancel()
+
+# Indicates if the batch has been cancelled...
+batch.cancelled()
+```
+
+`toArray()` returns all of it as a dict, ready to return from a route, so your interface can show the batch's progress:
+
+```python
+from venom import Bus, Route
+
+
+Route.get('/batch/{batchId}', lambda batchId: Bus.findBatch(batchId).toArray())
+```
+
+A `Batch` is a snapshot. Call `fresh()` to read it again from storage.
+
+<a name="cancelling-batches"></a>
+### Cancelling Batches
+
+Call `cancel` on the batch to stop it:
+
+```python
+class ImportCsv(Job, Batchable):
+    def handle(this):
+        if this.user.exceedsImportLimit():
+            this.batch().cancel()
+            return
+
+        if this.batch().cancelled():
+            return
+```
+
+Cancelling does not remove the jobs already queued: each one still runs, so check `cancelled()` at the start of `handle`, as above, or let the `SkipIfBatchCancelled` [middleware](#skipping-jobs) do it:
+
+```python
+from venom import SkipIfBatchCancelled
+
+
+def middleware(this):
+    return [SkipIfBatchCancelled()]
+```
+
+<a name="batch-failures"></a>
+### Batch Failures
+
+When a job of the batch fails for good, the `catch` callback runs. Only the first failure calls it. A failure also cancels the batch. To let the other jobs carry on, call `allowFailures` when dispatching:
+
+```python
+Bus.batch([...]).allowFailures().dispatch()
+```
+
+`batch.failedJobIds` lists the IDs of the jobs that failed, which [`queue:retry`](#retrying-failed-jobs) can push back onto the queue.
+
+<a name="pruning-batches"></a>
+### Pruning Batches
+
+The `job_batches` table grows with every batch. Prune it with `queue:prune-batches`. By default it deletes finished batches more than 24 hours old; `--hours` chooses another age, and `--unfinished` and `--cancelled` also delete unfinished and cancelled batches older than that many hours:
+
+```shell
+venom queue:prune-batches --hours=48
+
+venom queue:prune-batches --hours=48 --unfinished=72 --cancelled=72
+```
+
+[Schedule](/docs/{{version}}/scheduling) it to run daily:
+
+```python
+from venom import Schedule
+
+Schedule.command('queue:prune-batches', ['--hours=48']).daily()
+```
 
 <a name="queueing-closures"></a>
 ## Queueing Closures
@@ -620,6 +1091,15 @@ Each worker finishes the job it is on and then stops, so no job is lost. A proce
 
 On the `database` and `redis` connections, `retry_after` is the number of seconds after which a job a worker took is considered abandoned and is handed to another worker. It protects against a worker that died mid-job. Set it longer than your longest job runs, or that job may be run twice.
 
+<a name="workers-and-maintenance-mode"></a>
+### Workers and Maintenance Mode
+
+While your application is in [maintenance mode](/docs/{{version}}/configuration#maintenance-mode), workers handle no jobs: they wait, and the jobs stay on the queue until the application is up again. To keep a worker processing jobs during maintenance, start it with `--force`:
+
+```shell
+venom queue:work --force
+```
+
 <a name="supervisor-configuration"></a>
 ## Supervisor Configuration
 
@@ -727,6 +1207,17 @@ The `failed` section of `config/queue.py` chooses where failed jobs are kept. Th
 'failed': {'driver': 'null'},
 ```
 
+<a name="pruning-failed-jobs"></a>
+### Pruning Failed Jobs
+
+`queue:prune-failed` deletes failed jobs older than 24 hours, or older than `--hours`:
+
+```shell
+venom queue:prune-failed
+
+venom queue:prune-failed --hours=48
+```
+
 <a name="clearing-jobs-from-queues"></a>
 ## Clearing Jobs From Queues
 
@@ -736,6 +1227,31 @@ The `failed` section of `config/queue.py` chooses where failed jobs are kept. Th
 venom queue:clear
 
 venom queue:clear redis --queue=emails
+```
+
+<a name="monitoring-your-queues"></a>
+## Monitoring Your Queues
+
+When a queue suddenly fills up, jobs wait longer and longer. `queue:monitor` checks the queues you name and dispatches a `QueueBusy` event for each one holding more jobs than `--max` (1000 by default). Name each queue as `connection:queue`, or just the queue for the default connection:
+
+```shell
+venom queue:monitor redis:default,redis:deployments --max=100
+```
+
+It prints a table with each queue's size and an `OK` or `ALERT` status. [Schedule](/docs/{{version}}/scheduling) it to run every minute, and listen for `QueueBusy` to tell your team. The event has `connection`, `queue` and `size`:
+
+```python
+from venom import Event, Log, QueueBusy, Schedule, ServiceProvider, public
+
+
+class AppServiceProvider(ServiceProvider):
+    @public
+    def boot(this):
+        Event.listen(QueueBusy, lambda event: Log.critical(f'Queue [{event.connection}] {event.queue} holds {event.size} jobs'))
+```
+
+```python
+Schedule.command('queue:monitor', ['redis:default,redis:deployments', '--max=100']).everyMinute()
 ```
 
 <a name="job-events"></a>
@@ -838,6 +1354,32 @@ Bus.assertChained([
 
 `assertDispatchedWithoutChain` checks that a job was dispatched on its own.
 
+<a name="testing-job-batches"></a>
+### Testing Job Batches
+
+Under `Bus.fake()`, a dispatched batch is recorded instead of run. `assertBatched` takes a function that receives the pending batch and returns `True` when it is the one you expected. The pending batch has `jobs`, `batchName` and `options`, which holds `queue`, `connection` and `allowFailures`:
+
+```python
+from venom import Bus
+
+
+def test_the_import_is_batched():
+    Bus.fake()
+
+    # Start the import...
+
+    Bus.assertBatched(lambda batch: batch.batchName == 'Import CSV' and len(batch.jobs) == 10)
+
+    Bus.assertBatchCount(1)
+
+    Bus.restore()
+```
+
+`assertNothingBatched` checks that no batch was dispatched.
+
+> [!NOTE]
+> Call the batch assertions on the fake that `Bus.fake()` returns.
+
 <a name="faking-the-queue"></a>
 ### Faking the Queue
 
@@ -879,17 +1421,17 @@ The creator receives the connection's configuration and its name:
 
 ```python
 from venom import Queue, ServiceProvider, public
-from app.Queue import SqsQueue
+from app.Queue import BeanstalkdQueue
 
 
 class AppServiceProvider(ServiceProvider):
     @public
     def boot(this):
-        Queue.extend('sqs', lambda config, name: SqsQueue(config, name))
+        Queue.extend('beanstalkd', lambda config, name: BeanstalkdQueue(config, name))
 ```
 
 ```python
 'connections': {
-    'sqs': {'driver': 'sqs', 'queue': 'default', 'url': env('SQS_QUEUE_URL')},
+    'beanstalkd': {'driver': 'beanstalkd', 'queue': 'default', 'host': env('BEANSTALKD_HOST')},
 },
 ```

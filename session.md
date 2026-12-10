@@ -32,6 +32,7 @@ The session `driver` configuration option defines where session data will be sto
 - `file` - sessions are stored in `storage/framework/sessions`.
 - `cookie` - sessions are stored in a secure cookie, signed with your `APP_KEY`.
 - `database` - sessions are stored in a relational database.
+- `redis` - sessions are stored in Redis, each under a key that expires with the session.
 - `array` - sessions are stored in a Python dict and will not be persisted.
 
 > [!NOTE]
@@ -43,7 +44,7 @@ The configuration file a new project receives:
 from venom import env
 
 config = {
-    'driver': env('SESSION_DRIVER', 'file'),  # file, cookie, database or array
+    'driver': env('SESSION_DRIVER', 'file'),  # file, cookie, database, redis or array
     'lifetime': env('SESSION_LIFETIME', 120),
     'expire_on_close': False,
     'files': 'storage/framework/sessions',
@@ -61,11 +62,11 @@ config = {
 
 | Option | Meaning |
 |---|---|
-| `driver` | where sessions are kept: `file`, `cookie`, `database`, `array`, or a [custom driver](#adding-custom-session-drivers) |
+| `driver` | where sessions are kept: `file`, `cookie`, `database`, `redis`, `array`, or a [custom driver](#adding-custom-session-drivers) |
 | `lifetime` | minutes a session may sit idle before it expires |
 | `expire_on_close` | when `True`, the session cookie has no expiry and ends when the browser closes |
 | `files` | the folder the `file` driver writes to, relative to the project |
-| `connection` | the database connection the `database` driver uses; empty means the default |
+| `connection` | the database connection the `database` driver uses, or the Redis connection the `redis` driver uses; empty means the default |
 | `table` | the table the `database` driver uses |
 | `lottery` | on `lottery[0]` out of `lottery[1]` requests, expired sessions are swept away |
 | `cookie` | the name of the session cookie; empty means your app's name followed by `_session` |
@@ -96,6 +97,22 @@ The table has Laravel's columns: `id`, `user_id`, `ip_address`, `user_agent`, `p
 #### Cookie
 
 The `cookie` driver keeps the whole session in the browser, signed with `APP_KEY` so it cannot be changed. It needs no storage on the server, but browsers limit a cookie to about 4 KB, so keep cookie sessions small.
+
+<a name="redis"></a>
+#### Redis
+
+The `redis` driver keeps each session in Redis through Venom's built-in client, so there is nothing to install. Its `connection` option names a Redis connection from the `redis` section of `config/database.py`; without one, the `default` connection is used, or the server described by the `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` environment variables:
+
+```ini
+SESSION_DRIVER=redis
+SESSION_CONNECTION=default
+```
+
+Each session is stored as JSON under a key made of your app's name in snake case, `_session:` and the session ID (`shop_app_session:...` for an app named Shop App), and the key expires after the session's `lifetime`, so Redis sweeps old sessions away by itself and the `lottery` is not needed. Add a `prefix` option to `config/session.py` to choose another key prefix:
+
+```python
+'prefix': 'shop_session:',
+```
 
 <a name="interacting-with-the-session"></a>
 ## Interacting With the Session

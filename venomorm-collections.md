@@ -5,6 +5,12 @@
     - [Keyed Collections](#keyed-collections)
 - [Available Methods](#available-methods)
 - [Collections of Models](#collections-of-models)
+    - [Model Collection Methods](#model-collection-methods)
+- [Lazy Collections](#lazy-collections)
+    - [Creating Lazy Collections](#creating-lazy-collections)
+    - [Streaming Query Results](#streaming-query-results)
+    - [Lazy Collection Methods](#lazy-collection-methods)
+    - [Remembering Items](#remembering-items)
 
 <a name="introduction"></a>
 ## Introduction
@@ -915,3 +921,346 @@ Route.get('/users', lambda: User.all())
 ```
 
 A collection read from a relationship also remembers where it came from, so calling it gives you the relationship: `post.comments()`. See [Relationships](/docs/{{version}}/venomorm-relationships#relationship-attributes-and-relationship-objects).
+
+<a name="model-collection-methods"></a>
+### Model Collection Methods
+
+A collection of models also has the methods below, which work with the models' keys and relationships. Most of them return the collection itself, so they can be chained.
+
+<div class="collection-method-list" markdown="1">
+
+[appendAttributes](#method-appendattributes)
+[diff](#method-diff)
+[except_](#method-except)
+[find](#method-find)
+[fresh](#method-fresh)
+[intersect](#method-intersect)
+[load](#method-load)
+[loadAggregate](#method-loadaggregate)
+[loadCount](#method-loadcount)
+[loadMissing](#method-loadmissing)
+[loadMorph](#method-loadmorph)
+[makeHidden](#method-makehidden)
+[makeVisible](#method-makevisible)
+[modelKeys](#method-modelkeys)
+[toQuery](#method-toquery)
+
+</div>
+
+<a name="method-appendattributes"></a>
+#### `appendAttributes(attributes)`
+
+`appendAttributes` adds [appended values](/docs/{{version}}/venomorm-serialization#appending-values-to-json) to the serialized form of every model in the collection. It takes names, or a list of names:
+
+```python
+users.appendAttributes('isAdmin')
+
+users.appendAttributes(['isAdmin', 'fullName'])
+```
+
+> [!NOTE]
+> Laravel calls this method `append`. A collection is a Python `list`, and `list.append` adds an item, so VenomORM keeps that meaning and names this method `appendAttributes`.
+
+<a name="method-diff"></a>
+#### `diff(items)`
+
+`diff` returns the models that are not in the given list. Models are compared by their primary keys:
+
+```python
+users = users.diff(User.whereIn('id', [1, 2, 3]).get())
+```
+
+On a collection of plain values, `diff` compares the values themselves.
+
+<a name="method-except"></a>
+#### `except_(keys)`
+
+`except_` returns every model except those with the given primary keys. The trailing underscore is there because `except` is a Python keyword:
+
+```python
+users = users.except_([1, 2, 3])
+```
+
+<a name="method-find"></a>
+#### `find(key)`
+
+`find` returns the model whose primary key matches the given key. If `key` is a model, its key is used. If `key` is a list of keys, `find` returns a collection of the models whose keys are in the list:
+
+```python
+users = User.all()
+
+user = users.find(1)
+
+some = users.find([1, 2])
+```
+
+A key that is not in the collection gives `None`, or the default you pass as the second argument.
+
+<a name="method-fresh"></a>
+#### `fresh(*relations)`
+
+`fresh` reads every model in the collection again from the database and returns them in a new collection, in the same order. Models that were deleted in the meantime are left out. The relationships you pass are eager loaded:
+
+```python
+users = users.fresh()
+
+users = users.fresh('comments')
+```
+
+<a name="method-intersect"></a>
+#### `intersect(items)`
+
+`intersect` returns the models that are also in the given list, compared by primary key:
+
+```python
+users = users.intersect(User.whereIn('id', [1, 2, 3]).get())
+```
+
+<a name="method-load"></a>
+#### `load(*relations)`
+
+`load` eager loads the given relationships for every model in the collection, with one query per relationship, as [`with_`](/docs/{{version}}/venomorm-relationships#eager-loading) does for a query:
+
+```python
+users.load('comments', 'posts')
+
+users.load('comments.author')
+
+users.load({'comments': lambda query: query.orderBy('created_at', 'desc')})
+```
+
+<a name="method-loadaggregate"></a>
+#### `loadAggregate(relations, column, function)`
+
+`loadAggregate` runs an aggregate over a relationship for every model in the collection, in one query, and sets the result as an attribute on each model. The shortcuts `loadSum`, `loadAvg`, `loadMin` and `loadMax` take the relationship and the column, and `loadExists` takes relationship names:
+
+```python
+posts.loadSum('comments', 'votes')
+
+posts[0].comments_sum_votes
+
+posts.loadMax('comments', 'created_at').loadExists('comments')
+```
+
+The attribute names follow the same rules as the query's [`withSum` and friends](/docs/{{version}}/venomorm-relationships#other-aggregate-functions), including `'comments as total_votes'` aliases and `dict` constraints. A single model has the same methods.
+
+<a name="method-loadcount"></a>
+#### `loadCount(*relations)`
+
+`loadCount` counts a relationship for every model in the collection, in one query:
+
+```python
+posts = posts.loadCount('comments')
+
+posts[0].comments_count
+
+posts.loadCount({'comments': lambda query: query.where('approved', True)})
+```
+
+<a name="method-loadmissing"></a>
+#### `loadMissing(*relations)`
+
+`loadMissing` eager loads the given relationships only if some model in the collection has not loaded them yet. When every model already has them, no query runs:
+
+```python
+users.loadMissing('comments', 'posts')
+
+users.loadMissing('comments.author')
+```
+
+<a name="method-loadmorph"></a>
+#### `loadMorph(relation, relations)`
+
+`loadMorph` eager loads relationships on the models of a `morphTo` relationship, choosing them per related model. Key the `dict` by the related model class, or by its class name:
+
+```python
+activities = ActivityFeed.with_('parentable').get()
+
+activities.loadMorph('parentable', {
+    Event: ['calendar'],
+    Photo: ['tags'],
+    Post: ['author'],
+})
+```
+
+<a name="method-makehidden"></a>
+#### `makeHidden(*attributes)`
+
+`makeHidden` [hides](/docs/{{version}}/venomorm-serialization#hiding-attributes-from-json) the given attributes on every model in the collection:
+
+```python
+users = users.makeHidden('address', 'phone_number')
+```
+
+<a name="method-makevisible"></a>
+#### `makeVisible(*attributes)`
+
+`makeVisible` makes attributes that are usually hidden visible on every model in the collection:
+
+```python
+users = users.makeVisible('address', 'phone_number')
+```
+
+<a name="method-modelkeys"></a>
+#### `modelKeys()`
+
+`modelKeys` returns a list of the primary keys of the models in the collection:
+
+```python
+users.modelKeys()
+
+# [1, 2, 3, 4, 5]
+```
+
+<a name="method-toquery"></a>
+#### `toQuery()`
+
+`toQuery` returns a query builder constrained to the models in the collection, by their primary keys:
+
+```python
+from app.Models import User
+
+users = User.where('status', 'VIP').get()
+
+users.toQuery().update({
+    'status': 'Administrator',
+})
+```
+
+<a name="lazy-collections"></a>
+## Lazy Collections
+
+A `LazyCollection` works on items one at a time, as they are needed, through Python generators. A regular collection holds all of its items in memory; a lazy collection holds only the item it is working on. That lets you go through a very large data set, such as a log file or every row of a big table, with little memory.
+
+For example, imagine reading a multi-gigabyte log file and keeping only the error lines. Nothing is read until the loop asks for an item, and only one line is in memory at a time:
+
+```python
+from venomorm import LazyCollection
+
+
+def lines():
+    with open('log.txt') as handle:
+        for line in handle:
+            yield line
+
+
+for line in LazyCollection(lines).filter(lambda line: 'ERROR' in line).take(100):
+    print(line)
+```
+
+Each method in the chain is lazy too. `filter` and `take` above do not run until the `for` loop pulls from them, and once 100 lines have been found, no more of the file is read.
+
+<a name="creating-lazy-collections"></a>
+### Creating Lazy Collections
+
+To create a lazy collection, pass a generator function, or any function that returns an iterable, to `LazyCollection`. Each time the collection is iterated, the function is called again, so the collection can be iterated as often as you like:
+
+```python
+from venomorm import LazyCollection
+
+
+def numbers():
+    for number in range(1, 1_000_001):
+        yield number
+
+
+collection = LazyCollection(numbers)
+```
+
+You may also pass a list, a `dict` (whose values become the items), or another lazy collection. `LazyCollection.make` does the same as the constructor:
+
+```python
+LazyCollection([1, 2, 3])
+
+LazyCollection.make({'a': 1, 'b': 2}).all()   # [1, 2]
+```
+
+> [!WARNING]
+> A generator object, as opposed to a generator function, can only be walked once. `LazyCollection(numbers())` works for a single pass; a second pass sees nothing. Pass the function, `LazyCollection(numbers)`, when you need to iterate more than once.
+
+`times` and `range` create a lazy collection of numbers. `range` includes both ends, as Laravel's does, and counts down when the end is below the start:
+
+```python
+LazyCollection.times(3).all()                            # [1, 2, 3]
+
+LazyCollection.times(3, lambda number: number * 10).all()  # [10, 20, 30]
+
+LazyCollection.range(1, 5).all()                          # [1, 2, 3, 4, 5]
+```
+
+<a name="streaming-query-results"></a>
+### Streaming Query Results
+
+The query builder's `lazy`, `lazyById`, `lazyByIdDesc` and `cursor` methods return lazy collections, so you can walk a large table with the collection methods while only a chunk of rows is in memory. On a model query, `lazy`, `lazyById` and `lazyByIdDesc` give you models:
+
+```python
+from app.Models import User
+
+users = User.lazyById(500).filter(lambda user: user.active)
+
+for user in users:
+    print(user.id)
+```
+
+`lazy` needs an `orderBy` on the query, while `lazyById` orders by the primary key itself. See [streaming results lazily](/docs/{{version}}/queries#streaming-results-lazily) for how each method reads the table.
+
+<a name="lazy-collection-methods"></a>
+### Lazy Collection Methods
+
+Lazy collections have most of the methods of a [regular collection](#available-methods). The methods that return a new collection return a lazy one, and do not run until it is iterated:
+
+`chunk`, `chunkWhile`, `filter`, `flatMap`, `keys`, `map`, `pluck`, `reject`, `skip`, `skipUntil`, `skipWhile`, `take`, `takeUntil`, `takeWhile`, `tapEach`, `unique`, `values`, `where`, `whereIn`, `whereNotIn`, `whereNotNull`, `whereNull` and `zip`.
+
+The methods that return a value read the items right away, and stop as soon as they have their answer where they can:
+
+`all`, `avg` (and `average`), `collect`, `contains`, `count`, `each`, `every`, `first`, `implode`, `isEmpty`, `isNotEmpty`, `last`, `max`, `min`, `reduce`, `some`, `sum`, `toArray`, `toDict`, `toJson` and `toList`.
+
+`all` and `toList` return a Python `list` of the items, and `collect` returns them as a regular collection:
+
+```python
+LazyCollection.range(1, 3).collect()   # Collection([1, 2, 3])
+```
+
+Callbacks may take the item alone, or the item and its position, as Laravel's callbacks take the value and the key:
+
+```python
+LazyCollection(['a', 'b']).map(lambda value, key: f'{key}:{value}').all()   # ['0:a', '1:b']
+```
+
+A few methods behave differently from their regular collection forms:
+
+- `takeWhile`, `takeUntil`, `skipWhile` and `skipUntil` take a callback or a value to compare each item with: `takeUntil(4)` stops at the first item equal to `4`.
+- `take` with a negative number keeps the last items, which means reading the whole source.
+- `tapEach` calls its callback on each item as it passes through, without reading anything early. `each` runs right away, and stops early when its callback returns `False`.
+- `chunkWhile` starts a new chunk whenever its callback, called with the item, its position and the current chunk, returns `False`.
+- `pluck` with a second argument returns a keyed regular collection, since a lazy collection has no keys of its own.
+- `implode(', ')` joins the items themselves, and `implode('name', ', ')` joins one key of each item.
+
+```python
+letters = LazyCollection(list('AABBCCCD'))
+
+letters.chunkWhile(lambda value, key, chunk: value == chunk.last()).map(lambda chunk: chunk.all()).all()
+
+# [['A', 'A'], ['B', 'B'], ['C', 'C', 'C'], ['D']]
+```
+
+<a name="remembering-items"></a>
+### Remembering Items
+
+Each time you iterate a lazy collection, its source runs again: for a query, that means another query. The `remember` method returns a lazy collection that keeps the items it has already read, so a second pass replays them from memory and only reads from the source what has not been read yet:
+
+```python
+users = User.lazyById().remember()
+
+# The first 5 users are read from the database
+users.take(5).all()
+
+# The first 5 come from memory, the rest from the database
+users.take(20).all()
+```
+
+To read every item right away and keep them, use `eager`. It returns a lazy collection backed by the items in memory:
+
+```python
+users = User.lazyById().eager()
+```
