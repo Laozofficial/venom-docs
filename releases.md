@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.12](#venom-0-0-12)
 - [Venom 0.0.11](#venom-0-0-11)
     - [Upgrading to 0.0.11](#upgrading-to-0-0-11)
 - [Venom 0.0.10](#venom-0-0-10)
@@ -220,6 +221,14 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-12"></a>
+## Venom 0.0.12
+
+Venom 0.0.12 was released on December 10, 2026. It is a fix release: `venom-framework` now depends
+on `httpx`, which Starlette's test client needs. Without it, the tests of a new app failed to start
+in a fresh environment with "The starlette.testclient module requires the httpx2 package". Nothing
+else changed, so upgrading is only `pip install -U venom-framework`.
 
 <a name="venom-0-0-11"></a>
 ## Venom 0.0.11
