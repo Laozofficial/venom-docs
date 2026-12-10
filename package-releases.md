@@ -175,6 +175,19 @@ The command framework and the `venom` executable.
 pip install "venom-console>=0.0.1,<0.1"
 ```
 
+<a name="venom-console-0-0-4"></a>
+### venom-console 0.0.4
+
+Released December 10, 2026. `venom new` writes current version floors,
+`venom-framework>=0.0.13,<0.1` and `venom-orm>=0.0.6,<0.1`, so a new app always gets a framework and
+an ORM that work together. VenomORM is installed in every new project.
+
+<a name="venom-console-0-0-3"></a>
+### venom-console 0.0.3
+
+Released December 10, 2026, with Venom 0.0.7. The generators follow Laravel: relationships are
+methods, and `make:migration` and `make:model -m` write migrations with `up()` and `down()`.
+
 <a name="venom-console-0-0-2"></a>
 ### venom-console 0.0.2
 

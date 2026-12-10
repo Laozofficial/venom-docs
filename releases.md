@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.13](#venom-0-0-13)
 - [Venom 0.0.12](#venom-0-0-12)
 - [Venom 0.0.11](#venom-0-0-11)
     - [Upgrading to 0.0.11](#upgrading-to-0-0-11)
@@ -221,6 +222,16 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-13"></a>
+## Venom 0.0.13
+
+Venom 0.0.13 was released on December 10, 2026, with
+[venom-console 0.0.4](/docs/{{version}}/package-releases#venom-console-0-0-4). VenomORM is now
+installed with the framework, as Eloquent is with Laravel: `pip install venom-framework` is enough,
+and every project `venom new` creates requires `venom-framework>=0.0.13` and `venom-orm>=0.0.6`.
+The `venomorm` extra still works, and an app that uses another ORM can still leave VenomORM out with
+`dontDiscover = ['venomorm']`. Nothing else changed.
 
 <a name="venom-0-0-12"></a>
 ## Venom 0.0.12

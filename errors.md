@@ -151,7 +151,7 @@ Venom recognises the mistakes beginners make most often. Among them:
 | A Fang template has an error | the usual causes: a missing `@endif` or `@endforeach`, a variable the controller did not pass |
 | An action is missing an argument | making the route's parameter names match the action's |
 | `APP_KEY` is missing | `venom key:generate` |
-| No database package is installed | `pip install "venom-framework[venomorm]"`, or a driver that needs no database |
+| No database package is installed | `pip install -U venom-framework` (it brings VenomORM), check `dontDiscover`, or pick a driver that needs no database |
 | A model has no factory | `venom make:factory <Model>Factory` |
 | A faked HTTP test made a real request | adding a pattern to `Http.fake()` |
 | A remote server could not be reached | `Http.timeout()` and `Http.retry()` |
