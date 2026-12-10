@@ -9,6 +9,9 @@
     - [Generating Commands](#generating-commands)
     - [Command Structure](#command-structure)
     - [Exit Codes](#exit-codes)
+- [Generating Other Classes](#generating-other-classes)
+    - [Stub Customization](#stub-customization)
+- [Publishing Package Files](#publishing-package-files)
 - [Closure Commands](#closure-commands)
 - [Defining Input Expectations](#defining-input-expectations)
     - [Arguments](#arguments)
@@ -23,6 +26,7 @@
     - [Prompting for Input](#prompting-for-input)
     - [Writing Output](#writing-output)
     - [Tables](#tables)
+    - [Progress Bars](#progress-bars)
     - [Failing a Command](#failing-a-command)
 - [Registering Commands](#registering-commands)
     - [Commands in Your Application](#commands-in-your-application)
@@ -31,6 +35,7 @@
 - [Programmatically Executing Commands](#programmatically-executing-commands)
     - [Calling Commands From Other Commands](#calling-commands-from-other-commands)
     - [Calling Commands From Your Code](#calling-commands-from-your-code)
+    - [Queueing Commands](#queueing-commands)
 - [Testing Commands](#testing-commands)
 
 <a name="introduction"></a>
@@ -259,6 +264,101 @@ def handle(this):
     Cache.flush()
     this.info('Cache cleared.')
 ```
+
+<a name="generating-other-classes"></a>
+## Generating Other Classes
+
+Besides `make:command`, the console has a generator for most of the classes an application is built from. Each one writes a working file into the folder Laravel uses for that kind of class, creates the folder's `__init__.py` when it is missing, and refuses to overwrite an existing file unless you pass `--force`. A name with slashes, such as `Services/Invoicer`, lands in a subfolder:
+
+| Command | Writes | Options |
+| --- | --- | --- |
+| `make:observer UserObserver` | `app/Observers/UserObserver.py` | `--model=User` (`-m`) adds `created`, `updated`, `deleted`, `restored` and `forceDeleted` methods typed for the model |
+| `make:rule Uppercase` | `app/Rules/Uppercase.py` | `--implicit` (`-i`) makes the rule run even when the attribute is empty |
+| `make:provider BillingServiceProvider` | `app/Providers/BillingServiceProvider.py` | |
+| `make:channel OrderChannel` | `app/Broadcasting/OrderChannel.py` | |
+| `make:exception PaymentFailed` | `app/Exceptions/PaymentFailed.py` | `--render` adds a `render(this, request)` method, `--report` a `report(this)` method |
+| `make:enum Status` | `app/Enums/Status.py` | `--string` (`-s`) for a string backed enum, `--int` (`-i`) for an integer backed one |
+| `make:interface PaymentGateway` | `app/Contracts/PaymentGateway.py` | |
+| `make:class Services/Invoicer` | `app/Services/Invoicer.py` | |
+| `make:trait HasSlug` | `app/Concerns/HasSlug.py` | |
+| `make:scope PublishedScope` | `app/Models/Scopes/PublishedScope.py` | |
+| `make:cast AsAddress` | `app/Casts/AsAddress.py` | `--inbound` writes a cast that only changes values on their way into the database |
+| `make:job ImportRows --batched` | `app/Jobs/ImportRows.py` | `--batched` gives a job that can run in a [batch](/docs/{{version}}/queues#job-batching) |
+
+For example, an observer generated for a model:
+
+```shell
+venom make:observer UserObserver --model=User
+```
+
+```python
+from app.Models import User
+
+
+class UserObserver:
+    """Model events for User. Register it in a service provider's boot(): User.observe(UserObserver)"""
+
+    def created(this, user: User):
+        """Handle the User "created" event."""
+        pass
+
+    ...
+```
+
+`make:provider` also adds the new provider to the `providers` list in `bootstrap/providers.py`, creating the file when the project has none, so the provider loads without another step.
+
+> [!NOTE]
+> Python has no interfaces or traits. `make:interface` writes a `typing.Protocol`, which any class with the same methods satisfies without inheriting from it, and `make:trait` writes a plain mixin class you list among a class's bases. `make:enum` writes a standard library `Enum`.
+
+<a name="stub-customization"></a>
+### Stub Customization
+
+Every `make:` command fills in a stub, a template file with placeholders such as `{{ class }}`. To change what the generators write, publish the stubs into your project:
+
+```shell
+venom stub:publish
+```
+
+The stubs are copied into a `stubs` folder at the root of your project. When `stubs/<name>.stub` exists, the generators use your copy instead of the framework's, so editing `stubs/class.stub` changes every class `make:class` writes from then on:
+
+```text
+# Written by make:class, in the house style
+class {{ class }}:
+    pass
+```
+
+Running `stub:publish` again leaves stubs you already have untouched. Pass `--force` to overwrite them all with the framework's versions, or `--existing` to refresh only the stubs you published before.
+
+<a name="publishing-package-files"></a>
+## Publishing Package Files
+
+A package often ships files the application should own and edit: a configuration file, views to customise, migrations. The package's service provider offers them with `publishes`, a dict of source and destination paths, usually in `boot`. A relative source is read next to the provider's own module; a relative destination lands in the application's base path. The optional second argument tags the files, as a string or a list of strings, so they can be published in groups:
+
+```python
+from venom import ServiceProvider
+
+
+class CourierServiceProvider(ServiceProvider):
+    def boot(this):
+        this.publishes({'config/courier.py': 'config/courier.py'}, 'courier-config')
+        this.publishes({'views': 'resources/views/vendor/courier'}, ['courier-views'])
+```
+
+The `vendor:publish` command copies them. Without options it lists every provider and tag that has something to publish:
+
+```shell
+venom vendor:publish
+```
+
+Choose what to copy with `--tag` (which may be repeated), `--provider` (the provider's dotted class path), or `--all`. A source folder is copied file by file:
+
+```shell
+venom vendor:publish --tag=courier-config
+venom vendor:publish --provider=packages.courier.provider.CourierServiceProvider
+venom vendor:publish --all
+```
+
+Files that already exist in the application are skipped, so a configuration file you edited is never replaced by accident. Pass `--force` to overwrite them.
 
 <a name="closure-commands"></a>
 ## Closure Commands
@@ -572,8 +672,26 @@ Which database?
 Choose [0]:
 ```
 
+The default may also be one of the values, `this.choice('Which database?', ['sqlite', 'mysql', 'pgsql'], 'mysql')`. Pass `multiple=True` to let the user pick several options, answering with numbers or values separated by commas. The result is then a list:
+
+```python
+roles = this.choice('Which roles?', ['admin', 'editor', 'viewer'], default='viewer', multiple=True)
+```
+
+`secret` works like `ask`, but the user's input is not shown as they type it, which suits passwords. When there is no terminal to hide the input on, it falls back to a plain question:
+
+```python
+password = this.secret('What is the password?')
+```
+
+`anticipate` asks a question and offers suggestions. When what the user types is the start of exactly one suggestion, that suggestion is the answer; otherwise the answer is what they typed. The suggestions may also be a callable that receives the typed text and returns the list:
+
+```python
+name = this.anticipate('What is your name?', ['Taylor', 'Dayle'])
+```
+
 > [!NOTE]
-> Laravel's `secret`, `anticipate` and the Laravel Prompts package have no Venom equivalent yet. `ask`, `confirm` and `choice` are the prompts available today.
+> Venom has no equivalent of the Laravel Prompts package. The prompts above are the ones a command has.
 
 <a name="writing-output"></a>
 ### Writing Output
@@ -623,6 +741,41 @@ def handle(this):
 | Grace | grace@example.com |
 +-------+-------------------+
 ```
+
+<a name="progress-bars"></a>
+### Progress Bars
+
+For long running tasks, a progress bar shows the user how far along the command is. `withProgressBar` runs a callback for every item and advances the bar after each one. It returns the callback's results, in order:
+
+```python
+from app.Models import User
+
+@public
+def handle(this):
+    this.withProgressBar(User.all(), lambda user: this.performTask(user))
+```
+
+```shell
+ 3/3 [============================] 100%
+```
+
+Pass a number instead of a list to run the callback that many times, with the index. A callback that takes two arguments receives the bar as the second one.
+
+To drive the bar yourself, create it with the number of steps, then `start`, `advance` and `finish` it:
+
+```python
+users = User.all()
+bar = this.createProgressBar(len(users))
+bar.start()
+
+for user in users:
+    this.performTask(user)
+    bar.advance()
+
+bar.finish()
+```
+
+On a terminal the bar redraws in place; when the output is a file or a test, only the final line is written.
 
 <a name="failing-a-command"></a>
 ### Failing a Command
@@ -706,34 +859,68 @@ def handle(this):
 <a name="calling-commands-from-your-code"></a>
 ### Calling Commands From Your Code
 
-Outside a command, for example in a controller or a job, create the console application and call the command on it. The application discovers every command the same way the `venom` executable does, your project's included:
+Outside a command, for example in a route or a job, use the `call` method of the `Artisan` facade. The first argument is the command's name, the second its arguments and options as a dict. It returns the command's exit code:
 
 ```python
-from venom.console import Application
+from venom import Artisan, Route
 
-exitCode = Application().call('mail:send', ['1', '--queue=default'])
+
+def sendMail(user):
+    exitCode = Artisan.call('mail:send', {'user': user, '--queue': 'default'})
+    ...
+
+
+Route.post('/user/{user}/mail', sendMail)
 ```
+
+In the dict, a key starting with `-` is an option and any other key an argument. An option set to `True` is passed as a flag, one set to `False` or `None` is left out, and a list gives the option once per value. You may also pass the whole command as a string, or the arguments as a list of strings, exactly as they would be typed:
+
+```python
+Artisan.call('mail:send 1 --queue=default')
+Artisan.call('mail:send', ['1', '--queue=default'])
+```
+
+The command's output does not reach the terminal. `Artisan.output()` returns what the last call printed:
+
+```python
+Artisan.call('schedule:list')
+report = Artisan.output()
+```
+
+`Artisan.has('mail:send')` tells you whether a command exists, and `Artisan.all()` returns every command by name.
 
 > [!NOTE]
-> Import the console application from `venom.console`. The `Application` exported by `from venom import Application` is the web application from `bootstrap/app.py`, a different class.
+> `Artisan.call` discovers commands the same way the `venom` executable does, your project's included. The lower-level console application is still there: `from venom.console import Application` gives it, and its `call(name, arguments, output)` method runs a command with an `Output` of your choosing. Do not confuse it with the `Application` exported by `from venom import Application`, which is the web application from `bootstrap/app.py`.
 
-To capture what the command prints instead of letting it reach the terminal, give `call` an `Output` of your own:
+<a name="queueing-commands"></a>
+### Queueing Commands
+
+`Artisan.queue` runs a command on a [queue worker](/docs/{{version}}/queues) instead of right away. Make sure the queue is configured and a worker is running before you rely on it:
 
 ```python
-import io
+from venom import Artisan
 
-from venom.console import Application
-from venom_console.output import Output
-
-buffer = io.StringIO()
-Application().call('schedule:list', [], Output(buffer, buffer, color=False))
-report = buffer.getvalue()
+Artisan.queue('mail:send', {'user': 1, '--queue': 'default'})
 ```
 
-Laravel's `Artisan::call` and `Artisan::queue` facade methods do not exist in Venom; the `Artisan` facade only registers closure commands.
+It dispatches a job, so the usual dispatch options chain on it, such as the queue to push onto:
+
+```python
+Artisan.queue('mail:send', {'user': 1}).onQueue('commands')
+```
+
+With the `sync` queue driver the command runs immediately, and `Artisan.output()` returns what it printed.
 
 <a name="testing-commands"></a>
 ## Testing Commands
+
+In a test class that extends `venom.testing.TestCase`, the quickest way to test a command is the `artisan` helper, which runs it, answers its questions and checks its output and exit code:
+
+```python
+this.artisan('greet').expectsQuestion('What is your name?', 'Ada').expectsOutput('Hello Ada').assertExitCode(0)
+```
+
+The [console tests documentation](/docs/{{version}}/console-tests) covers it in full. Without a test case, you can run a command on the console application yourself.
 
 Because a command writes through an `Output` object, testing one means running it with an output that writes into a string. Build an `Application`, add the command class, run it with `run`, and read what it printed. `run` takes the words of the command line, command name first, and returns the exit code:
 

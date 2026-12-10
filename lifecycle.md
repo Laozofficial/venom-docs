@@ -78,10 +78,12 @@ app = Application(Path(__file__).resolve().parent.parent)
 Creating the `Application` does very little. It remembers the base path and registers the default
 middleware:
 
-- the `web` group: `StartSession` and `VerifyCsrfToken`;
+- the `web` group: `EncryptCookies`, `StartSession` and `VerifyCsrfToken`;
 - the `api` group, empty;
 - the aliases `auth`, `auth.basic`, `guest`, `verified`, `can`, `abilities`, `ability`, `scopes`,
-  `scope`, `csrf` and `throttle`.
+  `scope`, `csrf`, `throttle`, `signed` and `encrypt.cookies`;
+- the middleware that runs before routing, `HandleCors` and `PreventRequestsDuringMaintenance`;
+- the [priority list](/docs/{{version}}/middleware#sorting-middleware).
 
 Code after that line in `bootstrap/app.py` can change the middleware before anything boots, the way
 Laravel 11's `withMiddleware` does:
@@ -101,6 +103,43 @@ The application also knows the project's folders: `app.path('...')`, `app.appPat
 app.storagePath('logs', 'venom.log')
 ```
 
+<a name="configuring-the-application"></a>
+#### Configuring the Application
+
+`bootstrap/app.py` may also build the application in Laravel 11's chained style. `Application.configure`
+creates the application, each `with...` method configures one part of it, and `create` returns it:
+
+```python
+from pathlib import Path
+
+from venom import Application
+
+
+def middleware(middleware):
+    middleware.alias('response.time', AddResponseTime)
+
+
+def exceptions(exceptions):
+    exceptions.dontReport([PaymentDeclined])
+
+
+app = Application.configure(Path(__file__).resolve().parent.parent).withRouting(
+    web='routes/web.py',
+    api='routes/api.py',
+    commands='routes/console.py',
+    health='/up',
+).withMiddleware(middleware).withExceptions(exceptions).create()
+```
+
+| Method | What it configures |
+|---|---|
+| `withRouting(web, api, commands, channels, health, apiPrefix, then)` | The route files, relative to the project root, and the [health route](/docs/{{version}}/deployment#the-health-route). `apiPrefix` is the prefix for the API routes (`'api'`), and `then` is a function called with the application after the routes are loaded. |
+| `withMiddleware(callback)` | The [middleware](/docs/{{version}}/middleware#registering-middleware) registry, passed to `callback`. |
+| `withExceptions(callback)` | How [exceptions are reported and rendered](/docs/{{version}}/errors#configuration), passed to `callback`. |
+
+Each method may be left out. A route file you do not name keeps its default path, and `health=None`
+turns the health route off. The callbacks run at once, before the application boots.
+
 <a name="booting-the-application"></a>
 ### Booting the Application
 
@@ -110,7 +149,9 @@ in this order:
 1. **The environment.** `.env` is read into the process's environment. Variables that are already set
    are kept.
 2. **The configuration.** The built-in defaults are loaded, then every file in `config` is merged over
-   them.
+   them. When the [configuration is cached](/docs/{{version}}/configuration#configuration-caching),
+   the cached file is read instead. `config/middleware.py`, if you have one, is applied to the
+   middleware registry.
 3. **The import path.** The project root is put on Python's import path, so `from app.Models import
    User` works.
 4. **The framework's services**, each from its configuration file: logging, events, cache (and the
@@ -122,8 +163,11 @@ in this order:
    is called.
 7. **Routes are loaded.** `routes/web.py` runs inside the `web` middleware group, `routes/api.py`
    inside the `/api` prefix and the `api` group, then `routes/console.py` defines the closure
-   commands and the schedule.
-8. **Listeners are discovered** in `app/Listeners`.
+   commands and the schedule. When the [routes are cached](/docs/{{version}}/routing#route-caching),
+   the cached routes are registered and the web and API route files are not run. The health route is
+   added after your routes.
+8. **Listeners are discovered** in `app/Listeners`, or read from the
+   [event cache](/docs/{{version}}/deployment#caching-events).
 9. **Service providers are booted.** Each provider's `boot` method is called.
 
 Calling `boot()` again on a booted application does nothing.
@@ -156,15 +200,20 @@ application: gates, morph maps, Fang directives, rate limiters. See
 
 Once booted, `asgi()` builds the Starlette application that the server talks to:
 
-1. One route for every route your route files and providers defined.
+1. One route for every route your route files and providers defined, each checking its
+   [constraints](/docs/{{version}}/routing#parameters-regular-expression-constraints) and
+   [domain](/docs/{{version}}/routing#route-group-subdomain-routing), so a request that fails them
+   falls through to the next route.
 2. A mount for every local disk that has `serve` turned on and a `url`, such as the `public` disk at
    `/storage`.
 3. A mount at `/` for the `public` folder, so `favicon.ico`, `robots.txt` and your assets are served
-   as they are.
+   as they are. It only answers for files that exist.
 4. The fallback route, when you defined one with `Route.fallback()`.
 
-The 404 and 405 handlers and the error handler are attached last. This list is built once; the
-routes do not change while the process runs.
+The 404 and 405 handlers and the error handler are attached last, and the whole application is
+wrapped in the middleware that runs before routing: `HandleCors`, then
+`PreventRequestsDuringMaintenance`. This list is built once; the routes do not change while the
+process runs.
 
 <a name="handling-a-request"></a>
 ## Handling a Request
@@ -200,8 +249,9 @@ The request is sent through the route's middleware, in this order:
 3. the controller's own middleware, listed in its `middleware` attribute.
 
 Groups and aliases are expanded into classes, each middleware runs once even if it is named twice, and
-anything named in `withoutMiddleware(...)` is removed. Venom builds this list the first time a route
-is called and reuses it.
+anything named in `withoutMiddleware(...)` is removed. Middleware in the
+[priority list](/docs/{{version}}/middleware#sorting-middleware) are then put in that list's order.
+Venom builds this list the first time a route is called and reuses it.
 
 Each middleware decides whether the request goes further by calling `next(request)`, and can change
 the response on its way back out:
@@ -220,9 +270,9 @@ class AddResponseTime(Middleware):
         return response
 ```
 
-In the `web` group, `StartSession` loads the session before the action and saves it after, and
-`VerifyCsrfToken` rejects a state-changing request without a valid token. See
-[middleware](/docs/{{version}}/middleware).
+In the `web` group, `EncryptCookies` decrypts the incoming cookies and encrypts the outgoing ones,
+`StartSession` loads the session before the action and saves it after, and `VerifyCsrfToken` rejects
+a state-changing request without a valid token. See [middleware](/docs/{{version}}/middleware).
 
 <a name="calling-the-action"></a>
 ### Calling the Action
@@ -240,8 +290,11 @@ class PostController(Controller):
 ```
 
 Here `UpdatePostRequest` is a form request, validated before the action is entered, `gate` comes from
-the context, and `post` is loaded from the `{post}` route parameter or answers 404. The full rules are
-on the [service container](/docs/{{version}}/container) page.
+the context, and `post` is loaded from the `{post}` route parameter or answers 404. Route model
+bindings are resolved first, in the order the parameters appear in the URI, including
+[explicit bindings](/docs/{{version}}/routing#explicit-binding) and
+[scoped bindings](/docs/{{version}}/routing#implicit-model-binding-scoping). The full rules are on the
+[service container](/docs/{{version}}/container) page.
 
 <a name="turning-the-result-into-a-response"></a>
 ### Turning the Result Into a Response
@@ -291,6 +344,10 @@ An exception raised by the action or a middleware is turned into a response as w
 | `HttpException`, from `abort(403)` and friends | its status, as JSON or a small HTML page |
 | anything else | logged, then a 500 |
 
+Before any of these, the exception's own `render` method and the render callbacks from
+[`withExceptions`](/docs/{{version}}/errors#render-callbacks) get the chance to answer, and every
+exception passes through the handler's reporting rules.
+
 A request that asks for JSON gets JSON in every case. For an unexpected exception, debug mode decides
 what the 500 shows: with `APP_DEBUG` on, Venom's teaching error page; with it off, a plain `500
 Server Error`. See [configuration](/docs/{{version}}/configuration#debug-mode).
@@ -301,6 +358,10 @@ Server Error`. See [configuration](/docs/{{version}}/configuration#debug-mode).
 On the way out, the middleware runs in reverse order: `StartSession` saves the session and sets its
 cookie. Every cookie queued on the request's cookie jar is added to the response, the request's
 `Context` is closed, and the response goes back to the server and on to the browser.
+
+Once the response has been sent, the `terminate` method of every
+[terminable middleware](/docs/{{version}}/middleware#terminable-middleware) that handled the request
+is called.
 
 <a name="console-commands-and-tests"></a>
 ## Console Commands and Tests

@@ -14,6 +14,7 @@
     - [Preventing Task Overlaps](#preventing-task-overlaps)
     - [Running Tasks on One Server](#running-tasks-on-one-server)
     - [Background Tasks](#background-tasks)
+    - [Maintenance Mode](#maintenance-mode)
     - [Schedule Groups](#schedule-groups)
 - [Running the Scheduler](#running-the-scheduler)
     - [Running the Scheduler Locally](#running-the-scheduler-locally)
@@ -313,6 +314,15 @@ Schedule.command('analytics:report').daily().runInBackground()
 ```
 
 A background task runs in a thread of the scheduler process. `schedule:run` waits for every background task to finish before it exits.
+
+<a name="maintenance-mode"></a>
+### Maintenance Mode
+
+Your application's scheduled tasks do not run while the application is in [maintenance mode](/docs/{{version}}/configuration#maintenance-mode), since you don't want them to get in the way of the maintenance you are doing. To force a task to run even in maintenance mode, call `evenInMaintenanceMode` when defining it:
+
+```python
+Schedule.command('emails:send').evenInMaintenanceMode()
+```
 
 <a name="schedule-groups"></a>
 ### Schedule Groups

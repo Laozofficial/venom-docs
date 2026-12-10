@@ -13,6 +13,9 @@
 - [Many to Many Relationships](#many-to-many)
     - [Retrieving Intermediate Table Columns](#retrieving-intermediate-table-columns)
     - [Filtering Queries via Intermediate Table Columns](#filtering-queries-via-intermediate-table-columns)
+    - [Ordering Queries via Intermediate Table Columns](#ordering-queries-via-intermediate-table-columns)
+    - [Defining Custom Intermediate Table Models](#defining-custom-intermediate-table-models)
+    - [Customizing the pivot Attribute Name](#customizing-the-pivot-attribute-name)
 - [Polymorphic Relationships](#polymorphic-relationships)
     - [One to One](#one-to-one-polymorphic-relations)
     - [One to Many](#one-to-many-polymorphic-relations)
@@ -23,9 +26,14 @@
     - [Relationship Methods vs. Dynamic Properties](#relationship-methods-vs-dynamic-properties)
     - [Querying Relationship Existence](#querying-relationship-existence)
     - [Querying Relationship Absence](#querying-relationship-absence)
+    - [Querying Belongs To and Many to Many Relationships](#querying-belongs-to-relationships)
+    - [Querying Morph To Relationships](#querying-morph-to-relationships)
 - [Counting Related Models](#counting-related-models)
+    - [Other Aggregate Functions](#other-aggregate-functions)
+    - [Aggregating Models Already Retrieved](#aggregating-models-already-retrieved)
 - [Eager Loading](#eager-loading)
     - [Constraining Eager Loads](#constraining-eager-loads)
+    - [Constraining Eager Loads With Relationship Existence](#constraining-eager-loads-with-relationship-existence)
     - [Lazy Eager Loading](#lazy-eager-loading)
 - [Inserting and Updating Related Models](#inserting-and-updating-related-models)
     - [The save Method](#the-save-method)
@@ -127,6 +135,21 @@ class Post(Model):
 ```
 
 Each builder has a class of the same name: `this.hasMany(...)` is `HasMany(...)`, `this.belongsToMany(...)` is `BelongsToMany(...)`, and so on. New code should prefer methods, which is what `venom make:model` shows.
+
+A declaration takes constraints too. Any query or relationship method you chain onto it is remembered and applied every time the relationship is read, eager loaded, counted or used in `has`:
+
+```python
+from venomorm import BelongsToMany, HasMany, Model
+
+
+class Club(Model):
+    posts = HasMany('ClubPost').orderBy('id', 'desc')
+    approvedPosts = HasMany('ClubPost').where('approved', True)
+    admins = BelongsToMany('Member').wherePivot('role', 'admin')
+
+
+Club.has('approvedPosts').get()   # clubs with at least one approved post
+```
 
 <a name="one-to-one"></a>
 ### One to One / Has One
@@ -549,6 +572,113 @@ featured = post.categories().where('category_post.featured', True).get()
 recent = user.roles().orderBy('role_user.created_at', 'desc').get()
 ```
 
+The `wherePivot` family names the intermediate table for you. These methods work on the relationship object, and inside the relationship's definition, where they apply every time the relationship is used:
+
+```python
+def admins(this):
+    return this.belongsToMany('Member', table='club_member').wherePivot('role', 'admin')
+```
+
+```python
+club.members().wherePivot('active', True).get()
+
+club.members().wherePivotIn('role', ['admin', 'owner']).get()
+
+club.members().wherePivotNotIn('role', ['guest']).get()
+
+club.members().wherePivotBetween('joined', [2018, 2020]).get()
+
+club.members().wherePivotNotBetween('joined', [2018, 2020]).get()
+
+club.members().wherePivotNull('expired_at').get()
+
+club.members().wherePivotNotNull('expired_at').get()
+```
+
+Each has an `or` form, joined with `or`: `orWherePivot`, `orWherePivotIn`, `orWherePivotNotIn`, `orWherePivotBetween`, `orWherePivotNotBetween`, `orWherePivotNull` and `orWherePivotNotNull`.
+
+`withPivotValue` filters by a pivot column, and also writes that value into every row you `attach` through the relationship:
+
+```python
+class Club(Model):
+    def founders(this):
+        return this.belongsToMany('Member').withPivot('role').withPivotValue('role', 'founder')
+
+
+club.founders().attach(memberId)   # the new row has role = 'founder'
+```
+
+You may pass a `dict` to give several columns at once: `withPivotValue({'role': 'founder', 'active': True})`.
+
+<a name="ordering-queries-via-intermediate-table-columns"></a>
+### Ordering Queries via Intermediate Table Columns
+
+`orderByPivot` orders the results by a column of the intermediate table. The direction defaults to `asc`:
+
+```python
+def badges(this):
+    return this.belongsToMany('Badge').withPivot('awarded_at').orderByPivot('awarded_at', 'desc')
+```
+
+<a name="defining-custom-intermediate-table-models"></a>
+### Defining Custom Intermediate Table Models
+
+By default, each row of the intermediate table is a `Pivot` object, which only holds the columns. To give the rows behaviour of their own, name a class with `using`. The class may be a subclass of `Pivot`, which is built with the row's `dict`, or a subclass of `Model`:
+
+```python
+from venomorm import Model
+
+
+class Membership(Model):
+    casts = {'active': 'bool'}
+
+    def isAdmin(this):
+        return this.role == 'admin'
+
+
+class Club(Model):
+    def members(this):
+        return this.belongsToMany('Member').withPivot('role', 'active').using(Membership)
+```
+
+```python
+for member in club.members:
+    member.pivot.isAdmin()
+    member.pivot.active      # True or False, from the cast
+```
+
+A `Model` subclass gets its casts, accessors and methods on the pivot row. When you `attach` through the relationship, each row is built as that model, so its `saving`, `creating`, `created` and `saved` [events](/docs/{{version}}/venomorm#events) run, and a `saving` or `creating` listener that returns `False` skips the row:
+
+```python
+Membership.creating(lambda pivot: print(pivot.role))
+
+club.members().attach(memberId, {'role': 'coach'})
+```
+
+> [!NOTE]
+> Only `attach` (and `sync`, `toggle`, `create` and `save`, which attach new rows) builds the pivot model. `detach`, `updateExistingPivot` and the updates `sync` makes to existing rows write to the table directly, without events.
+
+<a name="customizing-the-pivot-attribute-name"></a>
+### Customizing the pivot Attribute Name
+
+The intermediate row is read from the `pivot` attribute. A name that says what the row means reads better, so `as_` renames it:
+
+```python
+class User(Model):
+    def podcasts(this):
+        return this.belongsToMany('Podcast').as_('subscription').withTimestamps()
+```
+
+```python
+for podcast in user.podcasts:
+    podcast.subscription.created_at
+```
+
+`podcast.pivot` still works and is the same object.
+
+> [!NOTE]
+> Laravel's `as()` is spelled `as_()`, because `as` is a Python keyword.
+
 <a name="polymorphic-relationships"></a>
 ## Polymorphic Relationships
 
@@ -884,7 +1014,27 @@ posts = Post.whereHas('comments', lambda query: query.where('content', 'like', '
 posts = Post.whereHas('comments', lambda query: query.where('content', 'like', 'code%'), '>=', 10).get()
 ```
 
-`orHas` and `orWhereHas` join the condition with `or`.
+Nested relationships may be named with dot notation. This retrieves every post that has at least one comment that has at least one image:
+
+```python
+posts = Post.has('comments.images').get()
+```
+
+With a dotted name, the operator, the count and the `whereHas` callback apply to the last relationship in the chain:
+
+```python
+# Users with a post that has three or more comments...
+users = User.has('posts.comments', '>=', 3).get()
+
+# Users with a post that has an approved comment...
+users = User.whereHas('posts.comments', lambda query: query.where('approved', True)).get()
+```
+
+`orHas` and `orWhereHas` join the condition with `or`:
+
+```python
+posts = Post.where('pinned', True).orWhereHas('comments', lambda query: query.where('votes', '>=', 10)).get()
+```
 
 #### Inline Relationship Existence Queries
 
@@ -896,8 +1046,16 @@ posts = Post.whereRelation('comments', 'is_approved', False).get()
 popular = Post.whereRelation('comments', 'votes', '>=', 10).get()
 ```
 
+`orWhereRelation` joins the condition with `or`, and `whereRelation` takes dotted names as `whereHas` does:
+
+```python
+posts = Post.where('title', 'Quiet').orWhereRelation('comments', 'body', 'hello').get()
+
+users = User.whereRelation('posts.comments', 'approved', True).get()
+```
+
 > [!NOTE]
-> Existence queries take one relationship at a time; dotted nested names such as `'comments.author'` are not supported. A `MorphTo` cannot be queried for existence at all, because its rows may point at any table: filter on its `*_type` and `*_id` columns instead.
+> A `MorphTo` cannot be used with `has`, `whereHas` or `withCount`, because its rows may point at any table, and VenomORM raises a `NotImplementedError` if you try. Use [`whereHasMorph`](#querying-morph-to-relationships) instead.
 
 <a name="querying-relationship-absence"></a>
 ### Querying Relationship Absence
@@ -913,6 +1071,116 @@ posts = Post.doesntHave('comments').get()
 ```python
 posts = Post.whereDoesntHave('comments', lambda query: query.where('content', 'like', 'code%')).get()
 ```
+
+Dot notation works here too. This retrieves every post that has no comment written by a banned user, and posts with no comments at all:
+
+```python
+posts = Post.whereDoesntHave('comments.author', lambda query: query.where('banned', True)).get()
+```
+
+`orDoesntHave` and `orWhereDoesntHave` join the condition with `or`. For a single `where`, `whereDoesntHaveRelation` is shorter:
+
+```python
+posts = Post.whereDoesntHaveRelation('comments', 'is_approved', False).get()
+```
+
+<a name="querying-belongs-to-relationships"></a>
+### Querying Belongs To and Many to Many Relationships
+
+To find the models that belong to a model you have, you could write the foreign key condition yourself:
+
+```python
+posts = Post.where('user_id', user.id).get()
+```
+
+`whereBelongsTo` writes it for you. It finds the `BelongsTo` relationship that points at the model's class, and reads the foreign key and owner key from it:
+
+```python
+posts = Post.whereBelongsTo(user).get()
+```
+
+You may also pass a list or collection of models. They give a `where in`:
+
+```python
+users = User.where('vip', True).get()
+
+posts = Post.whereBelongsTo(users).get()
+```
+
+When a model has more than one `BelongsTo` to the same class, name the relationship as the second argument. `orWhereBelongsTo` joins the condition with `or`:
+
+```python
+posts = Post.whereBelongsTo(user, 'author').get()
+```
+
+`whereAttachedTo` does the same for a many-to-many relationship: it retrieves the models attached to the given model, or to any of a list of them, through the intermediate table. Name the relationship as the second argument when there is more than one to that class:
+
+```python
+posts = Post.whereAttachedTo(tag).get()
+
+posts = Post.whereAttachedTo(Tag.where('featured', True).get(), 'tags').get()
+```
+
+<a name="querying-morph-to-relationships"></a>
+### Querying Morph To Relationships
+
+To query the existence of a `MorphTo` relationship, use `whereHasMorph` and `whereDoesntHaveMorph`. They take the relationship name, the related models to look in, and an optional callback that receives each related model's query:
+
+```python
+from app.Models import Comment, Post, Video
+
+# Retrieve comments on posts or videos with a title like code%...
+comments = Comment.whereHasMorph(
+    'commentable',
+    [Post, Video],
+    lambda query: query.where('title', 'like', 'code%'),
+).get()
+
+# Retrieve comments that are not on a post titled like code%...
+comments = Comment.whereDoesntHaveMorph(
+    'commentable',
+    Post,
+    lambda query: query.where('title', 'like', 'code%'),
+).get()
+```
+
+The types may be model classes, a single class, or the values stored in the `*_type` column, such as the names of your [morph map](#custom-polymorphic-types).
+
+To build the constraint per type, give the callback a second parameter. It receives the model class being queried:
+
+```python
+comments = Comment.whereHasMorph(
+    'commentable',
+    [Post, Video],
+    lambda query, type: query.where('title', 'like', 'code%') if type is Post else query.where('name', 'like', 'code%'),
+).get()
+```
+
+Pass `'*'` instead of a list to query every type that appears in the `*_type` column. VenomORM reads the distinct types with an extra query first:
+
+```python
+comments = Comment.whereHasMorph('commentable', '*', lambda query: query.where('title', 'like', 'foo%')).get()
+```
+
+`whereHasMorph` also takes an operator and a count after the callback, as `whereHas` does. `hasMorph` and `doesntHaveMorph` take no callback, and `orWhereHasMorph` and `orWhereDoesntHaveMorph` join the condition with `or`.
+
+For a single `where`, use `whereMorphRelation`, or `orWhereMorphRelation`:
+
+```python
+comments = Comment.whereMorphRelation('commentable', [Post, Video], 'title', 'like', 'code%').get()
+```
+
+To match comments on one particular model, use `whereMorphedTo`. It compares both the `*_type` and the `*_id` column. Given a class instead of a model, it compares the type only. `whereNotMorphedTo` is the opposite, and both have `or` forms:
+
+```python
+comments = Comment.whereMorphedTo('commentable', post).get()
+
+videoComments = Comment.whereMorphedTo('commentable', Video).get()
+
+others = Comment.whereNotMorphedTo('commentable', post).get()
+```
+
+`whereMorphedTo` with `None` matches the rows whose `*_type` is null.
 
 <a name="counting-related-models"></a>
 ## Counting Related Models
@@ -968,6 +1236,73 @@ book = Book.first()
 book.loadCount('genres')
 
 book.genres_count
+```
+
+See [Aggregating Models Already Retrieved](#aggregating-models-already-retrieved) for the other aggregates, and for loading counts onto a whole collection.
+
+<a name="other-aggregate-functions"></a>
+### Other Aggregate Functions
+
+Besides `withCount`, VenomORM has `withMin`, `withMax`, `withAvg`, `withSum` and `withExists`. Each adds a `{relation}_{function}_{column}` attribute to the results:
+
+```python
+posts = Post.withSum('comments', 'votes').get()
+
+for post in posts:
+    print(post.comments_sum_votes)
+```
+
+```python
+users = User.withSum('posts', 'views')     .withAvg('posts', 'views')     .withMin('posts', 'views')     .withMax('posts', 'views')     .get()
+
+users[0].posts_avg_views
+users[0].posts_max_views
+```
+
+A model with no related rows gets `None` for these attributes, as the database's `sum` and `max` return. To use another name, alias the relationship, and to add constraints, pass a `dict` as `withCount` takes:
+
+```python
+users = User.withSum({'posts as popular_views': lambda query: query.where('views', '>', 15)}, 'views').get()
+
+users[0].popular_views
+```
+
+`withExists` adds a `{relation}_exists` attribute that is `True` or `False`:
+
+```python
+users = User.withExists('posts').get()
+
+users[0].posts_exists   # True
+```
+
+All of these are built on `withAggregate`, which takes the relationship, the column and the aggregate function:
+
+```python
+users = User.withAggregate('posts', 'views', 'sum').get()   # posts_sum_views
+```
+
+Like `withCount`, these methods keep the model's own columns when you call `select` first, and constraints written in the relationship's definition apply to them.
+
+<a name="aggregating-models-already-retrieved"></a>
+### Aggregating Models Already Retrieved
+
+When you already have a model, the `load` forms add an aggregate afterwards: `loadCount`, `loadSum`, `loadAvg`, `loadMin`, `loadMax`, `loadExists` and `loadAggregate`. They take the same arguments as the `with` forms:
+
+```python
+user = User.find(1)
+
+user.loadSum('posts', 'views').loadCount('posts').loadExists('posts')
+
+user.posts_sum_views
+user.posts_count
+```
+
+The same methods work on a [collection of models](/docs/{{version}}/venomorm-collections). They run one query for the whole collection, however many models it holds:
+
+```python
+posts = Post.orderBy('id').get().loadCount('comments')
+
+posts.pluck('comments_count')
 ```
 
 <a name="eager-loading"></a>
@@ -1074,6 +1409,32 @@ users = User.with_({'posts': lambda query: query.orderBy('created_at', 'desc')})
 
 The constraint applies to the relationship it names. A constraint on a nested name, such as `{'posts.comments': ...}`, applies to the comments.
 
+#### Limiting Eager Loaded Results
+
+A `limit` or `offset` inside an eager load constraint counts per parent model, as in Laravel. This gives every user their three latest posts, not three posts in all:
+
+```python
+users = User.with_({'posts': lambda query: query.latest().limit(3)}).get()
+```
+
+```python
+# The second and third comment of every post...
+posts = Post.with_({'comments': lambda query: query.orderBy('id').offset(1).limit(2)}).get()
+```
+
+It works for `HasMany`, `MorphMany`, `BelongsToMany`, `MorphToMany`, `HasManyThrough` and `HasOneThrough`. VenomORM numbers each parent's rows with a `row_number()` window function and keeps the slice you asked for, so the database must support window functions: SQLite 3.25 or later, MySQL 8.0 or later, or PostgreSQL.
+
+<a name="constraining-eager-loads-with-relationship-existence"></a>
+### Constraining Eager Loads With Relationship Existence
+
+Sometimes you want to filter by a relationship and also load it with the same conditions. For example, the users who have a featured post, with only their featured posts loaded. `withWhereHas` does both in one call:
+
+```python
+users = User.withWhereHas('posts', lambda query: query.where('featured', True)).get()
+```
+
+It is `whereHas` followed by `with_`, with the callback used for both. It takes an operator and a count after the callback, as `whereHas` does.
+
 <a name="lazy-eager-loading"></a>
 ### Lazy Eager Loading
 
@@ -1098,7 +1459,31 @@ To load a relationship only when it is not loaded yet, use `loadMissing`:
 book.loadMissing('author')
 ```
 
-To eager load a relationship onto a collection of models you already have, hand the collection to a query's `eagerLoadRelations`:
+A collection of models has `load` and `loadMissing` too, and loads the relationship for every model in one query:
+
+```python
+books = Book.where('year', 2026).get()
+
+books.load('author')
+```
+
+#### Nested Lazy Eager Loading and `MorphTo`
+
+The models a `MorphTo` points at are of several classes, and each class may need different relationships. `loadMorph` on a collection takes the `MorphTo` name and a `dict` of classes (or class names) and the relationships to load for that class:
+
+```python
+activities = ActivityFeed.with_('parentable').get()
+
+activities.loadMorph('parentable', {
+    Event: ['calendar'],
+    Photo: ['tags'],
+    Post: ['author'],
+})
+```
+
+Eager load the `MorphTo` itself first, as above. `loadMorph` reads it from each model, so a relationship that is not loaded yet is lazy loaded one model at a time.
+
+To eager load a relationship onto a collection of models you already have, you may also hand the collection to a query's `eagerLoadRelations`:
 
 ```python
 books = Book.where('year', 2026).get()
@@ -1272,6 +1657,12 @@ If you do not want to detach the ids that are missing from the list, use `syncWi
 
 ```python
 user.roles().syncWithoutDetaching([1, 2, 3])
+```
+
+To give every id the same intermediate columns, use `syncWithPivotValues`. Pass `detaching=False` to keep the ids missing from the list:
+
+```python
+user.roles().syncWithPivotValues([1, 2, 3], {'active': True})
 ```
 
 #### Toggling Associations

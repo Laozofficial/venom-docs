@@ -31,15 +31,27 @@
     - [Accessing the Notifications](#accessing-the-notifications)
     - [Marking Notifications as Read](#marking-notifications-as-read)
 - [Broadcast Notifications](#broadcast-notifications)
+- [SMS Notifications](#sms-notifications)
+    - [Prerequisites](#sms-prerequisites)
+    - [Formatting SMS Notifications](#formatting-sms-notifications)
+    - [Customizing the "From" Number](#customizing-the-from-number)
+    - [Adding a Client Reference](#adding-a-client-reference)
+    - [Routing SMS Notifications](#routing-sms-notifications)
+- [Slack Notifications](#slack-notifications)
+    - [Prerequisites](#slack-prerequisites)
+    - [Formatting Slack Notifications](#formatting-slack-notifications)
+    - [Slack Attachments](#slack-attachments)
+    - [Routing Slack Notifications](#routing-slack-notifications)
 - [Notification Events](#notification-events)
 - [Custom Channels](#custom-channels)
 - [Testing](#testing)
     - [On-Demand Notifications](#on-demand-notifications-testing)
+    - [Asserting the Channel](#asserting-the-channel)
 
 <a name="introduction"></a>
 ## Introduction
 
-Besides [sending email](/docs/{{version}}/mail), Venom can notify your users across several delivery channels: email, a row in the database that your interface shows as an in-app notification, and any channel you add yourself.
+Besides [sending email](/docs/{{version}}/mail), Venom can notify your users across several delivery channels: email, a row in the database that your interface shows as an in-app notification, SMS through Vonage, Slack, and any channel you add yourself.
 
 Notifications are short, informational messages that tell users about something that happened in your application. For example, a billing application might send an "Invoice Paid" notification by email and keep it in the database for the user's notification bell.
 
@@ -241,7 +253,7 @@ Notification.route('mail', 'taylor@example.com').notify(InvoicePaid(invoice))
 Pass a dict to give the address a name, and chain `route` for more channels:
 
 ```python
-Notification.route('mail', {'barrett@example.com': 'Barrett Blair'}).route('slack', '#ops').notify(InvoicePaid(invoice))
+Notification.route('mail', {'barrett@example.com': 'Barrett Blair'}).route('vonage', '5555555555').notify(InvoicePaid(invoice))
 ```
 
 `Notification.routes` takes every route at once:
@@ -249,7 +261,8 @@ Notification.route('mail', {'barrett@example.com': 'Barrett Blair'}).route('slac
 ```python
 Notification.routes({
     'mail': {'barrett@example.com': 'Barrett Blair'},
-    'slack': '#ops',
+    'vonage': '5555555555',
+    'slack': 'https://hooks.slack.com/services/...',
 }).notify(InvoicePaid(invoice))
 ```
 
@@ -596,6 +609,182 @@ def receivesBroadcastNotificationsOn(this, notification):
     return f'users.{this.id}'
 ```
 
+<a name="sms-notifications"></a>
+## SMS Notifications
+
+<a name="sms-prerequisites"></a>
+### Prerequisites
+
+Venom sends SMS notifications through [Vonage](https://www.vonage.com/) (formerly Nexmo), calling its REST API with Venom's [HTTP client](/docs/{{version}}/http-client), so there is no package to install. Add your Vonage key, secret and the number your messages come from to `config/services.py`:
+
+```python
+from venom import env
+
+config = {
+    'vonage': {
+        'key': env('VONAGE_KEY'),
+        'secret': env('VONAGE_SECRET'),
+        'sms_from': '15556666666',
+    },
+}
+```
+
+<a name="formatting-sms-notifications"></a>
+### Formatting SMS Notifications
+
+If a notification supports being sent as an SMS, return `vonage` from `via` and define a `toVonage` method. It receives the notifiable and returns a `VonageMessage`:
+
+```python
+from venom import VonageMessage
+
+
+def toVonage(this, notifiable):
+    return VonageMessage().content('Your SMS message content')
+```
+
+A plain string works too, for the message content alone.
+
+<a name="unicode-content"></a>
+#### Unicode Content
+
+If your SMS message contains characters outside the GSM alphabet, such as emoji or tone marks, call `unicode` when building the message:
+
+```python
+def toVonage(this, notifiable):
+    return VonageMessage().content('Your unicode message').unicode()
+```
+
+<a name="customizing-the-from-number"></a>
+### Customizing the "From" Number
+
+To send a notification from a number other than `sms_from`, call `from_` on the message:
+
+```python
+def toVonage(this, notifiable):
+    return VonageMessage().content('Your SMS message content').from_('15554443333')
+```
+
+> [!NOTE]
+> The method is `from_` because `from` is a Python keyword.
+
+<a name="adding-a-client-reference"></a>
+### Adding a Client Reference
+
+To keep track of costs per user, team or client, add a client reference. Vonage includes it in its reports:
+
+```python
+def toVonage(this, notifiable):
+    return VonageMessage().clientReference(str(notifiable.id)).content('Your SMS message content')
+```
+
+<a name="routing-sms-notifications"></a>
+### Routing SMS Notifications
+
+Define `routeNotificationForVonage` on the notifiable to say which phone number the message goes to:
+
+```python
+from venom import Notifiable
+from venomorm import Model
+
+
+class User(Model, Notifiable):
+    def routeNotificationForVonage(this, notification):
+        return this.phone_number
+```
+
+When it returns nothing, the SMS is skipped. When Vonage refuses the message, the channel raises a `RuntimeError` with Vonage's error text.
+
+<a name="slack-notifications"></a>
+## Slack Notifications
+
+<a name="slack-prerequisites"></a>
+### Prerequisites
+
+Venom posts Slack notifications to a Slack [incoming webhook](https://slack.com/apps/A0F7XDUAZ-incoming-webhooks), through Venom's [HTTP client](/docs/{{version}}/http-client). Create a webhook for your workspace in Slack; there is no package to install and nothing to configure. Each notifiable [routes](#routing-slack-notifications) to its webhook URL.
+
+<a name="formatting-slack-notifications"></a>
+### Formatting Slack Notifications
+
+If a notification supports being sent as a Slack message, return `slack` from `via` and define a `toSlack` method. It receives the notifiable and returns a `SlackMessage`. Build the message with text and Slack's Block Kit blocks:
+
+```python
+from venom import SlackMessage
+
+
+def toSlack(this, notifiable):
+    return (SlackMessage()
+            .text('One of your invoices has been paid!')
+            .headerBlock('Invoice Paid')
+            .contextBlock('Customer #1234')
+            .sectionBlock('An invoice has been paid.')
+            .dividerBlock())
+```
+
+`text` is the message, and what Slack shows in notifications. `headerBlock`, `sectionBlock`, `contextBlock` and `dividerBlock` add the common blocks. A section's text is Slack markdown; pass `markdown=False` for plain text. Any other block goes in as a dict with `block`:
+
+```python
+SlackMessage().block({
+    'type': 'image',
+    'image_url': 'https://example.com/chart.png',
+    'alt_text': 'Monthly revenue',
+})
+```
+
+These methods change how the message is posted:
+
+| Method | Effect |
+|---|---|
+| `username('Billing')` | the name the message is posted as |
+| `emoji(':moneybag:')` | the icon: an emoji, or an image URL |
+| `from_('Billing', ':moneybag:')` | both at once |
+| `to('#billing')` | a channel to post to, instead of the webhook's own |
+| `unfurlLinks()` | let Slack expand the links in the message |
+| `success()`, `warning()`, `error()` | color the message's [attachments](#slack-attachments) green, yellow or red |
+
+A plain string from `toSlack` posts that text alone.
+
+<a name="slack-attachments"></a>
+### Slack Attachments
+
+Slack's attachments are colored blocks with a title, text and fields. Add one with `attachment`, which hands you the attachment to build:
+
+```python
+def toSlack(this, notifiable):
+    return (SlackMessage()
+            .error()
+            .text('Whoops! Something went wrong.')
+            .attachment(lambda attachment: attachment
+                        .title('Exception: File Not Found', 'https://example.com/exceptions/1')
+                        .content('File [background.jpg] was not found.')
+                        .fields({'Title': 'Server Expenses', 'Amount': '$1,234', 'Via': 'American Express'})
+                        .footer('Venom')))
+```
+
+On an attachment, `title(text, url)` sets the title and its link, `content` the text, `fields` several short fields from a dict, `field(title, value, short=True)` one field, `color` its own color, `footer` a footer and `imageUrl` an image. A dict passed to `attachment` is used as the attachment as it is.
+
+<a name="routing-slack-notifications"></a>
+### Routing Slack Notifications
+
+Define `routeNotificationForSlack` on the notifiable to return the incoming webhook URL its messages are posted to:
+
+```python
+from venom import Notifiable
+from venomorm import Model
+
+
+class Team(Model, Notifiable):
+    def routeNotificationForSlack(this, notification):
+        return 'https://hooks.slack.com/services/...'
+```
+
+When it returns nothing, the message is skipped. A webhook that answers with an error raises an exception.
+
+To notify a Slack webhook that is not tied to a model, use an [on-demand notification](#on-demand-notifications):
+
+```python
+Notification.route('slack', 'https://hooks.slack.com/services/...').notify(InvoicePaid(invoice))
+```
+
 <a name="notification-events"></a>
 ## Notification Events
 
@@ -712,3 +901,18 @@ To fake only some notifications and send the rest for real, pass them to `fake`:
 ```python
 Notification.fake([OrderShipped])
 ```
+
+<a name="asserting-the-channel"></a>
+### Asserting the Channel
+
+`assertSentVia` checks that a notification went out on a given channel, whoever received it. Pass a function to check the notification as well:
+
+```python
+Notification.assertSentVia(InvoicePaid, 'slack')
+
+Notification.assertSentVia(InvoicePaid, 'vonage', lambda notification: notification.invoice.id == invoice.id)
+
+Notification.assertNotSentVia(InvoicePaid, 'mail')
+```
+
+The function receives the notification, its channels and the notifiable, as with `assertSentTo`; it may take only the first ones it needs.

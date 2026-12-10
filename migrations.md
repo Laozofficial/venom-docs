@@ -2,6 +2,7 @@
 
 - [Introduction](#introduction)
 - [Generating Migrations](#generating-migrations)
+    - [Squashing Migrations](#squashing-migrations)
 - [Migration Structure](#migration-structure)
     - [Migrations With up and down](#migrations-with-up-and-down)
     - [Declarative Migrations](#declarative-migrations)
@@ -10,10 +11,12 @@
 - [Running Migrations](#running-migrations)
     - [Rolling Back Migrations](#rolling-back-migrations)
     - [Refreshing and Dropping All Tables](#refreshing-and-dropping-all-tables)
+    - [Running Migrations in Production](#running-migrations-in-production)
 - [Tables](#tables)
     - [Creating Tables](#creating-tables)
     - [Updating Tables](#updating-tables)
     - [Renaming and Dropping Tables](#renaming-and-dropping-tables)
+    - [Inspecting Tables](#inspecting-tables)
 - [Columns](#columns)
     - [Creating Columns](#creating-columns)
     - [Available Column Types](#available-column-types)
@@ -24,7 +27,10 @@
 - [Indexes](#indexes)
     - [Creating Indexes](#creating-indexes)
     - [Dropping Indexes](#dropping-indexes)
+    - [Renaming Indexes](#renaming-indexes)
     - [Foreign Key Constraints](#foreign-key-constraints)
+- [Changing Tables on SQLite](#changing-tables-on-sqlite)
+- [Database Commands](#database-commands)
 - [Running Migrations Outside Venom](#running-migrations-outside-venom)
 
 <a name="introduction"></a>
@@ -62,6 +68,33 @@ Migration names are written in snake_case. Two migrations may not share a name: 
 
 > [!NOTE]
 > `venom make:model Flight -m` creates the model and a `create_flights_table` migration together.
+
+<a name="squashing-migrations"></a>
+### Squashing Migrations
+
+As your application grows, your migrations folder fills up with hundreds of files. You may squash them into a single SQL file with the `schema:dump` command:
+
+```shell
+venom schema:dump
+
+# Dump the current database schema and delete all existing migrations...
+venom schema:dump --prune
+```
+
+The dump is written to `database/schema/{connection}-schema.sql`, such as `database/schema/sqlite-schema.sql`, and it ends with the rows of your `migrations` table, so a database loaded from it knows which migrations already ran. The `--path` option writes the dump somewhere else, and `--database` dumps another connection:
+
+```shell
+venom schema:dump --database=pgsql --path=backups/schema.sql
+```
+
+When you run `migrate` and the `migrations` table does not exist yet, Venom loads the dump for the connection first, and then runs only the migrations that are not in it. `migrate:fresh` does the same after it drops every table. `migrate` and `migrate:fresh` take a `--schema-path` option to load another dump file.
+
+Commit the dump to source control, so new developers on your team can create the database quickly.
+
+SQLite is dumped from `sqlite_master` and MySQL and MariaDB with `SHOW CREATE TABLE`, with nothing to install. PostgreSQL is dumped with `pg_dump`, which must be on your `PATH`: it comes with the PostgreSQL client tools.
+
+> [!NOTE]
+> `migrate:status` lists only the migration files it can find. After `--prune`, the migrations inside the dump are no longer listed.
 
 <a name="migration-structure"></a>
 ## Migration Structure
@@ -173,7 +206,7 @@ class AddSlugToPosts(Migration):
     columns = {'slug': string(100).nullable()}
 ```
 
-The helpers you can import from `venomorm.schema` are `id`, `uuid`, `string`, `char`, `text`, `mediumText`, `longText`, `integer`, `smallInteger`, `bigInteger`, `unsignedInteger`, `unsignedBigInteger`, `foreignId`, `float_`, `double`, `decimal`, `boolean`, `enum`, `json`, `date`, `dateTime`, `time`, `timestamp`, `timestamps`, `softDeletes`, `rememberToken`, `morphs` and `nullableMorphs`. Each takes the same arguments as the [Blueprint method](#available-column-types) of the same name, after the column name.
+The helpers you can import from `venomorm.schema` are `id`, `uuid`, `string`, `char`, `text`, `mediumText`, `longText`, `integer`, `smallInteger`, `bigInteger`, `unsignedInteger`, `unsignedBigInteger`, `foreignId`, `float_`, `double`, `decimal`, `boolean`, `enum`, `json`, `date`, `dateTime`, `time`, `timestamp`, `timestamps`, `softDeletes`, `rememberToken`, `morphs` and `nullableMorphs`, together with `ulid`, `foreignUuid`, `foreignUlid`, `uuidMorphs`, `nullableUuidMorphs`, `ulidMorphs`, `nullableUlidMorphs`, `timestampTz`, `timestampsTz`, `nullableTimestampsTz`, `softDeletesTz`, `dateTimeTz`, `timeTz`, `geometry` and `geography`. Each takes the same arguments as the [Blueprint method](#available-column-types) of the same name, after the column name.
 
 In the list form, an item may also be a callable that receives the `Blueprint`, for column types that have no helper:
 
@@ -233,7 +266,17 @@ To see which migrations have run so far, use `migrate:status`:
 venom migrate:status
 ```
 
-It lists every migration with its batch, or `Pending` when it has not run yet.
+It lists every migration with its batch, or `Pending` when it has not run yet. The `--pending` option lists only the migrations that have not run, and the command then exits with status `1` when there are any, which is handy as a check in a deploy script:
+
+```shell
+venom migrate:status --pending
+```
+
+`migrate` creates the `migrations` table on its first run. To create it on its own, use `migrate:install`:
+
+```shell
+venom migrate:install
+```
 
 #### Previewing the Migration SQL
 
@@ -269,6 +312,14 @@ Every migration command takes a `--database` option naming the connection to mig
 venom migrate --database=pgsql
 ```
 
+#### Choosing the Migrations Folder
+
+`migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh` and `migrate:status` take a `--path` option to read migrations from another folder instead of `database/migrations`. Repeat it to read several folders:
+
+```shell
+venom migrate --path=database/migrations/reports
+```
+
 <a name="rolling-back-migrations"></a>
 ### Rolling Back Migrations
 
@@ -282,6 +333,12 @@ The `--step` option rolls back a number of migrations, newest first, whatever th
 
 ```shell
 venom migrate:rollback --step=5
+```
+
+The `--batch` option rolls back one batch by its number, as `migrate:status` shows it:
+
+```shell
+venom migrate:rollback --batch=3
 ```
 
 `--pretend` shows the SQL the rollback would run, without running it:
@@ -320,8 +377,23 @@ venom migrate:fresh
 venom migrate:fresh --seed
 ```
 
+By default, `migrate:fresh` drops tables only. Add `--drop-views` to drop every view as well:
+
+```shell
+venom migrate:fresh --drop-views
+```
+
 > [!WARNING]
 > `migrate:fresh` drops every table in the database, whether or not a migration created it. Be careful on a database you share with other applications.
+
+<a name="running-migrations-in-production"></a>
+### Running Migrations in Production
+
+Some migration operations are destructive, so they could lose you data. When `APP_ENV` is `production`, `migrate`, `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `db:seed` and `db:wipe` ask you to confirm before they run, and they stop when there is no one at the terminal to answer. To run them without the question, for example from a deploy script, use the `--force` option:
+
+```shell
+venom migrate --force
+```
 
 <a name="tables"></a>
 ## Tables
@@ -410,6 +482,53 @@ To drop a table, use `drop` or `dropIfExists`:
 Schema.drop('users')
 
 Schema.dropIfExists('users')
+```
+
+<a name="inspecting-tables"></a>
+### Inspecting Tables
+
+The `Schema` facade can describe the tables, views, columns, indexes and foreign keys of your database. `getTables` returns every table with its details. Each item is the table's name as a string, so `'users' in Schema.getTables()` works, and its details are read by key:
+
+```python
+for table in Schema.getTables():
+    print(table['name'], table['schema'], table['size'], table['engine'])
+```
+
+`size` is in bytes, or `None` when the database cannot tell (SQLite reports it only when it was built with the `dbstat` table). `getTableListing` returns just the names, sorted.
+
+```python
+Schema.getTableListing()            # ['migrations', 'posts', 'users']
+
+Schema.getViews()                   # [{'name': 'active_users', 'schema': 'main', 'definition': 'select ...'}]
+Schema.hasView('active_users')
+
+Schema.getColumns('users')          # [{'name': 'id', 'type': 'integer', 'nullable': False, 'auto_increment': True, ...}]
+Schema.getColumnTypes('users')      # {'id': 'integer', 'name': 'varchar', ...}
+
+Schema.getIndexes('posts')          # [{'name': 'posts_user_id_index', 'columns': ['user_id'], 'unique': False, 'primary': False, ...}]
+Schema.getIndexListing('posts')
+
+Schema.getForeignKeys('posts')      # [{'name': 'posts_user_id_foreign', 'columns': ['user_id'], 'foreign_table': 'users', ...}]
+```
+
+Each column from `getColumns` has its `name`, `type`, `type_name`, `nullable`, `default`, `auto_increment`, `comment`, `collation` and `generation`. Each foreign key has its `name`, `columns`, `foreign_schema`, `foreign_table`, `foreign_columns`, `on_update` and `on_delete`.
+
+`hasIndex` checks for an index by name, or by its columns, and optionally its type: `primary`, `unique`, or the index method such as `btree`:
+
+```python
+Schema.hasIndex('users', 'users_email_unique')
+
+Schema.hasIndex('users', ['email'], 'unique')
+```
+
+#### Changing a Table Only When a Column Exists
+
+`whenTableHasColumn` and `whenTableDoesntHaveColumn` change a table only when it has, or does not have, a column. They make a migration safe to run on databases that are at different versions:
+
+```python
+Schema.whenTableDoesntHaveColumn('users', 'nickname', lambda table: table.string('nickname').nullable())
+
+Schema.whenTableHasColumn('users', 'legacy_code', lambda table: table.dropColumn('legacy_code'))
 ```
 
 <a name="columns"></a>
@@ -532,6 +651,16 @@ table.timestamps()
 table.softDeletes()
 ```
 
+`timestampTz(name, precision=0)`, `dateTimeTz(name, precision=0)` and `timeTz(name, precision=0)` create columns with a time zone. `timestampsTz(precision=0)` (and its alias `nullableTimestampsTz`) adds nullable `created_at` and `updated_at` columns of that type, and `softDeletesTz(column='deleted_at', precision=0)` a nullable `deleted_at` one:
+
+```python
+table.timestampTz('seen_at')
+table.timestampsTz()
+table.softDeletesTz()
+```
+
+Only PostgreSQL stores the time zone: there the columns are `timestamp with time zone` and `time with time zone`. MySQL, MariaDB and SQLite have no such type, so the column is the plain `timestamp`, `datetime` or `time` column.
+
 #### Binary Types
 
 `binary(name)` creates a `blob` column (`bytea` on PostgreSQL):
@@ -551,12 +680,14 @@ table.jsonb('options')
 
 #### UUID and ULID Types
 
-`uuid(name='uuid')` creates a UUID column (`uuid` on PostgreSQL, `char(36)` on MySQL), and `ulid(name='ulid')` a 26 character ULID column:
+`uuid(name='uuid')` creates a UUID column (`uuid` on PostgreSQL, `char(36)` on MySQL), and `ulid(name='ulid', length=26)` a 26 character ULID column:
 
 ```python
 table.uuid('id')
 table.ulid('id')
 ```
+
+Use them with the [`HasUuids` and `HasUlids`](/docs/{{version}}/venomorm#string-and-uuid-keys) model traits.
 
 #### Network Types
 
@@ -566,6 +697,18 @@ table.ulid('id')
 table.ipAddress('visitor')
 table.macAddress('device')
 ```
+
+#### Spatial Types
+
+`geometry(name, subtype=None, srid=0)` and `geography(name, subtype=None, srid=4326)` create spatial columns. The subtype names the shape, such as `point`, `linestring` or `polygon`:
+
+```python
+table.geometry('area')
+table.geometry('location', subtype='point', srid=4326)
+table.geography('location', subtype='point')
+```
+
+On PostgreSQL they are PostGIS columns, such as `geometry(point,4326)`, so the PostGIS extension must be installed. MySQL and MariaDB have one spatial family: the subtype is the column type, and the SRID a column attribute. SQLite has no spatial types, so the column is stored as `text` there.
 
 #### Enum Type
 
@@ -597,11 +740,25 @@ table.foreignIdFor(User)   # user_id
 table.foreignUuid('user_id')
 ```
 
+`foreignUlid(name, length=26)` creates a ULID column for a foreign key:
+
+```python
+table.foreignUlid('user_id')
+```
+
 `morphs(name)` adds the `{name}_type` string column and the `{name}_id` unsigned big integer column a [polymorphic relationship](/docs/{{version}}/venomorm-relationships#polymorphic-relationships) needs, with an index over both. `nullableMorphs(name)` makes both columns nullable:
 
 ```python
 table.morphs('taggable')
 table.nullableMorphs('taggable')
+```
+
+When the related models use UUID or ULID keys, use `uuidMorphs` or `ulidMorphs` instead, so the `{name}_id` column has the matching type. `nullableUuidMorphs` and `nullableUlidMorphs` are their nullable forms. Every morphs method takes an optional index name as its second argument:
+
+```python
+table.uuidMorphs('taggable')
+table.ulidMorphs('taggable')
+table.nullableUlidMorphs('taggable', 'taggable_lookup')
 ```
 
 `rememberToken()` adds a nullable `remember_token` string column of 100 characters, for "remember me" logins:
@@ -624,15 +781,49 @@ with Schema.table('users') as table:
 | --- | --- |
 | `.after('column')` | Place the column after another column (MySQL). |
 | `.autoIncrement()` | Make an integer column auto-incrementing (primary key). |
-| `.comment('my comment')` | Add a comment to a column (MySQL). |
+| `.charset('utf8mb4')` | Set the character set of the column (MySQL and MariaDB). |
+| `.collation('utf8mb4_unicode_ci')` | Set the collation of the column. |
+| `.comment('my comment')` | Add a comment to a column (MySQL and PostgreSQL). |
 | `.default(value)` | Give the column a default value. |
 | `.first()` | Place the column first in the table (MySQL). |
+| `.from_(integer)` | Alias of `startingValue`. Laravel's `from()`, spelled `from_` because `from` is a Python keyword. |
+| `.invisible()` | Leave the column out of `select *` queries (MySQL; other databases ignore it). |
 | `.nullable(value=True)` | Allow `NULL` values. Columns are `not null` unless you call it. |
+| `.startingValue(integer)` | Set the first value of an auto-incrementing column. |
+| `.storedAs(expression)` | Create a stored generated column. |
 | `.unsigned()` | Make an integer column unsigned (MySQL). |
 | `.useCurrent()` | Make a timestamp column default to `CURRENT_TIMESTAMP`. |
 | `.useCurrentOnUpdate()` | Set a timestamp column to `CURRENT_TIMESTAMP` whenever the row is updated (MySQL). |
+| `.virtualAs(expression)` | Create a virtual generated column (SQLite and MySQL). |
 | `.index(name=None)` | Add an index on the column. |
 | `.unique(name=None)` | Add a unique index on the column. |
+| `.fulltext(name=None, language=None)` | Add a [full text index](#creating-indexes) on the column. |
+| `.spatialIndex(name=None)` | Add a [spatial index](#creating-indexes) on the column. |
+
+#### Generated Columns
+
+A generated column is computed by the database from other columns of the row. `storedAs` computes the value when the row is written and stores it, and `virtualAs` computes it each time the row is read:
+
+```python
+with Schema.create('people') as table:
+    table.id()
+    table.string('first_name')
+    table.string('last_name')
+    table.string('full_name').storedAs("first_name || ' ' || last_name")
+    table.string('upper_last_name').virtualAs('upper(last_name)')
+```
+
+The expression is SQL, written in your database's dialect (`||` joins strings on SQLite and PostgreSQL; MySQL uses `concat(...)`). PostgreSQL has stored generated columns only, so `virtualAs` raises an error there. A generated column never has a default, so `default` is ignored on one.
+
+#### Starting Values
+
+`startingValue` sets the first value an auto-incrementing column hands out, on every database:
+
+```python
+with Schema.create('invoices') as table:
+    table.id().startingValue(1000)
+    table.string('customer')
+```
 
 #### Default Expressions
 
@@ -664,8 +855,8 @@ with Schema.table('users') as table:
     table.integer('votes').nullable().default(0).change()
 ```
 
-> [!WARNING]
-> SQLite cannot change a column in place, so `change` raises an error there. On SQLite, add a new column, copy the data across, and drop the old column.
+> [!NOTE]
+> SQLite cannot change a column in place, so on SQLite `change` rebuilds the table for you, keeping its rows, indexes and triggers. See [changing tables on SQLite](#changing-tables-on-sqlite).
 
 <a name="renaming-columns"></a>
 ### Renaming Columns
@@ -738,6 +929,11 @@ table.unique('email', 'unique_email')
 | `table.primary(['id', 'parent_id'])` | Add a composite primary key. |
 | `table.unique('email')` | Add a unique index. |
 | `table.index('state')` | Add an index. |
+| `table.fullText('body')` | Add a full text index (MySQL and PostgreSQL). |
+| `table.fullText('body', 'body_search', 'german')` | Add a full text index with a PostgreSQL language. |
+| `table.spatialIndex('location')` | Add a spatial index (MySQL and PostgreSQL). |
+
+A full text index is a `FULLTEXT` index on MySQL and MariaDB, and a `gin` index over `to_tsvector(...)` on PostgreSQL, in `english` unless you pass another language. It is what [`whereFullText`](/docs/{{version}}/queries#full-text-where-clauses) searches with. SQLite has no full text index on an ordinary table, so `fullText` adds nothing there. A spatial index is `SPATIAL` on MySQL and a `gist` index on PostgreSQL, and it is skipped on SQLite too.
 
 `primaryKey` is an alias of `primary`. A composite primary key is the usual key of a pivot table:
 
@@ -759,14 +955,28 @@ To drop an index, pass its name. Or pass a list of columns, and the conventional
 
 | Command | Description |
 | --- | --- |
-| `table.dropPrimary('users_id_primary')` | Drop a primary key (MySQL and PostgreSQL). |
+| `table.dropPrimary()` | Drop the primary key. On PostgreSQL, pass the constraint's name when it is not `{table}_pkey`. |
 | `table.dropUnique('users_email_unique')` | Drop a unique index. |
 | `table.dropIndex('geo_state_index')` | Drop a basic index. |
+| `table.dropFullText('posts_body_fulltext')` | Drop a full text index. |
+| `table.dropSpatialIndex('geo_location_spatialindex')` | Drop a spatial index. |
 
 ```python
 with Schema.table('geo') as table:
     table.dropIndex(['state'])   # Drops index 'geo_state_index'
 ```
+
+<a name="renaming-indexes"></a>
+### Renaming Indexes
+
+To rename an index, use `renameIndex` with the current name and the new one:
+
+```python
+with Schema.table('users') as table:
+    table.renameIndex('from', 'to')
+```
+
+SQLite cannot rename an index, so there the index is dropped and created again under the new name.
 
 <a name="foreign-key-constraints"></a>
 ### Foreign Key Constraints
@@ -820,8 +1030,8 @@ A foreign key column that may be empty takes `nullable`, which you may chain aft
 table.foreignId('user_id').constrained().nullOnDelete().nullable()
 ```
 
-> [!WARNING]
-> SQLite can only create a foreign key together with its table. A foreign key added later in `Schema.table` is skipped on SQLite, as in Laravel, and dropping one is a no-op there.
+> [!NOTE]
+> SQLite can only create a foreign key together with its table. A foreign key added or dropped later in `Schema.table` therefore [rebuilds the table](#changing-tables-on-sqlite) on SQLite, so the constraint is really there (or really gone) afterwards. Dropping a foreign key that does not exist does nothing.
 
 #### Dropping Foreign Keys
 
@@ -851,6 +1061,81 @@ Schema.disableForeignKeyConstraints()
 Schema.enableForeignKeyConstraints()
 ```
 
+`withoutForeignKeyConstraints` runs a callable with the constraints off, and turns them back on afterwards even when it raises. It returns what the callable returns:
+
+```python
+Schema.withoutForeignKeyConstraints(lambda: DB.table('posts').insert(rows))
+```
+
+> [!NOTE]
+> On PostgreSQL, turning constraints off defers them to the end of the transaction, and only constraints declared `DEFERRABLE` can be deferred, as in Laravel.
+
+<a name="changing-tables-on-sqlite"></a>
+## Changing Tables on SQLite
+
+SQLite's `ALTER TABLE` can only add, rename and drop plain columns. For everything else, Venom rebuilds the table, following the procedure in the SQLite documentation (and Laravel 11): it creates a new table with the changed definition, copies the rows across, drops the old table, renames the new one into place, and creates its indexes and triggers again. Views that read the table keep working, and an auto-incrementing key carries on from where it was.
+
+The rebuild happens on its own when a migration on SQLite:
+
+<div class="content-list" markdown="1">
+
+- changes a column with `change`,
+- adds a foreign key to an existing table, such as `foreignId('user_id').constrained()`, or drops one with `dropForeign`,
+- adds a primary key with `primary`, or drops one with `dropPrimary`,
+- adds an auto-incrementing column, or a `storedAs` generated column,
+- drops a column that is part of an index or a foreign key.
+
+</div>
+
+Dropping a plain column still uses `ALTER TABLE ... DROP COLUMN`. Every column the migration does not touch keeps its exact definition, including its collation, checks and generated expression.
+
+```python
+with Schema.table('users') as table:
+    table.string('name', 100).change()
+    table.foreignId('team_id').nullable().constrained().nullOnDelete()
+```
+
+Foreign key checks must be off during a rebuild, so dropping the old table never cascades into the tables that point at it, and SQLite can only turn them off outside a transaction. When a rebuild inside a migration's transaction would touch a table that other tables reference, Venom rolls the migration back and runs it again with foreign keys paused. Before it commits, it runs `pragma foreign_key_check`, and if the migration left rows pointing at missing parents, it rolls back and tells you which table. A rebuild you run yourself inside `DB.transaction` on such a table raises `ForeignKeysMustBeOff` instead.
+
+`migrate --pretend` shows the statements of a rebuild without running them.
+
+<a name="database-commands"></a>
+## Database Commands
+
+A few more commands work with the database as a whole.
+
+`db:wipe` drops every table, and every view too with `--drop-views`, without running any migration:
+
+```shell
+venom db:wipe
+
+venom db:wipe --drop-views --database=pgsql
+```
+
+`db:show` gives an overview of the database: the platform and its version, the connection details, and each table with its size. `--counts` adds the number of rows of each table, `--views` lists the views, and `--json` prints the same information as JSON:
+
+```shell
+venom db:show
+
+venom db:show --counts --views
+```
+
+`db:table` describes one table: its columns with their types, its indexes and its foreign keys. It also takes `--json`:
+
+```shell
+venom db:table users
+```
+
+`model:show` describes a model: its class, connection and table, each attribute with its type, whether it is fillable, hidden or cast, its relationships and the observers listening to it:
+
+```shell
+venom model:show Flight
+
+venom model:show app.Models.Flight --json
+```
+
+Every one of these commands takes `--database` (except `model:show`) to work on another connection. See [inspecting your databases](/docs/{{version}}/database#inspecting-your-databases) for more.
+
 <a name="running-migrations-outside-venom"></a>
 ## Running Migrations Outside Venom
 
@@ -870,8 +1155,13 @@ migrator.reset()               # venom migrate:reset
 migrator.refresh()             # venom migrate:refresh
 migrator.fresh()               # venom migrate:fresh
 migrator.status()              # venom migrate:status
+migrator.install()             # venom migrate:install
+migrator.rollback(batch=3)     # venom migrate:rollback --batch=3
+migrator.fresh(dropViews=True) # venom migrate:fresh --drop-views
 ```
 
-`Migrator` takes the folder (or a list of folders) holding the migration files, the name of the connection to use, an `output` callable that receives each progress line, and the name of the migrations table, `migrations` by default. `run`, `rollback`, `reset`, `refresh` and `fresh` return the names of the migrations they ran, and `status` returns a list of dicts with each migration's name, whether it `ran`, and its `batch`.
+`Migrator` takes the folder (or a list of folders) holding the migration files, the name of the connection to use, an `output` callable that receives each progress line, the name of the migrations table, `migrations` by default, and a `schemaPath`: the [schema dump](#squashing-migrations) to load into an empty database, or a folder holding one `{connection}-schema.sql` file per connection. `run`, `rollback`, `reset`, `refresh` and `fresh` return the names of the migrations they ran, and `status` returns a list of dicts with each migration's name, whether it `ran`, and its `batch`.
 
 Migration files are run in the order of their names. A file whose name starts with `_` is skipped, and each file must define exactly one `Migration` class.
+
+VenomORM also ships its own console command, `venomorm`, with the same commands and options as on this page: `venomorm migrate`, `venomorm migrate:status --pending`, `venomorm schema:dump --prune`, `venomorm db:show` and the rest. See [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone#migrations-and-the-venomorm-command).

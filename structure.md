@@ -126,6 +126,9 @@ from app.Http.Middleware import EnsureUserIsSubscribed  # noqa: E402
 app.middleware.alias('subscribed', EnsureUserIsSubscribed)
 ```
 
+Laravel 11's chained form, `Application.configure(...).withRouting(...).withMiddleware(...).withExceptions(...).create()`,
+builds the same object; see [configuring the application](/docs/{{version}}/lifecycle#configuring-the-application).
+
 `bootstrap/providers.py` lists your application's service providers, in the order they load, and
 can turn off providers that installed packages bring:
 
@@ -136,7 +139,8 @@ providers = [
 ```
 
 See [service providers](/docs/{{version}}/providers). The `bootstrap/cache` folder is kept out of git
-and reserved for files the framework generates.
+and reserved for files the framework generates: `config.json`, `routes.json` and `events.json`, written
+by `venom optimize` and its single commands. See [optimization](/docs/{{version}}/deployment#optimization).
 
 <a name="the-config-directory"></a>
 ### The Config Directory
@@ -268,6 +272,7 @@ The `storage` directory holds files your application and the framework write whi
 | `storage/framework/cache` | The `file` cache store. |
 | `storage/framework/sessions` | The `file` session driver. |
 | `storage/framework/views` | Compiled Fang templates, as readable Python. `venom view:clear` empties it. |
+| `storage/framework/down` | Present only while the application is in [maintenance mode](/docs/{{version}}/configuration#maintenance-mode). `venom down` writes it and `venom up` removes it. |
 | `storage/logs` | Log files, starting with `storage/logs/venom.log`. |
 
 Everything in `storage` is kept out of git by the `.gitignore` file in each folder. The application
@@ -423,4 +428,13 @@ their `__init__.py`, the first time you run it:
 | `app/Jobs` | Queued jobs. | `venom make:job ProcessPodcast` |
 | `app/Mail` | Mailables. | `venom make:mail OrderShipped` |
 | `app/Notifications` | Notifications sent by mail, database or broadcast. | `venom make:notification InvoicePaid` |
+| `app/Observers` | Model observers. | `venom make:observer UserObserver` |
+| `app/Rules` | Validation rule objects. | `venom make:rule Uppercase` |
+| `app/Broadcasting` | Broadcast channel classes. | `venom make:channel OrderChannel` |
+| `app/Exceptions` | Your exception classes. | `venom make:exception InvalidOrderException` |
+| `app/Enums` | Enums. | `venom make:enum Status` |
+| `app/Contracts` | Interfaces. | `venom make:interface Payable` |
+| `app/Concerns` | Mixins, Laravel's traits. | `venom make:trait HasSlug` |
+| `app/Casts` | Custom attribute casts. | `venom make:cast Json` |
+| `app/Models/Scopes` | Global query scopes. | `venom make:scope AncientScope` |
 | `app/Http/Controllers/Auth` | Login, registration and password reset controllers. | `venom make:auth` |

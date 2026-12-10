@@ -13,24 +13,36 @@
     - [Parameters and Dependency Injection](#parameters-and-dependency-injection)
     - [Optional Parameters](#parameters-optional-parameters)
     - [Parameter Types](#parameter-types)
+    - [Regular Expression Constraints](#parameters-regular-expression-constraints)
+    - [Global Constraints](#parameters-global-constraints)
 - [Named Routes](#named-routes)
+    - [Checking That a Route Exists](#checking-that-a-route-exists)
 - [Route Groups](#route-groups)
     - [Middleware](#route-group-middleware)
+    - [Controllers](#route-group-controllers)
+    - [Subdomain Routing](#route-group-subdomain-routing)
     - [Route Prefixes](#route-group-prefixes)
     - [Route Name Prefixes](#route-group-name-prefixes)
     - [Nested Groups](#nested-groups)
     - [The Keyword Form](#the-keyword-form)
+    - [The Callback Form](#the-callback-form)
 - [Route Middleware](#route-middleware)
     - [Excluding Middleware](#excluding-middleware)
 - [Route Model Binding](#route-model-binding)
     - [Implicit Binding](#implicit-binding)
     - [Customizing the Key](#customizing-the-key)
+    - [Custom Keys and Scoping](#implicit-model-binding-scoping)
+    - [Customizing Missing Model Behavior](#customizing-missing-model-behavior)
     - [Binding Any Class](#binding-any-class)
+    - [Explicit Binding](#explicit-binding)
+    - [Customizing the Resolution Logic](#customizing-the-resolution-logic)
 - [Resource Routes](#resource-routes)
     - [Partial Resource Routes](#restful-partial-resource-routes)
     - [API Resource Routes](#api-resource-routes)
     - [Nested Resources](#restful-nested-resources)
     - [Naming Resource Routes](#restful-naming-resource-routes)
+    - [Constraints and Missing Models](#restful-constraints-and-missing-models)
+    - [Singleton Resources](#singleton-resources)
 - [Fallback Routes](#fallback-routes)
 - [Rate Limiting](#rate-limiting)
     - [Quick Limits](#quick-limits)
@@ -38,6 +50,8 @@
     - [Attaching Rate Limiters to Routes](#attaching-rate-limiters-to-routes)
 - [Form Method Spoofing](#form-method-spoofing)
 - [Accessing the Current Route](#accessing-the-current-route)
+- [Cross-Origin Resource Sharing (CORS)](#cors)
+- [Route Caching](#route-caching)
 
 <a name="basic-routing"></a>
 ## Basic Routing
@@ -210,6 +224,12 @@ By default, `Route.redirect` returns a `302` status code. You may customize the 
 Route.redirect('/blog', '/posts', 301)
 ```
 
+Or, you may use the `Route.permanentRedirect` method to return a `301` status code:
+
+```python
+Route.permanentRedirect('/here', '/there')
+```
+
 <a name="view-routes"></a>
 ### View Routes
 
@@ -220,6 +240,14 @@ Route.view('/welcome', 'welcome')
 
 Route.view('/welcome', 'welcome', {'name': 'Taylor'})
 ```
+
+A fourth argument sets the status code of the response, which is `200` by default:
+
+```python
+Route.view('/gone', 'errors.gone', {}, 410)
+```
+
+Redirect and view routes hold no closure, so the [route cache](#route-caching) can store them.
 
 <a name="listing-your-routes"></a>
 ### Listing Your Routes
@@ -345,7 +373,67 @@ Route.get('/docs/{page:path}', lambda page: f'You asked for {page}')   # GET /do
 
 `route()` and `redirect().route()` fill a typed parameter by its name, the same as a plain one, so `route('users.show', {'id': 5})` gives `/user/5` for a `/user/{id:int}` route named `users.show`.
 
-Venom does not have Laravel's `where()` regular expression constraints. Use a type, or check the value in the action and call `abort(404)`.
+<a name="parameters-regular-expression-constraints"></a>
+### Regular Expression Constraints
+
+You may constrain the format of your route parameters using the `where` method on a route definition. The `where` method accepts the name of the parameter and a regular expression defining how the parameter should be constrained:
+
+```python
+Route.get('/user/{name}', lambda name: name).where('name', '[A-Za-z]+')
+
+Route.get('/user/{id}', lambda id: id).where('id', '[0-9]+')
+
+Route.get('/user/{id}/{name}', lambda id, name: name).where({'id': '[0-9]+', 'name': '[a-z]+'})
+```
+
+The expression must match the whole segment. For convenience, some commonly used regular expression patterns have helper methods that allow you to quickly add pattern constraints to your routes:
+
+```python
+Route.get('/user/{id}/{name}', showUser).whereNumber('id').whereAlpha('name')
+
+Route.get('/user/{name}', showUser).whereAlphaNumeric('name')
+
+Route.get('/user/{id}', showUser).whereUuid('id')
+
+Route.get('/user/{id}', showUser).whereUlid('id')
+
+Route.get('/category/{category}', showCategory).whereIn('category', ['movie', 'song', 'painting'])
+```
+
+`whereNumber`, `whereAlpha`, `whereAlphaNumeric`, `whereUuid` and `whereUlid` accept several parameter names at once: `whereNumber('year', 'month')`.
+
+If the incoming request does not match the route pattern constraints, the route does not match and Venom tries the routes registered after it. This lets two routes share a URI shape:
+
+```python
+Route.get('/users/{id}', lambda id: f'User number {id}').whereNumber('id')
+Route.get('/users/{name}', lambda name: f'User called {name}').whereAlpha('name')
+```
+
+`GET /users/42` reaches the first route, `GET /users/ada` the second, and `GET /users/ada1` neither, so it answers 404.
+
+A group may constrain every route inside it:
+
+```python
+with Route.where('slug', '[a-z-]+').prefix('posts').group():
+    Route.get('/{slug}', [PostController, 'show'])
+```
+
+<a name="parameters-global-constraints"></a>
+### Global Constraints
+
+If you would like a route parameter to always be constrained by a given regular expression, you may use the `Route.pattern` method. You should define these patterns in the `boot` method of your application's `app/Providers/AppServiceProvider.py`:
+
+```python
+from venom import Route, ServiceProvider, public
+
+
+class AppServiceProvider(ServiceProvider):
+    @public
+    def boot(this):
+        Route.pattern('id', '[0-9]+')
+```
+
+Once the pattern has been defined, it is automatically applied to all routes using that parameter name. `Route.patterns({'id': '[0-9]+', 'slug': '[a-z-]+'})` defines several at once. A `where` on the route itself wins over the global pattern.
 
 <a name="named-routes"></a>
 ## Named Routes
@@ -398,6 +486,20 @@ url = route('posts.show', post)   # '/posts/7'
 
 `route()` returns the path, without the scheme and host. The [URL generation documentation](/docs/{{version}}/urls) has more.
 
+<a name="checking-that-a-route-exists"></a>
+### Checking That a Route Exists
+
+`Route.has` tells you whether a route with the given name is registered. Given several names, it returns `True` only when all of them exist:
+
+```python
+if Route.has('profile'):
+    ...
+
+Route.has('login', 'register')
+```
+
+To find out whether the current request was routed to a given named route, see [accessing the current route](#accessing-the-current-route).
+
 <a name="route-groups"></a>
 ## Route Groups
 
@@ -432,6 +534,48 @@ with Route.middleware('first', 'second').group():
         # Uses first & second middleware...
         return 'profile'
 ```
+
+<a name="route-group-controllers"></a>
+### Controllers
+
+If a group of routes all utilize the same [controller](/docs/{{version}}/controllers), you may use the `controller` method to define the common controller for all of the routes within the group. Then, when defining the routes, you only need to provide the controller method that they invoke:
+
+```python
+from app.Http.Controllers import OrderController
+
+with Route.controller(OrderController).group():
+    Route.get('/orders/{id}', 'show')
+    Route.post('/orders', 'store')
+```
+
+A string that contains an `@` is still read as a full `module.Controller@method` action, so the two forms can be mixed inside the group.
+
+<a name="route-group-subdomain-routing"></a>
+### Subdomain Routing
+
+Route groups may also be used to handle subdomain routing. Subdomains may be assigned route parameters just like route URIs, allowing you to capture a portion of the subdomain for usage in your route or controller. The subdomain may be specified by calling the `domain` method before defining the group:
+
+```python
+with Route.domain('{account}.example.com').group():
+
+    @Route.get('/user/{id}')
+    def showUser(account, id):
+        return f'User {id} of {account}'
+```
+
+The routes only answer requests whose `Host` header matches the pattern. A request for any other host falls through to the routes registered after the group. The subdomain parameter reaches the action by name, like a URI parameter.
+
+When you generate the URL of a named route in a domain group, `route()` returns an absolute URL with the scheme taken from `APP_URL`, and fills the domain's parameters from the parameters you pass:
+
+```python
+with Route.domain('{account}.example.com').group():
+    Route.get('/', [TenantController, 'home']).name('tenant.home')
+
+route('tenant.home', {'account': 'acme'})   # 'http://acme.example.com/'
+```
+
+> [!WARNING]
+> In order to ensure your subdomain routes are reachable, you should register subdomain routes before registering root domain routes. This will prevent root domain routes from overwriting subdomain routes which have the same URI path.
 
 <a name="route-group-prefixes"></a>
 ### Route Prefixes
@@ -502,6 +646,24 @@ with Route.group(prefix='account', name='account.', middleware=['auth']):
     Route.get('/billing', [BillingController, 'show']).name('billing')
 ```
 
+The keyword form also accepts `domain`, `where` (a dict of constraints), `controller` and `withoutMiddleware`.
+
+<a name="the-callback-form"></a>
+### The Callback Form
+
+When you prefer Laravel's shape, `group()` also accepts a function. The function is called at once, inside the group:
+
+```python
+def adminRoutes():
+    Route.get('/users', [AdminUserController, 'index'])
+    Route.get('/reports', [ReportController, 'index'])
+
+
+Route.prefix('admin').middleware('auth').group(adminRoutes)
+
+Route.prefix('status').group(lambda: Route.get('/ping', lambda: 'pong'))
+```
+
 > [!NOTE]
 > In Laravel you can write `Route::middleware('auth')->get(...)` to give a single route middleware. In Venom the attribute methods only start a group; give a single route its middleware with `.middleware()` on the route itself, as shown below.
 
@@ -542,6 +704,16 @@ with Route.middleware('auth').group():
 
 ```python
 Route.post('/webhooks/stripe', [StripeWebhookController, 'handle']).withoutMiddleware('csrf')
+```
+
+You may also exclude a given set of middleware from an entire [group](#route-groups) of route definitions:
+
+```python
+with Route.middleware('auth', 'verified').group():
+    Route.get('/dashboard', [DashboardController, 'index'])
+
+    with Route.withoutMiddleware('verified').group():
+        Route.get('/profile', [ProfileController, 'show'])
 ```
 
 <a name="route-model-binding"></a>
@@ -594,6 +766,19 @@ Resource routes bind the same way. `Route.resource('posts', PostController)` nam
 
 When nothing is found, an API client that sends `Accept: application/json`, or calls a route in `routes/api.py`, receives `{"message": "Not Found"}` with a 404 status. With `APP_DEBUG` on, the message names the model and the value, for example `No query results for model [User] 42`.
 
+<a name="implicit-soft-deleted-models"></a>
+#### Soft Deleted Models
+
+Typically, implicit model binding will not retrieve models that have been soft deleted. However, you may instruct the implicit binding to retrieve these models by chaining the `withTrashed` method onto your route's definition:
+
+```python
+@Route.get('/users/{user}').withTrashed()
+def showUser(user: User):
+    return {'email': user.email}
+```
+
+`withTrashed()` may also be called on a [route group](#route-groups), so every route inside it finds soft deleted models.
+
 <a name="customizing-the-key"></a>
 ### Customizing the Key
 
@@ -611,8 +796,75 @@ class Post(Model):
 
 Now `/posts/{post}` looks the post up by its `slug`, and `route('posts.show', post)` fills the URL with the slug too, since a model's route key is read through the same method.
 
+Sometimes you only want a different column on one route. You may specify the column in the route parameter definition:
+
+```python
+@Route.get('/posts/{post:slug}').name('posts.show')
+def showPost(post: Post):
+    return {'title': post.title}
+```
+
+Venom passes the column to the model's `resolveRouteBinding(value, field)`, and when you hand `route()` a model it fills the parameter from that column: `route('posts.show', post)` gives `/posts/my-first-post`.
+
 > [!NOTE]
-> Laravel's per-route form, `{post:slug}`, is not available: in a Venom URI the part after the colon is a [parameter type](#parameter-types).
+> The word after the colon is read as a [parameter type](#parameter-types) when it is one of `str`, `int`, `float`, `uuid` or `path`. Any other word is a binding column. To bind by a column named after one of the types, override `getRouteKeyName` instead.
+
+<a name="implicit-model-binding-scoping"></a>
+### Custom Keys and Scoping
+
+When implicitly binding multiple models in a single route definition, you may wish to scope the second model such that it must be a child of the previous model. For example, consider this route definition that retrieves a blog post by slug for a specific user:
+
+```python
+@Route.get('/users/{user}/posts/{post:slug}')
+def showPost(user: User, post: Post):
+    return post
+```
+
+When using a custom keyed implicit binding as a nested route parameter, Venom automatically scopes the query to retrieve the nested model by its parent, using conventions to guess the name of the relationship on the parent. In this case, it is assumed that the `User` model has a relationship named `posts` (the plural form of the route parameter name) which can be used to retrieve the `Post` model. A post that belongs to another user answers 404.
+
+If you wish, you may instruct Venom to scope "child" bindings even when a custom key is not provided. To do so, you may invoke the `scopeBindings` method when defining your route:
+
+```python
+@Route.get('/users/{user}/posts/{post}').scopeBindings()
+def showPost(user: User, post: Post):
+    return post
+```
+
+Or, you may instruct an entire group of route definitions to use scoped bindings:
+
+```python
+with Route.scopeBindings().group():
+    Route.get('/users/{user}/posts/{post}', [UserPostController, 'show'])
+```
+
+Similarly, you may explicitly instruct Venom to not scope bindings by invoking the `withoutScopedBindings` method:
+
+```python
+Route.get('/users/{user}/posts/{post:slug}', [UserPostController, 'show']).withoutScopedBindings()
+```
+
+> [!NOTE]
+> When the parent has no relationship of that name, the request fails with an error that names the missing method. Add the relationship, or call `withoutScopedBindings()`. A parent class may also take over the lookup by defining `resolveChildRouteBinding`, described [below](#customizing-the-resolution-logic).
+
+<a name="customizing-missing-model-behavior"></a>
+### Customizing Missing Model Behavior
+
+Typically, a 404 HTTP response will be generated if an implicitly bound model is not found. However, you may customize this behavior by calling the `missing` method when defining your route. The `missing` method accepts a function that will be invoked if an implicitly bound model cannot be found:
+
+```python
+from venom import Route, redirect
+
+
+@Route.get('/locations/{location:slug}').name('locations.view').missing(
+    lambda request: redirect().route('locations.index'))
+def showLocation(location: Location):
+    return location
+```
+
+The function receives the request, and may take the not found exception as a second argument. Whatever it returns becomes the response. Route groups accept `missing` too.
+
+> [!NOTE]
+> The [route cache](#route-caching) cannot store a route with a `missing` callback, since the callback is a closure.
 
 <a name="binding-any-class"></a>
 ### Binding Any Class
@@ -637,6 +889,64 @@ def showCountry(country: Country):
 ```
 
 This is also how a model from another ORM takes part in binding; see the [database contracts](/docs/{{version}}/database#using-another-orm).
+
+<a name="explicit-binding"></a>
+### Explicit Binding
+
+You are not required to use type hints to bind models. You may also explicitly define how route parameters correspond to models. To register an explicit binding, use the router's `model` method to specify the class for a given parameter. You should define your explicit model bindings at the beginning of the `boot` method of your `AppServiceProvider` class:
+
+```python
+from venom import Route, ServiceProvider, public
+from app.Models import User
+
+
+class AppServiceProvider(ServiceProvider):
+    @public
+    def boot(this):
+        Route.model('user', User)
+```
+
+Next, define a route that contains a `{user}` parameter:
+
+```python
+Route.get('/users/{user}', lambda user: {'email': user.email})
+```
+
+Since we have bound all `{user}` parameters to the `User` model, an instance of that class will be injected into the route, even into a lambda. So, for example, a request to `users/1` will inject the `User` instance from the database which has an ID of `1`. If a matching model instance is not found in the database, a 404 HTTP response will be automatically generated.
+
+`Route.model` takes an optional third argument: a function that receives the request and returns the response to use when the model is not found:
+
+```python
+Route.model('user', User, lambda request: redirect('/users'))
+```
+
+<a name="customizing-the-resolution-logic"></a>
+### Customizing the Resolution Logic
+
+If you wish to define your own model binding resolution logic, you may use the `Route.bind` method. The function you pass to the `bind` method will receive the value of the URI segment and should return the instance of the class that should be injected into the route. Returning `None` answers 404:
+
+```python
+from venom import Route, ServiceProvider, public
+from app.Models import User
+
+
+class AppServiceProvider(ServiceProvider):
+    @public
+    def boot(this):
+        Route.bind('user', lambda value: User.where('name', value).first())
+```
+
+Alternatively, you may override the `resolveRouteBinding` class method on your model, as shown in [binding any class](#binding-any-class). If a route is utilizing [implicit binding scoping](#implicit-model-binding-scoping), the parent model's `resolveChildRouteBinding` method will be used to resolve the child binding instead of its relationship:
+
+```python
+class User(Model):
+    def resolveChildRouteBinding(this, childType, value, field):
+        # childType is the route parameter name, such as 'post'
+        return this.posts().where(field or 'id', value).first()
+```
+
+> [!NOTE]
+> Bindings registered in a provider's `boot` method keep working with the [route cache](#route-caching). Bindings registered in a routes file do not, since an application with cached routes does not run its routes files.
 
 <a name="resource-routes"></a>
 ## Resource Routes
@@ -742,6 +1052,46 @@ class PhotoCommentController(Controller):
         return {'photo': photo, 'comment': comment}
 ```
 
+<a name="restful-shallow-nesting"></a>
+#### Shallow Nesting
+
+Often, it is not entirely necessary to have both the parent and the child IDs within a URI since the child ID is already a unique identifier. You may use "shallow nesting" by calling `shallow`:
+
+```python
+Route.resource('photos.comments', CommentController).shallow()
+```
+
+This route definition will define the following routes:
+
+| Verb | URI | Action | Route Name |
+|---|---|---|---|
+| GET | `/photos/{photo}/comments` | index | photos.comments.index |
+| GET | `/photos/{photo}/comments/create` | create | photos.comments.create |
+| POST | `/photos/{photo}/comments` | store | photos.comments.store |
+| GET | `/comments/{comment}` | show | photos.comments.show |
+| GET | `/comments/{comment}/edit` | edit | photos.comments.edit |
+| PUT/PATCH | `/comments/{comment}` | update | photos.comments.update |
+| DELETE | `/comments/{comment}` | destroy | photos.comments.destroy |
+
+<a name="restful-scoping-resource-routes"></a>
+#### Scoping Resource Routes
+
+Venom's [scoped implicit model binding](#implicit-model-binding-scoping) can automatically scope nested bindings such that the resolved child model is confirmed to belong to the parent model. By using the `scoped` method when defining your nested resource, you may enable automatic scoping as well as instruct Venom which field the child resource should be retrieved by:
+
+```python
+Route.resource('photos.comments', PhotoCommentController).scoped({
+    'comment': 'slug',
+})
+```
+
+This route will register a scoped nested resource that may be accessed with URIs like the following:
+
+```
+/photos/{photo}/comments/{comment:slug}
+```
+
+Call `scoped()` with no arguments to scope the child without changing its column.
+
 <a name="restful-naming-resource-routes"></a>
 ### Naming Resource Routes
 
@@ -752,6 +1102,107 @@ Route.resource('photos', PhotoController).names({
     'create': 'photos.build',
 })
 ```
+
+You may register many resource controllers at once by passing a dict to the `resources` method, or to `apiResources` for API resources:
+
+```python
+Route.resources({
+    'photos': PhotoController,
+    'posts': PostController,
+})
+```
+
+<a name="restful-constraints-and-missing-models"></a>
+### Constraints and Missing Models
+
+A resource accepts the same `where`, `missing` and `withTrashed` methods as a single route, and applies them to each of its routes:
+
+```python
+Route.resource('photos', PhotoController).where('photo', '[0-9]+').missing(
+    lambda request: redirect().route('photos.index'))
+```
+
+`withTrashed()` lets every action bind soft deleted models. To allow them for some actions only, pass the action names:
+
+```python
+Route.resource('photos', PhotoController).withTrashed(['show'])
+```
+
+<a name="singleton-resources"></a>
+### Singleton Resources
+
+Sometimes, your application will have resources that may only have a single instance. For example, a user's "profile" can be edited or updated, but a user may not have more than one "profile". Likewise, an image may have a single "thumbnail". These resources are called "singleton resources", meaning one and only one instance of the resource may exist. In these scenarios, you may register a "singleton" resource controller:
+
+```python
+from app.Http.Controllers import ProfileController
+
+Route.singleton('profile', ProfileController)
+```
+
+The singleton resource definition above will register the following routes. As you can see, "creation" routes are not registered for singleton resources, and the registered routes do not accept an identifier since only one instance of the resource may exist:
+
+| Verb | URI | Action | Route Name |
+|---|---|---|---|
+| GET | `/profile` | show | profile.show |
+| GET | `/profile/edit` | edit | profile.edit |
+| PUT/PATCH | `/profile` | update | profile.update |
+
+Singleton resources may also be nested within a standard resource:
+
+```python
+Route.singleton('photos.thumbnail', ThumbnailController)
+```
+
+In this example, the `photos` resource would receive all of the standard resource routes; however, the `thumbnail` resource would be a singleton resource with the following routes:
+
+| Verb | URI | Action | Route Name |
+|---|---|---|---|
+| GET | `/photos/{photo}/thumbnail` | show | photos.thumbnail.show |
+| GET | `/photos/{photo}/thumbnail/edit` | edit | photos.thumbnail.edit |
+| PUT/PATCH | `/photos/{photo}/thumbnail` | update | photos.thumbnail.update |
+
+<a name="creatable-singleton-resources"></a>
+#### Creatable Singleton Resources
+
+Occasionally, you may want to define creation and storage routes for a singleton resource. To accomplish this, you may invoke the `creatable` method when registering the singleton resource route:
+
+```python
+Route.singleton('photos.thumbnail', ThumbnailController).creatable()
+```
+
+In this example, the following routes will be registered. As you can see, a `DELETE` route will also be registered for creatable singleton resources:
+
+| Verb | URI | Action | Route Name |
+|---|---|---|---|
+| GET | `/photos/{photo}/thumbnail/create` | create | photos.thumbnail.create |
+| POST | `/photos/{photo}/thumbnail` | store | photos.thumbnail.store |
+| GET | `/photos/{photo}/thumbnail` | show | photos.thumbnail.show |
+| GET | `/photos/{photo}/thumbnail/edit` | edit | photos.thumbnail.edit |
+| PUT/PATCH | `/photos/{photo}/thumbnail` | update | photos.thumbnail.update |
+| DELETE | `/photos/{photo}/thumbnail` | destroy | photos.thumbnail.destroy |
+
+If you would like Venom to register the `DELETE` route for a singleton resource but not register the creation or storage routes, you may utilize the `destroyable` method:
+
+```python
+Route.singleton('profile', ProfileController).destroyable()
+```
+
+<a name="api-singleton-resources"></a>
+#### API Singleton Resources
+
+The `apiSingleton` method may be used to register a singleton resource that will be manipulated via an API, thus rendering the `create` and `edit` routes unnecessary:
+
+```python
+Route.apiSingleton('profile', ProfileController)
+```
+
+API singleton resources may also be `creatable`, which will register `store` and `destroy` routes for the resource:
+
+```python
+Route.apiSingleton('photos.thumbnail', ThumbnailController).creatable()
+```
+
+Singletons accept `only`, `exclude`, `names`, `middleware`, `withoutMiddleware`, `where`, `missing` and `withTrashed`, like `resource`.
 
 <a name="fallback-routes"></a>
 ## Fallback Routes
@@ -775,8 +1226,10 @@ Route.fallback(lambda: ('Nothing lives here.', 404))
 
 The fallback route should always be the last route registered by your application.
 
-> [!WARNING]
-> Files in `public/` are served before the fallback is tried, and in the current release the `public/` folder answers every URL it has no file for with a plain 404. A project with a `public/` folder (every project `venom new` creates) therefore never reaches its fallback route yet.
+Files in `public/` are served before the fallback is tried, but only when the file exists: a URL with no file and no route reaches the fallback.
+
+> [!NOTE]
+> Before Venom 0.0.11 the `public/` folder answered every URL it had no file for with a plain 404, so a project with a `public/` folder never reached its fallback route. Upgrade with `pip install -U venom-framework`.
 
 <a name="rate-limiting"></a>
 ## Rate Limiting
@@ -932,3 +1385,81 @@ from venom import context
 
 route = context().get('route')
 ```
+
+The `Route` class offers the same information from anywhere in the request, as Laravel's `Route` facade does:
+
+```python
+from venom import Route
+
+route = Route.current()               # the route definition, or None outside a request
+name = Route.currentRouteName()       # 'posts.show'
+action = Route.currentRouteAction()   # 'app.Http.Controllers.PostController.PostController@show'
+```
+
+`currentRouteAction` returns `None` when the route's action is a function or a lambda rather than a controller. To check the current route's name against one or more patterns, use `currentRouteNamed`. The `*` character may be used as a wildcard:
+
+```python
+if Route.currentRouteNamed('admin.*', 'profile'):
+    ...
+```
+
+<a name="cors"></a>
+## Cross-Origin Resource Sharing (CORS)
+
+Venom can automatically respond to CORS `OPTIONS` HTTP requests with values that you configure. The `OPTIONS` requests are handled by the `HandleCors` middleware, which runs in front of the router for every request, so a preflight is answered even when the route itself only accepts `GET` or `POST`.
+
+Out of the box, `HandleCors` answers requests whose path matches `api/*` or `sanctum/csrf-cookie`, and allows any origin, method and header. To change that, create a `config/cors.py` file. Every key is optional; the values below are the defaults:
+
+```python
+config = {
+    'paths': ['api/*', 'sanctum/csrf-cookie'],
+    'allowed_methods': ['*'],
+    'allowed_origins': ['*'],
+    'allowed_origins_patterns': [],
+    'allowed_headers': ['*'],
+    'exposed_headers': [],
+    'max_age': 0,
+    'supports_credentials': False,
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `paths` | Request paths that get CORS headers, with `*` wildcards. Other paths are left alone. |
+| `allowed_methods` | Methods a preflight may ask for. `*` echoes back the requested method. |
+| `allowed_origins` | Origins that may call the application. `*` allows any origin. |
+| `allowed_origins_patterns` | Regular expressions an origin may fully match instead, such as `r'https://.*\.example\.com'`. |
+| `allowed_headers` | Request headers a preflight may ask for. `*` echoes back the requested headers. |
+| `exposed_headers` | Response headers the browser lets the calling script read (`Access-Control-Expose-Headers`). |
+| `max_age` | Seconds a browser may cache the preflight answer (`Access-Control-Max-Age`). |
+| `supports_credentials` | Send `Access-Control-Allow-Credentials: true`, so the browser includes cookies. |
+
+A request from an origin that is not allowed is still handled, but its response carries no `Access-Control-Allow-Origin` header, so the browser refuses to hand it to the calling script. When `supports_credentials` is on, an allowed origin is echoed back rather than answered with `*`, as browsers require.
+
+> [!NOTE]
+> The configuration is read once, when the application is built. Restart the server after changing `config/cors.py`.
+
+<a name="route-caching"></a>
+## Route Caching
+
+When deploying your application to production, you should take advantage of Venom's route cache. Using the route cache will decrease the amount of time it takes to register all of your application's routes, since the routes files are not run at all. To generate a route cache, execute the `route:cache` command:
+
+```shell
+venom route:cache
+```
+
+After running this command, your cached routes file will be loaded on every boot. Remember, if you add any new routes you will need to generate a fresh route cache. Because of this, you should only run the `route:cache` command during your project's deployment.
+
+You may use the `route:clear` command to clear the route cache:
+
+```shell
+venom route:clear
+```
+
+The cache is written to `bootstrap/cache/routes.json`. Only routes whose actions can be named can be stored: controller actions, single-action controllers, [redirect routes](#redirect-routes) and [view routes](#view-routes). A lambda or a decorated function cannot be written to a file, so `route:cache` stops with an error naming the route:
+
+```
+Unable to prepare route [GET|HEAD] /inline for serialization. Uses Closure.
+```
+
+The [deployment documentation](/docs/{{version}}/deployment#optimization) lists the other caches and the `optimize` command that builds them all.

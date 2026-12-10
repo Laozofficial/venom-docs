@@ -17,6 +17,10 @@
     - [What setUp Does](#what-setup-does)
     - [Available Properties](#available-properties)
     - [unittest Assertions](#unittest-assertions)
+- [The Database in Tests](#the-database-in-tests)
+    - [Resetting the Database](#resetting-the-database)
+    - [Running Seeders](#running-seeders)
+    - [Database Assertions](#database-assertions)
 - [Next Steps](#next-steps)
 
 <a name="introduction"></a>
@@ -378,8 +382,9 @@ Before each test, `TestCase.setUp` does the following, in order:
    does, so each test starts with fresh configuration and a fresh database connection.
 3. Boots the application, which loads your configuration, providers and routes.
 4. Creates the test client that the request methods (`get`, `post`, `getJson` and the rest) use.
-5. If the class uses `RefreshDatabase`, drops every table, runs every migration, and runs your
-   `DatabaseSeeder` when the class sets `seed = True`.
+5. If the class uses `RefreshDatabase` (or `DatabaseMigrations`), drops every table, runs every
+   migration, and runs your `DatabaseSeeder` when the class sets `seed = True`. If it uses
+   `DatabaseTransactions`, begins the transaction the test runs in.
 
 Because the application boots in `setUp`, anything you configure inside a test method (a call to
 `Mail.fake()` for example) stays in place for every request that test makes.
@@ -448,6 +453,107 @@ def test_a_negative_amount_is_rejected(this):
 
 A plain Python `assert` statement works too, and pytest shows the values on both sides when it
 fails.
+
+<a name="the-database-in-tests"></a>
+## The Database in Tests
+
+<a name="resetting-the-database"></a>
+### Resetting the Database
+
+Three mixins from `venom.testing` decide what happens to the database around each test. List one
+after `TestCase` among the test class's bases:
+
+| Mixin | What it does |
+| --- | --- |
+| `RefreshDatabase` | Drops every table and runs every migration before each test. Unless the environment names another database, the tests use in-memory SQLite. |
+| `DatabaseMigrations` | Laravel's other name for the same thing: migrates a fresh database before each test. |
+| `DatabaseTransactions` | Runs each test inside a database transaction that is rolled back when the test ends, on a database you migrated yourself. |
+
+```python
+from venom.testing import DatabaseTransactions, TestCase
+
+
+class OrderTest(TestCase, DatabaseTransactions):
+    def test_an_order_can_be_placed(this):
+        ...
+```
+
+`DatabaseTransactions` opens its transaction on the default connection. Set
+`connectionsToTransact` on the class to name others (`None` stands for the default):
+
+```python
+class ReportTest(TestCase, DatabaseTransactions):
+    connectionsToTransact = [None, 'reporting']
+```
+
+> [!WARNING]
+> Requests made in the test only see the transaction when the database package hands the same
+> connection to every thread. In-memory SQLite does not, so use `RefreshDatabase` with it.
+
+The [Database Testing](/docs/{{version}}/database-testing) page covers factories and the
+`seed = True` attribute in more detail.
+
+<a name="running-seeders"></a>
+### Running Seeders
+
+To fill the database from a [seeder](/docs/{{version}}/seeding) in the middle of a test, call
+`this.seed`. With no argument it runs `DatabaseSeeder`; otherwise pass a seeder's name (looked up
+in `database/seeders/<Name>.py`), a dotted path, the class itself, or a list of them:
+
+```python
+def test_orders_can_be_created(this):
+    # Run the DatabaseSeeder...
+    this.seed()
+
+    # Run a specific seeder...
+    this.seed('OrderStatusSeeder')
+    this.seed(OrderStatusSeeder)
+
+    # Run several seeders...
+    this.seed([OrderStatusSeeder, TransactionStatusSeeder])
+```
+
+`seed` returns the test case, so it can be chained with the assertions below.
+
+<a name="database-assertions"></a>
+### Database Assertions
+
+`TestCase` has Laravel's database assertions. Each one takes a table name, or a model class whose
+table it reads, and returns the test case so they chain:
+
+```python
+def test_a_post_can_be_published(this):
+    this.assertDatabaseEmpty('posts')
+
+    this.seed('PostSeeder')
+
+    this.assertDatabaseHas('posts', {'title': 'seeded'})         .assertDatabaseCount('posts', 1)         .assertDatabaseMissing('posts', {'title': 'draft'})
+```
+
+| Assertion | Passes when |
+| --- | --- |
+| `assertDatabaseHas(table, data)` | a row matches every column and value in `data` |
+| `assertDatabaseMissing(table, data)` | no row matches `data` |
+| `assertDatabaseCount(table, count)` | the table holds exactly `count` rows |
+| `assertDatabaseEmpty(table)` | the table holds no rows |
+| `assertModelExists(model)` | the model's row is in the database, found by its primary key |
+| `assertModelMissing(model)` | the model's row is not in the database |
+| `assertSoftDeleted(table, data)` | a matching row exists and its `deleted_at` is set |
+| `assertNotSoftDeleted(table, data)` | a matching row exists with `deleted_at` empty |
+
+A value of `None` in `data` matches a `NULL` column. Every assertion except the model ones takes a
+`connection` argument to check a connection other than the default.
+
+`assertSoftDeleted` and `assertNotSoftDeleted` may also be given a model instance on its own, and
+take a `deletedAtColumn` argument when the column has another name:
+
+```python
+user.delete()
+
+this.assertSoftDeleted(user)
+this.assertModelExists(post)
+this.assertNotSoftDeleted('posts', {'id': post.id})
+```
 
 <a name="next-steps"></a>
 ## Next Steps
