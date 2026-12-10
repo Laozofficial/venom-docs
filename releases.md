@@ -8,6 +8,10 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.7](#venom-0-0-7)
+    - [The Packages in 0.0.7](#the-packages-in-0-0-7)
+    - [What 0.0.7 Adds](#what-0-0-7-adds)
+    - [Upgrading to 0.0.7](#upgrading-to-0-0-7)
 - [Venom 0.0.6](#venom-0-0-6)
     - [The Packages in 0.0.6](#the-packages-in-0-0-6)
     - [What 0.0.6 Adds](#what-0-0-6-adds)
@@ -173,6 +177,59 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-7"></a>
+## Venom 0.0.7
+
+Venom 0.0.7 was released on December 10, 2026, together with venom-orm 0.0.3 and venom-console 0.0.3.
+It brings models and migrations closer to Laravel.
+
+<a name="the-packages-in-0-0-7"></a>
+### The Packages in 0.0.7
+
+| Package | Version | Import name |
+|---|---|---|
+| `venom-framework` | 0.0.7 | `venom` |
+| `venom-orm` | 0.0.3 | `venomorm` |
+| `venom-fang` | 0.0.3 | `fang` |
+| `venom-console` | 0.0.3 | `venom_console` |
+| `venom-auth` | 0.0.4 | `venom_auth` |
+| `venom-validator` | 0.0.2 | `venom_validator` |
+
+<a name="what-0-0-7-adds"></a>
+### What 0.0.7 Adds
+
+**Relationships as methods.** `def posts(this): return this.hasMany(Post)` works as in Laravel.
+`user.posts` reads the rows, and `user.posts()` is the relationship, without loading the rows first.
+Constraints written in the method apply to eager loading, `withCount`, `has` and `whereHas` too.
+The class-attribute form, `posts = HasMany('Post')`, keeps working. See
+[relationships](/docs/{{version}}/venomorm-relationships#defining-relationships).
+
+**Migrations with `up` and `down` by default.** `make:migration create_flights_table` and
+`make:model -m` write `up` and `down` with `Schema.create`, the same form as the users migration.
+Declarative migrations still run. See [migration structure](/docs/{{version}}/migrations#migration-structure).
+
+**Mass assignment as in Laravel.** A model may set `fillable` and `guarded` together, a key that is
+not fillable is left out, `Model.unguard()` and `Model.unguarded(...)` open the guard for a moment, and
+`Model.preventSilentlyDiscardingAttributes()` raises for any key left out. See
+[mass assignment](/docs/{{version}}/venomorm#mass-assignment).
+
+**Table names.** The generators use the same plural rules as the ORM, so `make:model Shelf -m` creates
+`shelves`, not `shelfs`.
+
+<a name="upgrading-to-0-0-7"></a>
+### Upgrading to 0.0.7
+
+```shell
+pip install --upgrade "venom-framework[venomorm]>=0.0.7,<0.1"
+```
+
+Two small behaviour changes:
+
+- A key in `guarded` is now left out of `create` and `fill`, as in Laravel, instead of raising
+  `MassAssignmentException`. Call `Model.preventSilentlyDiscardingAttributes()` to keep an exception.
+- A `withCount` alias is now in snake_case: `withCount('approvedComments')` gives
+  `approved_comments_count`. A one-word relationship such as `comments` is unchanged.
 
 <a name="venom-0-0-6"></a>
 ## Venom 0.0.6

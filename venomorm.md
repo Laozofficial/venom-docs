@@ -106,7 +106,7 @@ venom make:model Flight -mf
 <a name="venomorm-model-conventions"></a>
 ## VenomORM Model Conventions
 
-Here is a basic model. A model is mostly a declaration: class attributes describe the table, its columns and its relationships, and you only write a method when you need one:
+Here is a basic model. Class attributes describe the table and its columns, and [relationships](/docs/{{version}}/venomorm-relationships) are methods, as in Laravel:
 
 ```python
 from venomorm import HasFactory, Model
@@ -705,7 +705,31 @@ class Flight(Model):
     guarded = []
 ```
 
-With a `guarded` list, mass assigning a guarded attribute raises `MassAssignmentException`.
+With a `guarded` list, a guarded key is quietly left out, as in Laravel.
+
+#### Using fillable and guarded Together
+
+A model may set both, as a Laravel model may set `$fillable` and `$guarded`. `fillable` decides: a key in it may be filled, and any other key is left out. `guarded` then documents the columns that must never be filled, and takes over if `fillable` is ever emptied:
+
+```python
+class Post(Model):
+    fillable = ['title', 'body']
+    guarded = ['id', 'is_admin']
+
+
+post = Post({'title': 'Hello', 'is_admin': True, 'views': 3})
+post.attributes   # {'title': 'Hello'}
+```
+
+#### Turning the Guard Off for a Moment
+
+`Model.unguard()` lets every key through on every model, until `Model.reguard()`. `Model.unguarded` does the same for one callable only, which suits seeders:
+
+```python
+from venomorm import Model
+
+Model.unguarded(lambda: User.create({'name': 'Root', 'is_admin': True}))
+```
 
 #### Mass Assignment Exceptions
 
@@ -719,6 +743,8 @@ Locked({'name': 'nope'})   # MassAssignmentException, while the "lockeds" table 
 ```
 
 Once the table exists, the same model [takes its columns from it](#columns-from-the-migration).
+
+To be told about every key that is left out, instead of having it dropped in silence, call `Model.preventSilentlyDiscardingAttributes()` once, for example in a service provider while you develop. From then on, a key that is not fillable raises `MassAssignmentException`, as Laravel's method of the same name does.
 
 `forceFill` sets attributes without any of these checks. Use it only with data you trust:
 
@@ -777,7 +803,7 @@ The columns are read from the database once and remembered. Every `Schema.create
 A model that declares `fillable` or `guarded` keeps exactly the rules described above, with no casts inferred from the table. If the table does not exist yet, a model that declares nothing is [totally guarded](#mass-assignment), as before.
 
 > [!NOTE]
-> Laravel models must list `$fillable` or `$guarded` before `create` accepts any input. VenomORM reads the migration instead, which is why `venom make:model` writes `casts = {}` but no `fillable` list. Add one when you want to narrow what a form may set.
+> Laravel models must list `$fillable` or `$guarded` before `create` accepts any input. VenomORM reads the migration instead, which is why `venom make:model` writes `casts = {}` with `fillable` and `guarded` commented out. Uncomment them when you want to narrow what a form may set.
 
 <a name="upserts"></a>
 ### Upserts
