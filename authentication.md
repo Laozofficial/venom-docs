@@ -244,6 +244,17 @@ auth().user()
 auth('api').user()
 ```
 
+The injected `ctx.Auth` can be called the same way, so code written either way works in a
+controller:
+
+```python
+def show(this, post: Post, auth: ctx.Auth):
+    if not auth().user() or auth.user().id != post.author_id:
+        return redirect().route('posts.index')
+```
+
+`auth()` returns the same object as `auth`, and `auth('api')` switches to the `api` guard.
+
 `auth()` is shared with every Fang template, so views can greet the user directly:
 
 ```fang

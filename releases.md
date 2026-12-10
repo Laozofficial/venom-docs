@@ -8,6 +8,10 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.6](#venom-0-0-6)
+    - [The Packages in 0.0.6](#the-packages-in-0-0-6)
+    - [What 0.0.6 Adds](#what-0-0-6-adds)
+    - [Upgrading to 0.0.6](#upgrading-to-0-0-6)
 - [Venom 0.0.5](#venom-0-0-5)
     - [The Packages in 0.0.5](#the-packages-in-0-0-5)
     - [What 0.0.5 Adds](#what-0-0-5-adds)
@@ -169,6 +173,52 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-6"></a>
+## Venom 0.0.6
+
+Venom 0.0.6 was released on December 10, 2026, together with venom-auth 0.0.4. It adds broadcasting.
+
+<a name="the-packages-in-0-0-6"></a>
+### The Packages in 0.0.6
+
+| Package | Version | Import name |
+|---|---|---|
+| `venom-framework` | 0.0.6 | `venom` |
+| `venom-orm` | 0.0.2 | `venomorm` |
+| `venom-fang` | 0.0.3 | `fang` |
+| `venom-console` | 0.0.2 | `venom_console` |
+| `venom-auth` | 0.0.4 | `venom_auth` |
+| `venom-validator` | 0.0.2 | `venom_validator` |
+
+<a name="what-0-0-6-adds"></a>
+### What 0.0.6 Adds
+
+**Broadcasting.** Events marked `ShouldBroadcast` go out to the browser on public, private and
+presence channels. Venom has its own websocket server, `venom broadcast:serve`, which speaks the
+Pusher protocol, so Laravel Echo and `pusher-js` connect to it unchanged. Pusher Channels, `log` and
+`null` are the other drivers. `routes/channels.py` decides who may listen, broadcast notifications
+reach the user's private channel, and `Broadcast.fake()` tests it all. `venom install:broadcasting`
+sets it up. See [broadcasting](/docs/{{version}}/broadcasting).
+
+**`venom make:test`.** Writes a feature test, or a unit test with `--unit`. See
+[creating tests](/docs/{{version}}/testing#creating-tests).
+
+**"1 min ago".** `diffForHumans(abbreviated=True)` and `abbreviatedDiffForHumans()` say "1 min ago" and
+"3 hrs ago", and `Carbon.useAbbreviatedDiffForHumans()` makes that the default. See
+[dates](/docs/{{version}}/dates).
+
+**`auth()` on the injected auth.** venom-auth 0.0.4 makes `ctx.Auth` callable, so `auth().user()`
+works in a controller as `auth.user()` does.
+
+<a name="upgrading-to-0-0-6"></a>
+### Upgrading to 0.0.6
+
+```shell
+pip install --upgrade "venom-framework>=0.0.6,<0.1"
+```
+
+Nothing in an app needs to change. To start broadcasting, run `venom install:broadcasting`.
 
 <a name="venom-0-0-5"></a>
 ## Venom 0.0.5

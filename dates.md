@@ -1057,7 +1057,7 @@ date.diffForHumans(start)
 # '1 week after'
 ```
 
-The full signature is `diffForHumans(other=None, syntax=None, short=False, parts=1)`:
+The full signature is `diffForHumans(other=None, syntax=None, short=False, parts=1, abbreviated=None)`:
 
 - `syntax`: pass `'absolute'` (or `True`) to leave out "ago", "from now", "before" and "after".
 - `short`: pass `True` for the short units `y`, `mo`, `w`, `d`, `h`, `m` and `s`.
@@ -1081,12 +1081,39 @@ now().subSeconds(90).diffForHumans(parts=2)
 # '1 minute 30 seconds ago'
 ```
 
+For a compact style that still reads as words, pass `abbreviated=True` or call `abbreviatedDiffForHumans`. Minutes become `min`, hours `hr`, seconds `sec`, weeks `wk`, months `mo` and years `yr`:
+
+```python
+now().subMinutes(1).abbreviatedDiffForHumans()
+
+# '1 min ago'
+
+now().subHours(3).diffForHumans(abbreviated=True)
+
+# '3 hrs ago'
+
+now().addMinutes(5).abbreviatedDiffForHumans()
+
+# 'in 5 mins'
+```
+
+To use the abbreviated style everywhere, templates included, switch it on once, in a service provider's `boot` method:
+
+```python
+from venom import Carbon
+
+Carbon.useAbbreviatedDiffForHumans()
+```
+
+Every `diffForHumans()` and `ago()` then says "1 min ago". `short=True` still gives "1m ago", and `Carbon.useAbbreviatedDiffForHumans(False)` switches back.
+
 The other methods are shorter ways to write the same calls:
 
 | Method | Same as |
 | --- | --- |
-| `ago(parts=1, short=False)` | `diffForHumans(None, None, short, parts)` |
-| `fromNow(parts=1, short=False)` | `diffForHumans(None, None, short, parts)` |
+| `ago(parts=1, short=False, abbreviated=None)` | `diffForHumans(None, None, short, parts, abbreviated)` |
+| `fromNow(parts=1, short=False, abbreviated=None)` | `diffForHumans(None, None, short, parts, abbreviated)` |
+| `abbreviatedDiffForHumans(other=None, parts=1)` | `diffForHumans(other, None, False, parts, abbreviated=True)` |
 | `longRelativeDiffForHumans(other=None, parts=1)` | `diffForHumans(other, None, False, parts)` |
 | `shortRelativeDiffForHumans(other=None, parts=1)` | `diffForHumans(other, None, True, parts)` |
 | `longAbsoluteDiffForHumans(other=None, parts=1)` | `diffForHumans(other, 'absolute', False, parts)` |

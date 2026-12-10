@@ -573,13 +573,27 @@ user.notifications().delete()
 <a name="broadcast-notifications"></a>
 ## Broadcast Notifications
 
-The `broadcast` channel is reserved for real-time delivery. Venom has no broadcasting transport yet, so the channel writes the message from `toBroadcast` (or `toArray`) to the log. `BroadcastMessage` from `venom.notifications` is available so notifications can be written ahead of time:
+The `broadcast` channel sends the notification to the browser over [broadcasting](/docs/{{version}}/broadcasting). It goes out on the notifiable's private channel, `private-app.Models.User.{id}` for a user, as the event Laravel Echo's `notification` method listens for. The payload is `toBroadcast`, or `toArray` when there is no `toBroadcast`, plus the notification's `id` and `type`:
 
 ```python
 from venom.notifications import BroadcastMessage
 
 def toBroadcast(this, notifiable):
-    return BroadcastMessage({'invoice_id': this.invoice.id}).onQueue('broadcasts')
+    return BroadcastMessage({'invoice_id': this.invoice.id, 'amount': this.invoice.amount})
+```
+
+```js
+Echo.private(`app.Models.User.${userId}`)
+    .notification((notification) => {
+        console.log(notification.type, notification.invoice_id);
+    });
+```
+
+`BroadcastMessage(...).onConnection('pusher')` picks the broadcasting connection. To broadcast from a queue worker, make the notification itself queued with `ShouldQueue`. A notifiable can name its own channel:
+
+```python
+def receivesBroadcastNotificationsOn(this, notification):
+    return f'users.{this.id}'
 ```
 
 <a name="notification-events"></a>

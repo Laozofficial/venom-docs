@@ -179,9 +179,17 @@ class UserTest(TestCase):
         this.get('/dashboard').assertRedirect('/login')
 ```
 
-> [!NOTE]
-> Laravel's `php artisan make:test` command does not exist in Venom yet. Create the file by hand
-> in `tests/Feature` or `tests/Unit`; the two example tests show the shape to copy.
+To create a test, use the `make:test` command. Tests go in `tests/Feature` by default; pass `--unit`
+for `tests/Unit`. The `Test` suffix is added when the name lacks it:
+
+```shell
+venom make:test UserTest
+
+venom make:test Money --unit
+```
+
+The second command writes `tests/Unit/MoneyTest.py` with a `MoneyTest` class. `make:test` refuses to
+overwrite a file that already exists; pass `--force` to replace it.
 
 <a name="naming-test-files-and-methods"></a>
 ### Naming Test Files and Methods
