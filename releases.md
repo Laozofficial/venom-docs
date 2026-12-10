@@ -8,6 +8,7 @@
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.9](#venom-0-0-9)
 - [Venom 0.0.8](#venom-0-0-8)
     - [The Packages in 0.0.8](#the-packages-in-0-0-8)
     - [What 0.0.8 Adds](#what-0-0-8-adds)
@@ -181,6 +182,20 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-9"></a>
+## Venom 0.0.9
+
+Venom 0.0.9 was released on December 10, 2026, together with venom-orm 0.0.5.
+
+**Model types follow your models.** While `venom serve` runs, saving a model rewrites its
+[model types](/docs/{{version}}/venomorm-types#keeping-them-up-to-date), so the editor knows a new
+relationship or cast a moment later. Only in a project that already uses model types, and only under the
+reloading development server.
+
+```shell
+pip install --upgrade "venom-framework[venomorm]>=0.0.9,<0.1"
+```
 
 <a name="venom-0-0-8"></a>
 ## Venom 0.0.8
