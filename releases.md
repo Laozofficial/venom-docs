@@ -7,6 +7,7 @@
 - [Release Branches and Tags](#release-branches-and-tags)
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
+    - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
 - [Venom 0.0.10](#venom-0-0-10)
 - [Venom 0.0.9](#venom-0-0-9)
@@ -35,6 +36,7 @@
 - [Venom 0.0.1](#venom-0-0-1)
     - [The Packages in 0.0.1](#the-packages-in-0-0-1)
     - [What 0.0.1 Contains](#what-0-0-1-contains)
+- [Package Releases](/docs/{{version}}/package-releases)
 - [Changelogs](#changelogs)
 - [Security Vulnerabilities](#security-vulnerabilities)
 
@@ -147,6 +149,39 @@ pip install "venom-framework @ git+https://github.com/Laozofficial/venom.git@0.x
 
 `venom new` does exactly this on its own when the packages cannot be found on PyPI: it installs
 every package from its repository's `0.x` branch instead.
+
+<a name="every-release-updates-the-documentation"></a>
+### Every Release Updates the Documentation
+
+A release of any repository, the framework or a first-party package, goes out in this order:
+
+1. **The change and its documentation.** The pull request that changes a package is matched by a
+   pull request to [venom-docs](https://github.com/Laozofficial/venom-docs) that documents it. A
+   feature nobody can read about is not finished.
+2. **The changelog.** The `[Unreleased]` entries in the package's `CHANGELOG.md` move under a new
+   `## [x.y.z] - date` heading, and the link references at the bottom gain the new version.
+3. **The release notes.** A framework release adds a `Venom x.y.z` section to this page. A package
+   release adds a `package x.y.z` section to [package releases](/docs/{{version}}/package-releases),
+   under that package. A framework release that ships with new package versions names them, and
+   each of those packages has its own entry too.
+4. **The documentation is merged to `0.x`**, before any tag is pushed.
+5. **The tags**, in dependency order: the packages first, the framework last, since the framework
+   asks for the new package versions.
+6. **The website is redeployed**, which is when the new pages and notes go live at
+   [venom.twelveai.app](https://venom.twelveai.app).
+
+Steps 2 to 4 are checked by machine. The publish workflow of every repository looks for the
+version's heading in its `CHANGELOG.md`, and for the version's entry in the documentation on the
+`0.x` branch (an anchor such as `venom-orm-0-0-6` on the package releases page, or `venom-0-0-11` on
+this page). If either is missing, the workflow stops before anything is uploaded to PyPI:
+
+```text
+Release notes for venom-orm 0.0.6 are not in the documentation yet.
+Add a "venom-orm 0.0.6" section to package-releases.md in venom-docs and merge it to 0.x.
+```
+
+Merge the documentation, then run the failed workflow again from the repository's Actions page; the
+tag does not need to be pushed again.
 
 <a name="the-packages-move-together"></a>
 ## The Packages Move Together

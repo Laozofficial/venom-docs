@@ -1,5 +1,6 @@
 - ## Prologue
     - [Release Notes](/docs/{{version}}/releases)
+    - [Package Releases](/docs/{{version}}/package-releases)
     - [Upgrade Guide](/docs/{{version}}/upgrade)
     - [Contribution Guide](/docs/{{version}}/contributions)
 - ## Getting Started

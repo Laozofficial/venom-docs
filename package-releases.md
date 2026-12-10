@@ -1,0 +1,172 @@
+# Package Releases
+
+- [Introduction](#introduction)
+- [venom-orm](#venom-orm)
+- [venom-auth](#venom-auth)
+- [venom-fang](#venom-fang)
+- [venom-console](#venom-console)
+- [venom-validator](#venom-validator)
+
+<a name="introduction"></a>
+## Introduction
+
+The framework's own release notes are on the [release notes](/docs/{{version}}/releases) page. This
+page has the same for every first-party package, newest release first. Each package is released on
+its own: a package can ship a fix without a framework release, and VenomORM, Fang and the validator
+are used outside Venom too.
+
+Every release of every package has an entry here before it reaches PyPI. The publish workflow of each
+repository checks this page for the version's entry and its `CHANGELOG.md` for the version's heading,
+and stops the release if either is missing. See [every release updates the documentation](/docs/{{version}}/releases#every-release-updates-the-documentation).
+
+<a name="venom-orm"></a>
+## venom-orm
+
+The ORM, the query builder, migrations and seeding. Works inside Venom and, on its own, in any Python
+application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone).
+
+```shell
+pip install "venom-orm>=0.0.1,<0.1"
+```
+
+<a name="venom-orm-0-0-5"></a>
+### venom-orm 0.0.5
+
+Released December 10, 2026, with Venom 0.0.9.
+
+- Under `venom serve`, [model types](/docs/{{version}}/venomorm-types#keeping-them-up-to-date) are
+  written again when a file in `app/Models` changes. Only in a project that already ran
+  `venom model:types`.
+
+<a name="venom-orm-0-0-4"></a>
+### venom-orm 0.0.4
+
+Released December 10, 2026.
+
+- `venom model:types` writes type stubs for the app's models into a hidden `.venom/types` folder, so
+  editors know each model's columns, relationships and finder return types.
+- `Schema.getColumns(table)` lists each column with its type and whether it takes `NULL`.
+- `Collection` is generic (`Collection[Post]`), and `RelatedCollection` is public.
+
+<a name="venom-orm-0-0-2"></a>
+### venom-orm 0.0.2
+
+Released December 9, 2026.
+
+- A model with neither `fillable` nor `guarded` takes its fillable columns and its casts from its table.
+- `Model.columns()`, `Model.columnTypes()` and `SchemaBuilder.getColumnTypes(table)`.
+- Reading a column the instance has not loaded returns `None` instead of raising.
+
+<a name="venom-orm-0-0-1"></a>
+### venom-orm 0.0.1
+
+Released December 9, 2026. The first release.
+
+<a name="venom-auth"></a>
+## venom-auth
+
+Authentication, hashing, the Gate and policies.
+
+```shell
+pip install "venom-auth>=0.0.1,<0.1"
+```
+
+<a name="venom-auth-0-0-5"></a>
+### venom-auth 0.0.5
+
+Released December 10, 2026, with Venom 0.0.10.
+
+- `Authorizable`: `user.can()`, `user.cannot()`, `user.cant()` and `user.canAny()` ask the Gate about
+  that user. `Authenticatable` includes it. See [authorization](/docs/{{version}}/authorization#via-the-user-model).
+
+<a name="venom-auth-0-0-3"></a>
+### venom-auth 0.0.3
+
+Released December 10, 2026.
+
+- `RequestAuth` declares the default guard's methods, so editors autocomplete `auth.user()`,
+  `auth.check()` and the rest. A token guard asked for `attempt` or `login` says it keeps no session.
+- `venom_auth.__version__` reports the installed version.
+
+<a name="venom-auth-0-0-2"></a>
+### venom-auth 0.0.2
+
+Released December 9, 2026. Renamed from `piravel-auth` to `venom-auth`. Nothing else changed.
+
+<a name="venom-auth-0-0-1"></a>
+### venom-auth 0.0.1
+
+Released December 9, 2026. The first release.
+
+<a name="venom-fang"></a>
+## venom-fang
+
+The Fang template engine.
+
+```shell
+pip install "venom-fang>=0.0.1,<0.1"
+```
+
+<a name="venom-fang-0-0-4"></a>
+### venom-fang 0.0.4
+
+Released December 10, 2026, with Venom 0.0.10.
+
+- `@can`, `@cannot` and `@canany`, with their `@else...` forms, built in. See
+  [authorization](/docs/{{version}}/authorization#via-blade-templates).
+
+<a name="venom-fang-0-0-3"></a>
+### venom-fang 0.0.3
+
+Released December 9, 2026.
+
+- Templates named `.fang.php` are no longer found. Name them `.fang.html`.
+- `fang.__version__` reports the installed version.
+
+<a name="venom-fang-0-0-2"></a>
+### venom-fang 0.0.2
+
+Released December 9, 2026. Renamed from `piravel-blade` to `venom-fang`. Nothing else changed.
+
+<a name="venom-fang-0-0-1"></a>
+### venom-fang 0.0.1
+
+Released December 9, 2026. The first release.
+
+<a name="venom-console"></a>
+## venom-console
+
+The command framework and the `venom` executable.
+
+```shell
+pip install "venom-console>=0.0.1,<0.1"
+```
+
+<a name="venom-console-0-0-2"></a>
+### venom-console 0.0.2
+
+Released December 9, 2026. Renamed from `piravel-console` to `venom-console`. Nothing else changed.
+
+<a name="venom-console-0-0-1"></a>
+### venom-console 0.0.1
+
+Released December 9, 2026. The first release.
+
+<a name="venom-validator"></a>
+## venom-validator
+
+Validation rules and the validator.
+
+```shell
+pip install "venom-validator>=0.0.1,<0.1"
+```
+
+<a name="venom-validator-0-0-2"></a>
+### venom-validator 0.0.2
+
+Released December 9, 2026. Renamed from `piravel-validation` to `venom-validator`. Nothing else changed.
+
+<a name="venom-validator-0-0-1"></a>
+### venom-validator 0.0.1
+
+Released December 9, 2026. The first release.
