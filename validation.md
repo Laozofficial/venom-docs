@@ -892,6 +892,7 @@ Below is a list of all available validation rules and their function:
 [digits_between](#rule-digits-between)
 [dimensions](#rule-dimensions)
 [distinct](#rule-distinct)
+[doesnt_contain](#rule-doesnt-contain)
 [doesnt_end_with](#rule-doesnt-end-with)
 [doesnt_start_with](#rule-doesnt-start-with)
 [email](#rule-email)
@@ -1230,6 +1231,15 @@ You may add `ignore_case` to the validation rule's arguments to make the rule ig
 ```
 
 Every copy of a duplicated value is reported, so two equal items give two errors.
+
+<a name="rule-doesnt-contain"></a>
+#### doesnt_contain:_foo_,_bar_,...
+
+The field under validation must be a list that contains none of the given parameter values:
+
+```python
+'tags': 'required|array|doesnt_contain:spam,ads'
+```
 
 <a name="rule-doesnt-start-with"></a>
 #### doesnt_start_with:_foo_,_bar_,...

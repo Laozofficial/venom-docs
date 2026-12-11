@@ -229,6 +229,11 @@ Validation rules and the validator.
 pip install "venom-validator>=0.0.1,<0.1"
 ```
 
+<a name="venom-validator-0-0-3"></a>
+### venom-validator 0.0.3
+
+Released December 11, 2026. Adds the [`doesnt_contain`](/docs/{{version}}/validation#rule-doesnt-contain) rule from Laravel 12: a list passes when it holds none of the given values.
+
 <a name="venom-validator-0-0-2"></a>
 ### venom-validator 0.0.2
 
