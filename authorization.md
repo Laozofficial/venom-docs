@@ -311,7 +311,9 @@ model, migration and controller. Add `--force` to overwrite an existing policy.
 
 You usually do not register policies at all. Venom finds a model's policy by naming
 convention: the policy for `Post` is the class `PostPolicy` in `app/Policies/PostPolicy.py`, or
-exported from the `app.Policies` package. That is where `make:policy` puts it.
+exported from the `app.Policies` package. That is where `make:policy` puts it. If you keep policies
+somewhere else, set `policies` in [`[tool.venom.paths]`](/docs/{{version}}/structure#moving-folders):
+`make:policy` writes there and discovery looks there.
 
 To use a different convention, give the gate a callback that receives the model class and
 returns the policy class (or `None`):

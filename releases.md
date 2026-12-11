@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.14](#venom-0-0-14)
 - [Venom 0.0.13](#venom-0-0-13)
 - [Venom 0.0.12](#venom-0-0-12)
 - [Venom 0.0.11](#venom-0-0-11)
@@ -222,6 +223,22 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-14"></a>
+## Venom 0.0.14
+
+Venom 0.0.14 was released on December 11, 2026, with
+[venom-orm 0.0.7](/docs/{{version}}/package-releases#venom-orm-0-0-7) and
+[venom-console 0.0.5](/docs/{{version}}/package-releases#venom-console-0-0-5). You can now choose
+where each kind of class lives. The `[tool.venom.paths]` table in `pyproject.toml` moves models,
+controllers, policies, migrations, seeders, factories, views or any other kind to the folder you
+name. The generators write there, the code they write imports from there, and Venom finds the
+classes there again. Every folder you leave out keeps Laravel's default, so an existing app needs no
+change. See [Moving Folders](/docs/{{version}}/structure#moving-folders).
+
+- `app.pathFor(kind)` and `app.moduleFor(kind, *names)` tell your own code where a kind lives.
+- `make:controller` writes the base `Controller` into a controllers folder that has none yet.
+- The framework now requires `venom-orm>=0.0.7`, and `venom new` writes the new floors.
 
 <a name="venom-0-0-13"></a>
 ## Venom 0.0.13

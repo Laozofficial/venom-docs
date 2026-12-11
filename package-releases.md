@@ -29,6 +29,21 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-7"></a>
+### venom-orm 0.0.7
+
+Released December 11, 2026, with Venom 0.0.14.
+
+- **Factory namespaces**: `Factory.useNamespace()` and `Factory.useModelNamespace()` say where
+  factories and models live, and `Factory.guessFactoryNamesUsing()` and
+  `Factory.guessModelNamesUsing()` replace the guessing. A missing factory's error names the folder
+  that was searched. See [factories](/docs/{{version}}/venomorm-factories#model-and-factory-discovery-conventions).
+- **Moved folders in a Venom app**: `migrate`, `schema:dump`, `db:seed`, `RefreshDatabase`,
+  `model:types` and `Model.factory()` follow `[tool.venom.paths]`. With a framework older than 0.0.14
+  every folder stays at its default. See [Moving Folders](/docs/{{version}}/structure#moving-folders).
+- **Outside Venom**, `venomorm db:seed` points factories without a `model` at the project's `models`
+  setting.
+
 <a name="venom-orm-0-0-6"></a>
 ### venom-orm 0.0.6
 
@@ -174,6 +189,13 @@ The command framework and the `venom` executable.
 ```shell
 pip install "venom-console>=0.0.1,<0.1"
 ```
+
+<a name="venom-console-0-0-5"></a>
+### venom-console 0.0.5
+
+Released December 11, 2026, with Venom 0.0.14. `venom new` writes `venom-framework>=0.0.14,<0.1` and
+`venom-orm>=0.0.7,<0.1`, and a commented `[tool.venom.paths]` table in `pyproject.toml` that lists
+the default folders. See [Moving Folders](/docs/{{version}}/structure#moving-folders).
 
 <a name="venom-console-0-0-4"></a>
 ### venom-console 0.0.4

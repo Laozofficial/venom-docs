@@ -22,6 +22,11 @@
     - [The Policies Directory](#the-policies-directory)
     - [The Providers Directory](#the-providers-directory)
     - [Directories the Generators Create](#directories-the-generators-create)
+- [Moving Folders](#moving-folders)
+    - [Every Kind and Its Default](#every-kind-and-its-default)
+    - [What Follows a Moved Folder](#what-follows-a-moved-folder)
+    - [Rules for a Folder](#rules-for-a-folder)
+    - [Finding a Folder in Your Own Code](#finding-a-folder-in-your-own-code)
 
 <a name="introduction"></a>
 ## Introduction
@@ -438,3 +443,122 @@ their `__init__.py`, the first time you run it:
 | `app/Casts` | Custom attribute casts. | `venom make:cast Json` |
 | `app/Models/Scopes` | Global query scopes. | `venom make:scope AncientScope` |
 | `app/Http/Controllers/Auth` | Login, registration and password reset controllers. | `venom make:auth` |
+
+<a name="moving-folders"></a>
+## Moving Folders
+
+The layout above is a default, not a requirement. If your team keeps models in `src/domain/models`
+or migrations in `db/migrations`, say so in the `[tool.venom.paths]` table of your `pyproject.toml`.
+Every kind you leave out keeps its default folder, so you only write the lines you change:
+
+```toml
+[tool.venom.paths]
+models = "src/domain/models"
+controllers = "src/web/controllers"
+policies = "src/auth/policies"
+migrations = "db/migrations"
+seeders = "db/seeders"
+factories = "db/factories"
+views = "templates"
+```
+
+From then on, `venom make:model Post` writes `src/domain/models/Post.py`, `venom make:migration
+create_posts_table` writes into `db/migrations`, and Venom looks for those classes in the same
+folders. Nothing else needs to change. A project made with `venom new` already has the table in its
+`pyproject.toml`, with every line commented out.
+
+> [!NOTE]
+> Moving a folder does not move the files already in it. Move them yourself (with `git mv`, so the
+> history follows), then change the line in `pyproject.toml`.
+
+<a name="every-kind-and-its-default"></a>
+### Every Kind and Its Default
+
+| Kind | Default folder | Written by |
+|---|---|---|
+| `models` | `app/Models` | `make:model` |
+| `controllers` | `app/Http/Controllers` | `make:controller` |
+| `middleware` | `app/Http/Middleware` | `make:middleware` |
+| `requests` | `app/Http/Requests` | `make:request` |
+| `resources` | `app/Http/Resources` | `make:resource` |
+| `policies` | `app/Policies` | `make:policy` |
+| `providers` | `app/Providers` | `make:provider` |
+| `observers` | `app/Observers` | `make:observer` |
+| `rules` | `app/Rules` | `make:rule` |
+| `casts` | `app/Casts` | `make:cast` |
+| `scopes` | `app/Models/Scopes`, or `Scopes` inside a moved models folder | `make:scope` |
+| `events` | `app/Events` | `make:event` |
+| `listeners` | `app/Listeners` | `make:listener` |
+| `jobs` | `app/Jobs` | `make:job` |
+| `mail` | `app/Mail` | `make:mail` |
+| `notifications` | `app/Notifications` | `make:notification` |
+| `commands` | `app/Console/Commands` | `make:command` |
+| `channels` | `app/Broadcasting` | `make:channel` |
+| `exceptions` | `app/Exceptions` | `make:exception` |
+| `enums` | `app/Enums` | `make:enum` |
+| `interfaces` | `app/Contracts` | `make:interface` |
+| `traits` | `app/Concerns` | `make:trait` |
+| `classes` | `app` | `make:class` |
+| `migrations` | `database/migrations` | `make:migration` and the `*:table` commands |
+| `seeders` | `database/seeders` | `make:seeder` |
+| `factories` | `database/factories` | `make:factory` |
+| `schema` | `database/schema` | `schema:dump` |
+| `views` | `resources/views` | `make:view`, `make:component`, `make:mail --markdown` |
+| `tests` | `tests` | `make:test` (into `Feature` or `Unit` inside it) |
+
+<a name="what-follows-a-moved-folder"></a>
+### What Follows a Moved Folder
+
+Venom reads the same table everywhere a folder matters, so a moved folder keeps working:
+
+- **The generators** write into it, and the code they write imports from it. A policy made with
+  `make:policy PostPolicy --model=Post` imports `from src.domain.models import User, Post`.
+  `make:controller` writes your base `Controller` into a new controllers folder the first time.
+- **Your own published stubs** can do the same: every stub gets a `{{ modelsModule }}`,
+  `{{ controllersModule }}` and one `{{ <kind>Module }}` placeholder per kind.
+- **Authorization** guesses a model's policy from the policies folder, and the default `User`
+  model comes from the models folder. `Auth.routes()` uses the `Auth` controllers inside the
+  controllers folder.
+- **Events** discover listeners in the listeners folder, and `venom event:cache` caches them from
+  there.
+- **The console** finds your commands in the commands folder, and `venom tinker` imports your
+  models from the models folder.
+- **Views** are rendered from the views folder.
+- **VenomORM** runs `migrate` and `schema:dump` in the migrations and schema folders, `db:seed` and
+  `this.seed()` from the seeders folder, and `Model.factory()` looks in the factories folder. See
+  [Factory Discovery](/docs/{{version}}/venomorm-factories#model-and-factory-discovery-conventions).
+
+<a name="rules-for-a-folder"></a>
+### Rules for a Folder
+
+- A folder is relative to the project root, and it has to be inside the project.
+- Venom imports most kinds as Python modules, so every part of their folder must be a valid
+  Python identifier: `src/domain_models` works, `src/domain-models` does not. Migrations, the schema
+  dump, views and tests are read as files, so their folders can have any name.
+- Only the kinds in the table above are accepted, so a typo is caught instead of being ignored.
+
+If the table breaks one of these rules, every `venom` command stops with a message that names the
+line to fix.
+
+<a name="finding-a-folder-in-your-own-code"></a>
+### Finding a Folder in Your Own Code
+
+When your own code needs one of these folders, ask the application instead of writing the path.
+`pathFor` gives the folder, or a file inside it, and `moduleFor` gives the dotted module to import:
+
+```python
+from venom import app
+
+app().pathFor('views', 'emails')            # Path('/srv/shop/templates/emails')
+app().moduleFor('policies', 'PostPolicy')   # 'src.auth.policies.PostPolicy'
+```
+
+Code that runs before there is an application, such as a script or a package's setup, can use the
+same functions from `venom.support.paths`:
+
+```python
+from venom.support.paths import moduleFor, pathFor
+
+pathFor('migrations')       # the project is found from the current folder
+moduleFor('models', 'User')
+```
