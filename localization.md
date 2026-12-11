@@ -329,10 +329,18 @@ if Lang.hasForLocale('messages.welcome', 'fr'):
 
 The replacements may be written as a Fang array (`['name' => $user->name]`) or a Python dict (`{'name': $user->name}`).
 
-> [!NOTE]
-> Laravel's `@lang` directive is not part of Venom's Fang. Use `{{ __('...') }}`.
+The `@lang` and `@choice` directives do the same in fewer characters. They take the arguments of `__` and `trans_choice`:
 
-Translations are printed escaped like any other echo. If a translation contains HTML on purpose, print it with `{!! __('...') !!}`.
+```fang
+<h1>@lang('messages.welcome', ['name' => $user->name])</h1>
+
+<p class="muted">@choice('messages.posts', $posts->total())</p>
+```
+
+> [!WARNING]
+> As in Laravel, `@lang` and `@choice` print the translation without escaping it, so HTML in a translation line works. Never pass them text a user wrote as a replacement; use `{{ __('...') }}` for that, which escapes.
+
+Translations printed with `{{ __('...') }}` are escaped like any other echo. If a translation contains HTML on purpose, print it with `{!! __('...') !!}` or with `@lang`.
 
 <a name="changing-the-locale-at-runtime"></a>
 ## Changing the Locale at Runtime

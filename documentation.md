@@ -22,6 +22,7 @@
     - [Responses](/docs/{{version}}/responses)
     - [Views](/docs/{{version}}/views)
     - [Fang Templates](/docs/{{version}}/fang)
+    - [Asset Bundling](/docs/{{version}}/vite)
     - [URL Generation](/docs/{{version}}/urls)
     - [Session](/docs/{{version}}/session)
     - [Validation](/docs/{{version}}/validation)
