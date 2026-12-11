@@ -237,6 +237,8 @@ view reloads the page; after `npm run build` the same directive links the versio
 project has `package.json` and `vite.config.js` ready, and nothing changes for an app that does not
 use Vite. See [Asset Bundling](/docs/{{version}}/vite).
 
+- A [starter kit](/docs/{{version}}/starter-kits): `venom install:starter-kit` writes login,
+  registration, a dashboard and a profile page, styled with Tailwind.
 - The `Vite` object: `Vite.asset()`, a CSP nonce, extra tag attributes, a custom build folder.
 - `this.withoutVite()` in a test, so pages render without a build.
 - New in Fang: [`@session`](/docs/{{version}}/fang#session-directives),
