@@ -69,6 +69,9 @@ Migration names are written in snake_case. Two migrations may not share a name: 
 > [!NOTE]
 > `venom make:model Flight -m` creates the model and a `create_flights_table` migration together.
 
+> [!NOTE]
+> Outside a Venom app, the `venomorm` command that comes with VenomORM has the same generators: `venomorm make:migration create_flights_table`, with the same `--create` and `--table` options and a `--path`. See [Generating Migrations](/docs/{{version}}/venomorm-standalone#generating-migrations).
+
 <a name="squashing-migrations"></a>
 ### Squashing Migrations
 

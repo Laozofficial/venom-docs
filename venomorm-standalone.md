@@ -10,6 +10,12 @@
     - [Read From the Environment](#read-from-the-environment)
 - [Models in Your Own Project](#models-in-your-own-project)
 - [Migrations and the venomorm Command](#migrations-and-the-venomorm-command)
+- [Generators](#generators)
+    - [Generating Models](#generating-models)
+    - [Generating Migrations](#generating-migrations)
+    - [Generating Factories](#generating-factories)
+    - [Generating Seeders](#generating-seeders)
+    - [A Whole Model in One Command](#a-whole-model-in-one-command)
 - [Threads, Processes and Connections](#threads-processes-and-connections)
 - [Plain Scripts](#plain-scripts)
 - [Flask](#flask)
@@ -233,7 +239,8 @@ connection = "main"                 # the connection commands use when --databas
 Without `models`, the command looks in `app/models`, `app/Models`, or a top-level `models` package.
 
 The commands are those of the [migrations](/docs/{{version}}/migrations) and
-[seeding](/docs/{{version}}/seeding) pages, without the `venom` prefix:
+[seeding](/docs/{{version}}/seeding) pages, without the `venom` prefix. The `make:` commands are
+described in [Generators](#generators) below:
 
 ```shell
 venomorm make:migration create_orders_table --create=orders
@@ -274,6 +281,197 @@ with Schema.create("orders") as table:
     table.foreignId("user_id").constrained().cascadeOnDelete()
     table.decimal("total", 10, 2)
     table.timestamps()
+```
+
+<a name="generators"></a>
+## Generators
+
+The `venomorm` command writes your models, migrations, factories and seeders, so a Flask, FastAPI or
+Django project gets the same files a Venom app gets from `venom make:*`. Every file goes where
+[`[tool.venomorm]`](#migrations-and-the-venomorm-command) says, or into the default folders below.
+
+| Command | Writes | Default location |
+|---|---|---|
+| `venomorm make:model Flight` | the model, and adds it to the package's `__init__.py` | `app/models/Flight.py` |
+| `venomorm make:migration create_flights_table` | a migration | `database/migrations/<timestamp>_create_flights_table.py` |
+| `venomorm make:factory FlightFactory` | a model factory | `database/factories/FlightFactory.py` |
+| `venomorm make:seeder FlightSeeder` | a seeder | `database/seeders/FlightSeeder.py` |
+
+None of them overwrites a file: if the model, factory or seeder exists, or a migration with the same
+name does, the command says so and stops.
+
+<a name="generating-models"></a>
+### Generating Models
+
+```shell
+venomorm make:model Flight
+```
+
+The model lands in the `models` package from `[tool.venomorm]`, or in `app/models` (or `app/Models`,
+or a top-level `models` package, whichever exists). It is exported from that package's `__init__.py`,
+so `from app.models import Flight` works at once. The new model is ready to use and explains its
+options in comments:
+
+```python
+from venomorm import HasFactory, Model
+
+
+class Flight(HasFactory, Model):
+    # The table name comes from the class (flights). Override it with: table = 'flights'
+
+    # Mass assignment, as in Laravel: the columns a request may fill, the ones it may not, or
+    # both. With neither, every column of the table but id and the timestamps can be filled.
+    # fillable = ['title', 'body']
+    # guarded = ['is_admin']
+
+    # Casts written here win over the ones read from the column types.
+    casts = {}
+
+    # Relationships are methods, as in Laravel:
+    #
+    # def user(this):
+    #     return this.belongsTo('User')
+```
+
+Options create the files that usually come with a model, in one go:
+
+```shell
+venomorm make:model Flight --migration   # or -m: also a create_flights_table migration
+venomorm make:model Flight --factory     # or -f: also FlightFactory
+venomorm make:model Flight --seeder      # or -s: also FlightSeeder
+venomorm make:model Flight --all         # or -a: migration, factory and seeder
+venomorm make:model Flight -mfs          # short options combine
+```
+
+`venom make:model` in a Venom app has more options (`--controller`, `--policy`, `--requests` and so
+on), because those files belong to the web framework. The standalone command makes only what
+belongs to the database.
+
+<a name="generating-migrations"></a>
+### Generating Migrations
+
+```shell
+venomorm make:migration create_flights_table
+```
+
+The name says what the migration does, in snake_case. A name like `create_flights_table` writes a
+migration that creates the `flights` table:
+
+```python
+from venomorm import Migration, Schema
+
+
+class CreateFlightsTable(Migration):
+    def up(this):
+        with Schema.create('flights') as table:
+            table.id()
+            table.timestamps()
+
+    def down(this):
+        Schema.dropIfExists('flights')
+```
+
+Name the table yourself when the migration name does not say it. `--create` writes a migration that
+creates a table, and `--table` one that changes an existing table, with `Schema.table` in `up` and
+`down`:
+
+```shell
+venomorm make:migration create_flight_logs --create=flight_logs
+venomorm make:migration add_gate_to_flights_table --table=flights
+```
+
+```python
+class AddGateToFlightsTable(Migration):
+    def up(this):
+        with Schema.table('flights') as table:
+            pass
+
+    def down(this):
+        with Schema.table('flights') as table:
+            pass
+```
+
+`--path` writes the migration to another folder, relative to the project root:
+
+```shell
+venomorm make:migration create_audits_table --path=db/audits
+```
+
+> [!NOTE]
+> `venomorm migrate` only runs the folders it is told about. Add a folder used with `--path` to
+> `migrations` under `[tool.venomorm]`, which accepts a list:
+> `migrations = ["database/migrations", "db/audits"]`.
+
+Everything you can write inside `up` and `down` is on the [migrations](/docs/{{version}}/migrations)
+page: column types, modifiers, indexes and foreign keys.
+
+<a name="generating-factories"></a>
+### Generating Factories
+
+```shell
+venomorm make:factory FlightFactory
+venomorm make:factory Pilot                    # the Factory suffix is added: PilotFactory
+venomorm make:factory TicketFactory --model=Ticket
+```
+
+The factory builds the model its name points to (`FlightFactory` builds `Flight`); `--model` names
+another one. It imports the model from your models package:
+
+```python
+from venomorm import Factory
+from app.models import Flight
+
+
+class FlightFactory(Factory):
+    """Builds Flight records for seeders and tests: Flight.factory().count(5).create()."""
+
+    model = Flight
+
+    def definition(this) -> dict:
+        # One value per column, usually fake data: add `from venomorm import fake`, then
+        #     'title': fake().sentence(),
+        return {}
+```
+
+Fill in `definition`, and `Flight.factory().count(5).create()` works, because `make:model` writes
+models with `HasFactory`. Factories are described in full on the
+[factories](/docs/{{version}}/venomorm-factories) page.
+
+<a name="generating-seeders"></a>
+### Generating Seeders
+
+```shell
+venomorm make:seeder FlightSeeder
+venomorm make:seeder Gate                      # the Seeder suffix is added: GateSeeder
+```
+
+```python
+from venomorm import Seeder
+
+
+class FlightSeeder(Seeder):
+    def run(this):
+        """Run the database seeds."""
+        pass
+```
+
+Run it with `venomorm db:seed --class=FlightSeeder`. Without `--class`, `venomorm db:seed` runs
+`DatabaseSeeder`, which calls the others. A project outside Venom does not have one until you make
+it with `venomorm make:seeder DatabaseSeeder`; the [seeding](/docs/{{version}}/seeding) page shows
+what goes in it, with `call`, `callWith`, `callOnce` and muting model events.
+
+<a name="a-whole-model-in-one-command"></a>
+### A Whole Model in One Command
+
+The usual way to start a table, from an empty project to seeded data:
+
+```shell
+venomorm make:model Flight -a         # model, migration, factory and seeder
+# fill in the migration's columns, the factory's definition and the seeder's run
+venomorm migrate
+venomorm db:seed --class=FlightSeeder
+venomorm model:show Flight            # check the columns, casts and relationships it found
+venomorm model:types                  # optional: type stubs for your editor
 ```
 
 <a name="threads-processes-and-connections"></a>

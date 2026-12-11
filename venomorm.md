@@ -111,6 +111,9 @@ venom make:model Flight -a
 venom make:model Flight -mf
 ```
 
+> [!NOTE]
+> Outside a Venom app, the `venomorm` command that comes with VenomORM has the same generators: `venomorm make:model Flight -mfs`. See [Generators](/docs/{{version}}/venomorm-standalone#generators).
+
 <a name="venomorm-model-conventions"></a>
 ## VenomORM Model Conventions
 

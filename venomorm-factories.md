@@ -61,6 +61,9 @@ venom make:factory PostFactory
 
 The new factory is written to the `database/factories` folder. Pass `--model` to name the model it builds, or generate the factory together with its model with `venom make:model Post --factory`.
 
+> [!NOTE]
+> Outside a Venom app, the `venomorm` command that comes with VenomORM has the same generators: `venomorm make:factory PostFactory --model=Post`. See [Generating Factories](/docs/{{version}}/venomorm-standalone#generating-factories).
+
 #### Model and Factory Discovery Conventions
 
 Once you have defined a factory, use the `factory` class method that the `HasFactory` mixin gives your model to get a factory instance for it:

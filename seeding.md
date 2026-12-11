@@ -31,6 +31,9 @@ venom make:seeder UserSeeder
 
 The `Seeder` suffix is added when you leave it out, so `venom make:seeder User` also writes `UserSeeder`.
 
+> [!NOTE]
+> Outside a Venom app, the `venomorm` command that comes with VenomORM has the same generators: `venomorm make:seeder UserSeeder`. See [Generating Seeders](/docs/{{version}}/venomorm-standalone#generating-seeders).
+
 A seeder class has one method by default: `run`. It is called when the `db:seed` command runs. Within `run`, you may insert data into your database however you wish: with the [query builder](/docs/{{version}}/queries), with [VenomORM models](/docs/{{version}}/venomorm), or with [model factories](/docs/{{version}}/venomorm-factories).
 
 As an example, let's modify the `DatabaseSeeder` class and add a database insert statement to its `run` method:
