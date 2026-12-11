@@ -1,6 +1,7 @@
 # Routing
 
 - [Basic Routing](#basic-routing)
+    - [What Is a Lambda?](#what-is-a-lambda)
     - [The Default Route Files](#the-default-route-files)
     - [API Routes Answer in JSON](#api-routes-answer-in-json)
     - [Decorated Routes and Lambda Routes](#decorated-routes-and-lambda-routes)
@@ -64,7 +65,40 @@ from venom import Route
 Route.get('/greeting', lambda: 'Hello World')
 ```
 
-The action can be a function, a lambda, a controller action written as `[Controller, 'method']`, or a single-action controller class. Whatever the action returns becomes the response: a string becomes an HTML page, and a dict or a list becomes JSON. The [responses documentation](/docs/{{version}}/responses) covers every return value Venom understands.
+The action can be a function, a [lambda](#what-is-a-lambda), a controller action written as `[Controller, 'method']`, or a single-action controller class. Whatever the action returns becomes the response: a string becomes an HTML page, and a dict or a list becomes JSON. The [responses documentation](/docs/{{version}}/responses) covers every return value Venom understands.
+
+<a name="what-is-a-lambda"></a>
+### What Is a Lambda?
+
+You will see the word `lambda` all through these docs. A lambda is Python's way to write a small function right where it is used, without giving it a name. It is what PHP calls a closure or an arrow function, and what JavaScript calls an arrow function:
+
+```python
+lambda: 'Hello World'           # takes nothing, returns 'Hello World'
+lambda id: 'User ' + id         # takes id, returns 'User ' + id
+lambda user: user.age >= 18     # takes user, returns True or False
+```
+
+Read it as: the names before the colon are what the function receives, and the expression after the colon is what it returns. There is no `return` keyword; the value of the expression is the result. If you know Laravel, these two lines say the same thing:
+
+```php
+Route::get('/user/{id}', fn ($id) => 'User '.$id);
+```
+
+```python
+Route.get('/user/{id}', lambda id: 'User ' + id)
+```
+
+A lambda is always optional. It holds one expression and nothing more, so when the work needs a second line, or you simply prefer a name, write an ordinary function and pass that instead. Everywhere these docs pass a lambda, a function works the same way:
+
+```python
+def isAdult(user):
+    return user.age >= 18
+
+adults = users.filter(isAdult)                        # a named function
+adults = users.filter(lambda user: user.age >= 18)    # the same thing, inline
+```
+
+For routes there is a third spelling, the [decorated route](#decorated-routes-and-lambda-routes), which puts the route on top of a function.
 
 <a name="the-default-route-files"></a>
 ### The Default Route Files

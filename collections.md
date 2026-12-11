@@ -23,6 +23,11 @@ names = collect(['taylor', 'abigail', None]).map(
 # Collection(['TAYLOR', 'ABIGAIL'])
 ```
 
+> [!NOTE]
+> New to `lambda`? It is a small function written in place: `lambda name: name is None` receives
+> `name` and returns `name is None`. A named function works wherever a lambda does. See
+> [What Is a Lambda?](/docs/{{version}}/routing#what-is-a-lambda)
+
 As you can see, the `Collection` class allows you to chain its methods to perform fluent mapping and reducing of the underlying list. In general, collections are immutable, meaning every `Collection` method returns an entirely new `Collection` instance. The exceptions are `push` and `prepend`, which add to the collection itself.
 
 Items may be dicts or objects. Methods that take a key, such as `pluck('name')` or `where('role', 'admin')`, read a dict key or an object attribute, so rows from the `DB` facade and models from any ORM fit the same way. VenomORM's queries return VenomORM's own collection, which has these methods too.
