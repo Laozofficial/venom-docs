@@ -24,6 +24,7 @@
     - [Creating Components](#creating-components)
     - [Rendering Components](#rendering-components)
     - [Index Components](#index-components)
+    - [Dynamic Components](#dynamic-components)
     - [Passing Data to Components](#passing-data-to-components)
     - [Data Properties and Attributes](#data-properties-attributes)
     - [Component Attributes](#component-attributes)
@@ -221,6 +222,22 @@ Objects with a `toDict()` method, such as models and collections, are converted 
 > [!WARNING]
 > `@json` does not escape `<`, `>` or `&`. Never use it to print data a user controls inside a `<script>` tag: a value containing `</script>` would end the tag.
 
+<a name="the-js-directive"></a>
+#### The @js Directive
+
+`@js` writes a value as a JavaScript expression that is safe wherever you put it, inside a `<script>` tag or inside an HTML attribute:
+
+```fang
+<script>
+    const user = @js($user);
+    const greeting = @js($greeting);
+</script>
+
+<div x-data="{ open: @js($isOpen) }">
+```
+
+Text becomes a quoted string, numbers and booleans their JavaScript literals, `None` becomes `null`, and dicts, lists and objects with `toDict()` become `JSON.parse('...')`. The characters that could close the tag or the attribute (`<`, `>`, `&` and both quotes) are written as unicode escapes, so prefer `@js` to `@json` for anything a user can change.
+
 <a name="blade-directives"></a>
 ## Fang Directives
 
@@ -301,6 +318,21 @@ Both may be followed by `@else`:
 
 > [!NOTE]
 > Laravel's `@auth('admin')` checks a specific guard. Venom accepts the argument, but the check always looks at the user of the request's default guard.
+
+<a name="session-directives"></a>
+#### Session Directives
+
+The `@session` directive checks whether a [session](/docs/{{version}}/session) value exists. If it does, the content between `@session` and `@endsession` is shown, and the value is there as `$value`:
+
+```fang
+@session('status')
+    <div class="alert alert-success">
+        {{ $value }}
+    </div>
+@endsession
+```
+
+It is the short way to show a message flashed by `redirect().with_('status', 'Profile saved.')`.
 
 <a name="environment-directives"></a>
 #### Environment Directives
@@ -837,6 +869,21 @@ When a component directory contains an `index.fang.html` file, it is rendered by
 ```
 
 Venom first looks for `components/accordion.fang.html`, then for `components/accordion/index.fang.html`.
+
+<a name="dynamic-components"></a>
+### Dynamic Components
+
+Sometimes you only know which component to render while the page is being built. The built-in `dynamic-component` renders the component whose name you give it:
+
+```fang
+{{-- $componentName = 'alert' --}}
+
+<x-dynamic-component :component="$componentName" type="error" class="mt-4">
+    {{ $message }}
+</x-dynamic-component>
+```
+
+Every other attribute, and the slot, go to the chosen component. Names use the same dots as tags: `forms.input` renders `components/forms/input.fang.html`.
 
 <a name="passing-data-to-components"></a>
 ### Passing Data to Components
@@ -1627,6 +1674,10 @@ blade.csrfToken = lambda: session['csrf']
 blade.authCheck = lambda *guard: currentUser() is not None
 blade.environment = lambda: 'local'
 blade.errors = lambda: {'email': ['The email field is required.']}
+blade.sessionValue = lambda key: session.get(key)                    # @session
+blade.translate = lambda key, replace, locale: catalog[key]          # @lang
+blade.translateChoice = lambda key, number, replace, locale: catalog[key]  # @choice
+blade.vite = lambda entryPoints, buildDirectory: '<script ...></script>'   # @vite
 ```
 
 Venom sets all four for you, so inside an application you never touch them.

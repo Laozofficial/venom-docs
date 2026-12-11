@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.15](#venom-0-0-15)
 - [Venom 0.0.14](#venom-0-0-14)
 - [Venom 0.0.13](#venom-0-0-13)
 - [Venom 0.0.12](#venom-0-0-12)
@@ -223,6 +224,26 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-15"></a>
+## Venom 0.0.15
+
+Venom 0.0.15 was released on December 11, 2026, with
+[venom-fang 0.0.5](/docs/{{version}}/package-releases#venom-fang-0-0-5) and
+[venom-console 0.0.6](/docs/{{version}}/package-releases#venom-console-0-0-6). It brings Vite, the
+way Laravel has it. Put `@vite(['resources/css/app.css', 'resources/js/app.js'])` in your layout.
+While `npm run dev` runs, a saved CSS or JavaScript file shows in the browser at once and a saved
+view reloads the page; after `npm run build` the same directive links the versioned files. A new
+project has `package.json` and `vite.config.js` ready, and nothing changes for an app that does not
+use Vite. See [Asset Bundling](/docs/{{version}}/vite).
+
+- The `Vite` object: `Vite.asset()`, a CSP nonce, extra tag attributes, a custom build folder.
+- `this.withoutVite()` in a test, so pages render without a build.
+- New in Fang: [`@session`](/docs/{{version}}/fang#session-directives),
+  [`@js`](/docs/{{version}}/fang#the-js-directive), `@lang` and `@choice`
+  ([localization](/docs/{{version}}/localization#translations-in-blade)), and
+  [`<x-dynamic-component>`](/docs/{{version}}/fang#dynamic-components).
+- The framework now requires `venom-fang>=0.0.5`, and `venom new` writes the new floor.
 
 <a name="venom-0-0-14"></a>
 ## Venom 0.0.14

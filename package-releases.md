@@ -155,6 +155,19 @@ The Fang template engine.
 pip install "venom-fang>=0.0.1,<0.1"
 ```
 
+<a name="venom-fang-0-0-5"></a>
+### venom-fang 0.0.5
+
+Released December 11, 2026, with Venom 0.0.15.
+
+- `@session('key') ... @endsession`, `@lang`, `@choice`, `@js`, `@vite` and `@viteReactRefresh`,
+  and `<x-dynamic-component :component="$name" />`. See [Fang](/docs/{{version}}/fang) and
+  [Asset Bundling](/docs/{{version}}/vite).
+- New hooks for use outside Venom: `sessionValue`, `translate`, `translateChoice`, `vite` and
+  `viteReactRefresh`.
+- `@session`, `@lang`, `@choice`, `@js` and `@vite` are directives only when followed by
+  parentheses, so an address such as `hello@js.org` stays text.
+
 <a name="venom-fang-0-0-4"></a>
 ### venom-fang 0.0.4
 
@@ -189,6 +202,15 @@ The command framework and the `venom` executable.
 ```shell
 pip install "venom-console>=0.0.1,<0.1"
 ```
+
+<a name="venom-console-0-0-6"></a>
+### venom-console 0.0.6
+
+Released December 11, 2026, with Venom 0.0.15.
+
+- `venom new` writes `package.json` and `vite.config.js`, and ignores `node_modules/`,
+  `public/build/` and `public/hot`. See [Asset Bundling](/docs/{{version}}/vite).
+- `venom new` writes `venom-framework>=0.0.15,<0.1`.
 
 <a name="venom-console-0-0-5"></a>
 ### venom-console 0.0.5
