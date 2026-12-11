@@ -167,6 +167,8 @@ Released December 11, 2026, with Venom 0.0.15.
   `viteReactRefresh`.
 - `@session`, `@lang`, `@choice`, `@js` and `@vite` are directives only when followed by
   parentheses, so an address such as `hello@js.org` stays text.
+- Fixed: a component attribute may hold `<` and `>` inside its quotes, so
+  `:value="old('name', $user->name)"` works.
 
 <a name="venom-fang-0-0-4"></a>
 ### venom-fang 0.0.4

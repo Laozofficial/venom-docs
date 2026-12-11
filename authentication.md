@@ -58,6 +58,10 @@ Want to get started fast? Run `venom make:auth` in a fresh Venom application, th
 login, registration and password reset controllers, Fang views, migrations, config files and
 routes. It is described in detail in the [quickstart](#authentication-quickstart) below.
 
+> [!NOTE]
+> Want a dashboard and a profile page too, styled with Tailwind? Install the
+> [starter kit](/docs/{{version}}/starter-kits) instead: `venom install:starter-kit`.
+
 <a name="database-considerations"></a>
 ### Database Considerations
 
