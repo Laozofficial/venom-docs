@@ -54,6 +54,9 @@ venom make:migration create_flights_table
 
 This writes `database/migrations/2026_12_09_143000_create_flights_table.py`.
 
+> [!NOTE]
+> To keep migrations in another folder, set `migrations` in [`[tool.venom.paths]`](/docs/{{version}}/structure#moving-folders). `make:migration` writes there and `venom migrate` runs from there.
+
 Venom reads the name of the migration to guess the table and whether the migration creates it. A name such as `create_flights_table` (or `create_flights`) gives you a migration that creates the `flights` table. A name that ends in `_to_`, `_from_`, `_in_` or `_on_` a table, such as `add_votes_to_users_table`, gives you a migration that changes the `users` table. When Venom cannot guess, you get an empty migration.
 
 To say the table yourself, use the `--create` or `--table` option:

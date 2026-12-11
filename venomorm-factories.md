@@ -101,6 +101,22 @@ class Post(HasFactory, Model):
 
 `PostFactory.new()` creates a factory directly, without going through the model, and `PostFactory.times(3)` creates one with a count.
 
+In a Venom app whose factories or models live elsewhere, set the `factories` and `models` lines of [`[tool.venom.paths]`](/docs/{{version}}/structure#moving-folders) and both lookups follow them. Anywhere else, tell `Factory` where to look, as with Laravel's `Factory::useNamespace()`:
+
+```python
+from venomorm import Factory
+
+Factory.useNamespace('db.factories')      # PostFactory is db.factories.PostFactory
+Factory.useModelNamespace('src.models')   # PostFactory builds src.models.Post
+```
+
+The models namespace can be a package with one module per model, as `app/Models/Post.py`, or a single module that holds them all, as `models.py`. For a naming scheme of your own, replace the guessing with a callback. Each callback returns a class, or the dotted path of one:
+
+```python
+Factory.guessFactoryNamesUsing(lambda modelName: f'db.factories.{modelName}Factory.{modelName}Factory')
+Factory.guessModelNamesUsing(lambda factory: f'src.models.{type(factory).__name__.removesuffix("Factory")}')
+```
+
 <a name="factory-states"></a>
 ### Factory States
 
