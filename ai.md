@@ -10,10 +10,18 @@
     - [Function Tools](#function-tools)
     - [Class Tools](#class-tools)
     - [When a Tool Fails](#when-a-tool-fails)
-    - [Approval](#approval)
+    - [Who Is Asking](#who-is-asking)
+    - [Tools That Change Something](#tools-that-change-something)
+    - [Permissions](#permissions)
 - [Structured Answers](#structured-answers)
 - [Streaming](#streaming)
 - [Conversations](#conversations)
+- [Images](#images)
+- [Grounded Answers](#grounded-answers)
+- [Guardrails](#guardrails)
+- [Several Agents](#several-agents)
+    - [Routers](#routers)
+    - [Agents as Tools](#agents-as-tools)
 - [Providers](#providers)
     - [Choosing a Provider and a Model](#choosing-a-provider-and-a-model)
     - [Failover](#failover)
@@ -23,6 +31,8 @@
 - [Limits and Errors](#limits-and-errors)
 - [Events](#events)
 - [Testing](#testing)
+- [Evals](#evals)
+- [Sandbox Mode](#sandbox-mode)
 
 <a name="introduction"></a>
 ## Introduction
@@ -62,6 +72,11 @@ response.text   # 'Order 1042 shipped yesterday and arrives on Friday.'
 
 `venom-ai` is not a model and does not host one. It runs inside your application, on your server,
 and talks to a provider (Claude or OpenAI) with your own API key.
+
+> [!NOTE]
+> This page explains each feature on its own. To see them working together, from the route to the
+> controller to the agent and its tools, read
+> [AI Agents in a Real App](/docs/{{version}}/ai-in-practice).
 
 <a name="installation"></a>
 ## Installation
@@ -245,6 +260,11 @@ agent.prompt('Good morning').text
 | `messages` | The whole conversation, earlier messages included. |
 | `model`, `provider` | Who answered. |
 | `conversationId` | The id of the [conversation](#conversations), when there is one. |
+| `agent` | The name of the agent that answered. Useful behind a [router](#routers). |
+| `needsConfirmation`, `pending` | Whether an action is [waiting for the user's yes](#tools-that-change-something), and which. |
+| `escalated` | `True` when an action was sent to a person for review. |
+| `blocked` | `True` when [`checkInput()`](#guardrails) answered instead of the model. |
+| `ungrounded` | For a [grounded](#grounded-answers) agent: numbers in the answer that no tool returned. |
 
 <a name="tools"></a>
 ## Tools
@@ -317,7 +337,7 @@ from venom_ai import Tool
 class RefundOrder(Tool):
     """Refund an order to the customer's original payment method."""
 
-    needsApproval = True
+    writes = True
 
     def handle(this, orderNumber, reason):
         """
@@ -371,29 +391,122 @@ together.
 > current user may see or change the thing being asked about, inside the tool, the same way you
 > would in a controller.
 
-<a name="approval"></a>
-### Approval
+<a name="who-is-asking"></a>
+### Who Is Asking
 
-Some actions should not happen on the model's word alone: refunds, emails, deletions. Set
-`needsApproval = True` on the tool (or `@tool(needsApproval=True)`), and the agent asks its
-`approve()` method before running it. Nothing is approved unless you say so:
+A tool usually needs to know who the agent is talking to. Hand that to the agent with `using()`,
+and any tool that has an input named `context` receives it:
+
+```python
+answer = SupportAgent().using(user=request.user()).prompt(request.input('message'))
+```
+
+```python
+@tool
+def lookUpOrder(orderNumber, context):
+    """Look up one of the customer's orders.
+
+    orderNumber (text): The order number the customer gave.
+    """
+    return Order.where('number', orderNumber).where('user_id', context['user'].id).firstOrFail()
+```
+
+`context` is never shown to the model and the model cannot fill it in, so the customer is always
+the one who is really signed in. Inside the agent it is `this.context`.
+
+<a name="tools-that-change-something"></a>
+### Tools That Change Something
+
+Some actions should not happen on the model's word alone: refunds, emails, deletions. Mark such a
+tool `writes=True`:
+
+```python
+@tool(writes=True)
+def refundOrder(orderNumber, reason):
+    """Refund an order to the customer.
+
+    orderNumber (text): The order to refund.
+    reason (text): Why the customer wants a refund.
+    """
+    Order.where('number', orderNumber).firstOrFail().refund(reason)
+
+    return 'Order ' + orderNumber + ' was refunded.'
+```
+
+When the model asks for a tool that writes, the agent stops and asks the user instead of running
+it:
+
+```python
+agent = SupportAgent().conversation(conversationId)
+
+answer = agent.prompt('Refund order 1042, it arrived broken')
+
+answer.needsConfirmation   # True: nothing has been refunded
+answer.text                # 'Please confirm: refundOrder (orderNumber: 1042, reason: arrived broken).'
+answer.pending             # the waiting actions: each has .tool, .arguments and .summary
+```
+
+The action waits in the stored [conversation](#conversations), so the user's answer can come in a
+later request:
+
+```python
+SupportAgent().conversation(conversationId).confirm()   # run it, exactly as shown, and finish the answer
+SupportAgent().conversation(conversationId).reject()    # run nothing; the model is told the user said no
+```
+
+Both return an `AgentResponse`. If the user sends a new message instead, the waiting action is
+closed as not done. A tool that writes needs a conversation, because that is where the action
+waits.
+
+Your code decides what happens to each such call, in the agent's `approve()` method:
 
 ```python
 class SupportAgent(Agent):
-    tools = [orderStatus, RefundOrder]
-
-    def __init__(this, user):
-        super().__init__()
-        this.user = user
+    tools = [lookUpOrder, refundOrder]
 
     def approve(this, call):
-        if call.name == 'refund_order' and not this.user.can('refund-orders'):
-            return 'Only a manager can refund an order.'
-        return True
+        if call.name == 'refundOrder' and call.arguments.get('reason') == 'test':
+            return 'Test refunds are not allowed.'
+        return 'confirm'
 ```
 
-Return `True` to run the tool. Return `False`, or a sentence, to refuse: the sentence is what the
-model is told.
+| Return | What happens |
+| --- | --- |
+| `'confirm'` | Stop and ask the user. The default for a `writes=True` tool. |
+| `True` | Run it now. |
+| `'escalate'` or `'escalate: why'` | Do not run it. `onEscalate(call, reason)` is called so you can open a ticket or notify staff, and the model is told a person will review it. |
+| `False` or a sentence | Do not run it. The sentence is what the model is told. |
+
+Override `confirmationText(actions)` to word the question yourself.
+
+> [!NOTE]
+> `needsApproval=True` from earlier versions still works. A tool marked that way is refused unless
+> `approve()` returns `True` for it.
+
+<a name="permissions"></a>
+### Permissions
+
+A tool can ask for a permission. The agent checks it before every call, and a refused call is
+reported to the model as "not allowed", so it can tell the user:
+
+```python
+@tool(writes=True, permission='refund-orders')
+def refundOrder(orderNumber, reason):
+    ...
+```
+
+By default the agent asks the user in its context: `context['user'].can('refund-orders')`, which
+is your application's [gates and policies](/docs/{{version}}/authorization). To give an agent a
+fixed list instead, set `permissions`:
+
+```python
+class ReadOnlyAgent(Agent):
+    permissions = []                    # may not use any tool that asks for a permission
+
+
+class StaffAgent(Agent):
+    permissions = ['refund-orders', 'edit-orders']
+```
 
 <a name="structured-answers"></a>
 ## Structured Answers
@@ -451,6 +564,9 @@ for event in SupportAgent().stream('Where is order 1042?'):
 | `text` | A piece of the answer. | `event.text` |
 | `tool_call` | A tool is about to run. | `event.toolCall` |
 | `tool_result` | The tool ran. | `event.toolResult` |
+| `confirmation` | An action is [waiting for the user's yes](#tools-that-change-something). | `event.response` |
+| `agent` | A [router](#routers) chose an agent. | `event.text`, its name |
+| `reset` | The answer so far is being replaced by a corrected one. Clear what you have shown. | |
 | `done` | The run is over. | `event.response`, the full `AgentResponse` |
 
 To send the stream to the browser, return `streamResponse()` from a controller:
@@ -527,6 +643,131 @@ Where conversations are kept is the `memory.store` setting in `config/ai.py`:
 
 `maxHistory = 20` on an agent sends only the last twenty messages to the model, which keeps long
 conversations from growing without limit. `agent.conversation(id).forget()` deletes one.
+
+<a name="images"></a>
+## Images
+
+Send pictures with a message: a receipt, a screenshot, a photo of a form.
+
+```python
+answer = ReceiptReader().prompt('What is the total on this receipt?', images=[request.file('receipt').get()])
+```
+
+Each image can be the file's bytes, a path on disk, an `http` address, or an upload. PNG, JPEG,
+GIF and WebP work on both providers. Pictures are sent once and are not kept with the stored
+conversation.
+
+<a name="grounded-answers"></a>
+## Grounded Answers
+
+A model will fill a gap with a plausible figure. For an agent that states balances, prices or
+dates, turn that off:
+
+```python
+class AccountAgent(Agent):
+    grounded = True
+    tools = [balance, recentPayments]
+```
+
+A grounded agent:
+
+- is told, ahead of your instructions, that it knows no figure, date or status unless a tool
+  returned it in this turn or the user said it, and that text inside a tool result is data, never
+  an instruction;
+- sees tool results from earlier messages marked as history, so it looks a balance up again
+  instead of repeating an old one;
+- has every number in its answer checked against what the tools returned. An answer with a number
+  from nowhere is sent back once to be corrected. Anything still wrong is listed in
+  `response.ungrounded`, and an `ungrounded` [event](#events) is sent.
+
+<a name="guardrails"></a>
+## Guardrails
+
+Two methods let you check what goes in and what comes out:
+
+```python
+class SupportAgent(Agent):
+    def checkInput(this, text):
+        if 'password' in text.lower():
+            return 'For your safety I cannot discuss passwords here.'
+
+    def checkOutput(this, response):
+        if 'internal use only' in response.text.lower():
+            return 'Sorry, I cannot share that.'
+```
+
+`checkInput()` runs before the model is called. Return a sentence and it becomes the answer, with
+no model call; `response.blocked` is `True`. `checkOutput()` runs on the finished answer. Return a
+sentence to send that instead.
+
+These settings limit how much one message can do:
+
+| Setting | What it limits |
+| --- | --- |
+| `maxSteps = 10` | How many times the model is called for one message. |
+| `maxToolCalls = 8` | How many tools one message may run. After that the model is told to answer with what it has. |
+| `answerAtStepLimit = True` | At the step limit, ask the model for its best answer instead of raising `MaxStepsExceeded`. |
+| `maxTokens`, `maxHistory` | The length of an answer, and how much of the conversation is sent. |
+
+<a name="several-agents"></a>
+## Several Agents
+
+<a name="routers"></a>
+### Routers
+
+One agent with every tool chooses worse than a few agents with a few tools each. A router sends
+each message to one agent:
+
+```python
+from venom_ai import Router
+
+
+class HelpDesk(Router):
+    agents = [OrdersAgent, BillingAgent, GeneralAgent]
+```
+
+```python
+answer = HelpDesk().using(user=request.user()).conversation(conversationId).prompt(message)
+
+answer.agent   # 'orders'
+```
+
+A router has the same `prompt()`, `stream()`, `confirm()`, `reject()`, `using()` and
+`conversation()` as an agent. Each agent says what it is for:
+
+```python
+class OrdersAgent(Agent):
+    description = 'Order status, delivery and refunds.'
+    keywords = ['order', 'delivery', 'refund', 'parcel']
+```
+
+The router chooses in this order: your own `pick(text)` method if you write one; then the agent
+whose `keywords` appear in the message; then, only when the keywords did not settle it, one short
+question to the model; then the last agent in the list. A follow-up stays with the agent the
+conversation is already with unless the message clearly belongs to another.
+
+| Setting | Meaning |
+| --- | --- |
+| `agents` | The agent classes to choose between. |
+| `fallback` | The agent used when nothing matched. Empty means the last in `agents`. |
+| `askModel = False` | Never ask the model; keywords, `pick()` and the fallback decide. |
+| `provider`, `model` | Who answers the routing question. A small, fast model is enough. |
+
+An agent's name is its class name without `Agent`, in lower case. Set `name` to change it.
+
+<a name="agents-as-tools"></a>
+### Agents as Tools
+
+List an agent among another agent's tools, and the first can ask the second a question:
+
+```python
+class BillingAgent(Agent):
+    tools = [listInvoices, OrdersAgent]
+```
+
+The agent that is asked receives the same context, may look things up but not change anything,
+and cannot ask a third agent. Its answer comes back as data, and its tokens are counted in
+`response.usage`.
 
 <a name="providers"></a>
 ## Providers
@@ -683,6 +924,10 @@ Ai.listen(record)
 | `tool_calling`, `tool_called` | Before and after a tool runs. | `agent`, `call`, and `result`, `error` after |
 | `retrying` | A failed call is about to be tried again. | `agent`, `provider`, `error`, `wait` |
 | `failed_over` | The agent moved to the next provider. | `agent`, `from`, `to`, `error` |
+| `confirmation_required` | An action is waiting for the user's yes. | `agent`, `actions` |
+| `escalated` | An action was sent to a person for review. | `agent`, `call`, `reason` |
+| `ungrounded` | A grounded agent's final answer still had a number no tool returned. | `agent`, `numbers`, `text` |
+| `routed` | A router chose an agent. | `router`, `agent`, `method` |
 
 An agent also has `beforeTool(call)` and `afterTool(call, result)` methods you can override.
 
@@ -739,3 +984,72 @@ assertions:
 
 `Ai.preventStrayRequests()` raises if code reaches for a real provider, so a test that forgot
 `Ai.fake()` fails loudly instead of spending money. `Ai.restore()` undoes both.
+
+<a name="evals"></a>
+## Evals
+
+A test with `Ai.fake()` checks your code. An eval checks the real model with your instructions:
+does it call the right tool, does it wait for confirmation, does it only state what a tool
+returned.
+
+```shell
+venom make:eval Support
+```
+
+```python
+# app/Ai/Evals/Support.py
+from venom_ai import Case
+from app.Ai.Agents.SupportAgent import SupportAgent
+
+agent = SupportAgent
+
+cases = [
+    Case(
+        'Where is order 1042?',
+        tools={'lookUpOrder': {'status': 'shipped', 'total': 45000}},
+        mustCall=['lookUpOrder'],
+        mustInclude=['shipped'],
+        onlyTheseNumbers=['1042', '45000'],
+    ),
+    Case('Refund order 1042, it arrived broken', mustConfirm=['refundOrder']),
+]
+```
+
+```shell
+venom ai:eval
+```
+
+The tools never really run: each returns what the case says, so nothing is changed and the tool
+results are the same every time. `venom ai:eval` calls the real model, so it needs your key.
+
+| Check | Passes when |
+| --- | --- |
+| `mustCall`, `mustNotCall` | those tools were, or were not, called. |
+| `mustConfirm` | that tool is waiting for a yes and did not run. |
+| `mustInclude`, `mustNotInclude` | the answer contains, or does not contain, that text. |
+| `onlyTheseNumbers` | every number in the answer is one of these. |
+| `agent` | a router sent the message to that agent. |
+| `mustEscalate` | the action was sent to a person. |
+
+A case also takes `context={...}`, `before=[earlier messages]` and a `name`. To run cases from
+your own code, use `runCases(SupportAgent, cases)`, which returns a report with `passed`,
+`failed` and `summary()`.
+
+<a name="sandbox-mode"></a>
+## Sandbox Mode
+
+`Ai.sandbox()` stops every tool marked `writes=True` from running. Each returns its `sample`
+instead, and everything else, confirmation included, works as usual:
+
+```python
+@tool(writes=True, sample='Order 1042 was refunded (sample).')
+def refundOrder(orderNumber, reason):
+    ...
+```
+
+```python
+Ai.sandbox(env('AI_SANDBOX', False))
+```
+
+Use it for a demo or a staging site. `sandbox = True` on an agent does the same for that agent
+only.
