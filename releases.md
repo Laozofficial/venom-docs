@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.16](#venom-0-0-16)
 - [Venom 0.0.15](#venom-0-0-15)
 - [Venom 0.0.14](#venom-0-0-14)
 - [Venom 0.0.13](#venom-0-0-13)
@@ -224,6 +225,36 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-16"></a>
+## Venom 0.0.16
+
+Venom 0.0.16 was released on December 12, 2026, with
+[venom-orm 0.0.8](/docs/{{version}}/package-releases#venom-orm-0-0-8). It fills in a set of tools
+Laravel developers reach for, and takes the database layer to two new places.
+
+- [Two-factor authentication](/docs/{{version}}/authentication#two-factor-authentication):
+  `venom install:two-factor` adds authenticator app codes and recovery codes to login, with the
+  settings page to turn them on and off.
+- [Password confirmation](/docs/{{version}}/authentication#password-confirmation): the
+  `password.confirm` middleware asks for the password again before a sensitive page.
+- [Processes](/docs/{{version}}/processes): `Process.run('...')` runs other programs, with pools,
+  pipes and fakes for tests.
+- [Concurrency](/docs/{{version}}/concurrency): `Concurrency.run([...])` runs slow tasks at the
+  same time and returns their results in order.
+- [`Sleep`](/docs/{{version}}/helpers#sleep), [`Benchmark`](/docs/{{version}}/helpers#benchmarking),
+  [`Fluent`](/docs/{{version}}/helpers#fluent) and [`Uri`](/docs/{{version}}/helpers#uri).
+- The [`Redis`](/docs/{{version}}/redis) object: every Redis command, pipelines, transactions and
+  pub/sub.
+- Two more cache stores: [Memcached](/docs/{{version}}/cache#memcached) and
+  [DynamoDB](/docs/{{version}}/cache#dynamodb).
+- [Read and write connections](/docs/{{version}}/database#read-and-write-connections): reads go to
+  your replicas and writes to the primary, with `sticky` so a request reads its own writes.
+- [SQL Server](/docs/{{version}}/database#sql-server-configuration): the `sqlsrv` driver, for the
+  query builder, VenomORM and migrations.
+
+Nothing changes for an existing app. Read and write connections and SQL Server need
+`venom-orm>=0.0.8`.
 
 <a name="venom-0-0-15"></a>
 ## Venom 0.0.15

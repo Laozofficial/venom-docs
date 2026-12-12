@@ -29,6 +29,21 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-8"></a>
+### venom-orm 0.0.8
+
+Released December 12, 2026, with Venom 0.0.16.
+
+- [Read and write connections](/docs/{{version}}/database#read-and-write-connections). A connection
+  with `read` and `write` hosts sends selects to the read side and everything else to the write
+  side. Transactions, locking queries, `useWritePdo()` and `Model.onWriteConnection()` read from the
+  write side, and `sticky` keeps a request on the write side once it has written.
+- [SQL Server](/docs/{{version}}/database#sql-server-configuration). The `sqlsrv` driver (also
+  `sqlserver` and `mssql`) covers the query builder, models, migrations and the schema methods.
+  Install the driver with `pip install "venom-orm[sqlsrv]"`.
+- `Connection.selectFromWriteConnection()`, and `select`, `selectOne`, `scalar` and `cursor` accept
+  `useReadPdo=False`.
+
 <a name="venom-orm-0-0-7"></a>
 ### venom-orm 0.0.7
 

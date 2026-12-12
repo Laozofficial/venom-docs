@@ -5,6 +5,8 @@
     - [SQLite Configuration](#sqlite-configuration)
     - [MySQL and MariaDB Configuration](#mysql-and-mariadb-configuration)
     - [PostgreSQL Configuration](#postgresql-configuration)
+    - [SQL Server Configuration](#sql-server-configuration)
+    - [Read and Write Connections](#read-and-write-connections)
     - [Installing Database Drivers](#installing-database-drivers)
 - [Running SQL Queries](#running-queries)
     - [Running a Select Query](#running-a-select-query)
@@ -93,7 +95,7 @@ config = {
 }
 ```
 
-The `driver` of a connection is one of `sqlite`, `mysql`, `mariadb` or `pgsql`. The names `postgres` and `postgresql` are accepted as aliases for `pgsql`. Any other driver raises an error naming the drivers you can use.
+The `driver` of a connection is one of `sqlite`, `mysql`, `mariadb`, `pgsql` or `sqlsrv`. The names `postgres` and `postgresql` are accepted as aliases for `pgsql`, and `sqlserver` and `mssql` for `sqlsrv`. Any other driver raises an error naming the drivers you can use.
 
 A connection understands these keys:
 
@@ -223,16 +225,89 @@ PostgreSQL connections use the psycopg driver (version 3), with autocommit on.
 },
 ```
 
+<a name="sql-server-configuration"></a>
+### SQL Server Configuration
+
+Microsoft SQL Server uses the `sqlsrv` driver:
+
+```python
+'sqlsrv': {
+    'driver': 'sqlsrv',
+    'host': env('DB_HOST', '127.0.0.1'),
+    'port': env('DB_PORT', '1433'),
+    'database': env('DB_DATABASE', 'venom'),
+    'username': env('DB_USERNAME', 'sa'),
+    'password': env('DB_PASSWORD', ''),
+    'charset': 'UTF-8',
+    'prefix': '',
+},
+```
+
+The query builder, VenomORM, migrations and the schema methods all work on SQL Server 2017 and newer; the test suite runs against SQL Server 2022. A few things are worth knowing, because SQL Server does them its own way:
+
+- A limit is written `select top 10 ...`, and a limit with an offset is `offset ... rows fetch next ... rows only`. The query builder writes both for you.
+- `lockForUpdate()` and `sharedLock()` become table hints (`with(rowlock,updlock,holdlock)`).
+- `upsert()` runs a `MERGE` statement. There is no `insertOrIgnore()`; use `upsert()` or check with `exists()` first.
+- Text columns are `nvarchar`, so they hold any language. JSON lives in `nvarchar(max)` and is read with SQL Server's own JSON functions, so `where('meta->theme', 'dark')` works.
+- A column cannot be changed while an index uses it. Drop the index, change the column, and add the index again.
+- `explain()` and full text indexes made from a migration are not available.
+
+<a name="read-and-write-connections"></a>
+### Read and Write Connections
+
+A busy application often has one database server that takes the writes and one or more copies, called replicas, that answer the reads. Venom makes this easy: say which hosts read and which write, and every query goes to the right place, whether it is raw SQL, the query builder or VenomORM.
+
+Add `read` and `write` to the connection. Each holds only what differs for that side; everything else is shared:
+
+```python
+'mysql': {
+    'driver': 'mysql',
+    'read': {
+        'host': ['192.168.1.1', '196.168.1.2'],
+    },
+    'write': {
+        'host': '196.168.1.3',
+    },
+    'sticky': True,
+    'port': env('DB_PORT', '3306'),
+    'database': env('DB_DATABASE', 'venom'),
+    'username': env('DB_USERNAME', 'root'),
+    'password': env('DB_PASSWORD', ''),
+},
+```
+
+Here `select` statements go to one of the two `read` hosts, and `insert`, `update`, `delete` and every other statement go to the `write` host. The port, database, username and password are the same for all three. To override one of them for a side, put it inside `read` or `write`.
+
+When a side lists several hosts, Venom picks one at random for each new connection, which spreads the load.
+
+Three kinds of reads always use the `write` host, because they must see the newest data: anything inside a [transaction](#database-transactions), a query with `lockForUpdate()` or `sharedLock()`, and a query you send there yourself:
+
+```python
+user = User.onWriteConnection().find(1)
+
+total = DB.table('orders').useWritePdo().sum('amount')
+
+rows = DB.connection().selectFromWriteConnection('select * from orders where id = ?', [1])
+```
+
+<a name="the-sticky-option"></a>
+#### The `sticky` Option
+
+A replica is a moment behind the primary. Without help, a request that saves a record and reads it straight back could get the old copy. With `sticky` on, once a request has written to the database, the rest of that request reads from the `write` host. The next request starts fresh and reads from a replica again.
+
+A long-running process, such as a queue worker, is one "request" as far as `sticky` goes. Call `DB.connection().forgetRecordModificationState()` between jobs to let reads return to the replicas.
+
 <a name="installing-database-drivers"></a>
 ### Installing Database Drivers
 
-SQLite ships with Python, so it needs nothing installed. MySQL and MariaDB need PyMySQL, and PostgreSQL needs psycopg. VenomORM itself is always installed with the framework. The simplest way to get the right driver is the extra that names your database:
+SQLite ships with Python, so it needs nothing installed. MySQL and MariaDB need PyMySQL, PostgreSQL needs psycopg, and SQL Server needs pymssql. VenomORM itself is always installed with the framework. The simplest way to get the right driver is the extra that names your database:
 
 ```shell
 pip install "venom-framework[mysql]"       # PyMySQL
 pip install "venom-framework[mariadb]"     # the same, for MariaDB
 pip install "venom-framework[pgsql]"       # psycopg
-pip install "venom-framework[all]"         # both drivers
+pip install "venom-framework[sqlsrv]"      # pymssql
+pip install "venom-framework[all]"         # every driver
 ```
 
 If you use VenomORM on its own, outside a Venom application, the extras are on VenomORM itself:
@@ -240,6 +315,7 @@ If you use VenomORM on its own, outside a Venom application, the extras are on V
 ```shell
 pip install "venom-orm[mysql]"
 pip install "venom-orm[pgsql]"
+pip install "venom-orm[sqlsrv]"
 pip install "venom-orm[all]"
 ```
 

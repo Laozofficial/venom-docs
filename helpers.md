@@ -7,6 +7,11 @@
 - [Paths](#paths)
 - [URLs](#urls)
 - [Miscellaneous](#miscellaneous)
+- [Other Utilities](#other-utilities)
+    - [Benchmarking](#benchmarking)
+    - [Fluent](#fluent)
+    - [Sleep](#sleep)
+    - [URI](#uri)
 
 <a name="introduction"></a>
 ## Introduction
@@ -2407,3 +2412,222 @@ with_(5)
 
 # 5
 ```
+
+<a name="other-utilities"></a>
+## Other Utilities
+
+<a name="benchmarking"></a>
+### Benchmarking
+
+Sometimes you want to know how long a piece of your application takes. `Benchmark.measure` runs a function and returns the time it took in milliseconds:
+
+```python
+from venom import Benchmark
+from app.Models import User
+
+Benchmark.measure(lambda: User.find(1))     # 0.213
+
+Benchmark.measure({
+    'one user': lambda: User.find(1),
+    'five users': lambda: User.query().limit(5).get(),
+})                                           # {'one user': 0.213, 'five users': 0.842}
+```
+
+A single run can be misleading, so pass `iterations` to run the function several times and get the average:
+
+```python
+Benchmark.measure(lambda: User.query().count(), iterations=10)
+```
+
+To keep the function's result as well as its time, use `value`. It returns both:
+
+```python
+count, duration = Benchmark.value(lambda: User.query().count())
+```
+
+`Benchmark.dd` takes the same arguments as `measure`, prints the result and stops the request, which suits a quick look while you work.
+
+<a name="fluent"></a>
+### Fluent
+
+A `Fluent` object wraps a dictionary and reads it the comfortable way: nested keys with dots, a default for a missing key, and typed readers. It is handy for settings, a decoded JSON payload, or the options a function receives:
+
+```python
+from venom import Fluent
+
+settings = Fluent({
+    'user': {'name': 'Ada', 'address': {'city': 'London'}},
+    'age': '36',
+    'newsletter': 'yes',
+})
+
+settings.get('user.address.city')            # 'London'
+settings.get('user.phone', 'none')           # 'none'
+settings.user                                # {'name': 'Ada', 'address': {...}}
+settings['age']                              # '36'
+```
+
+Ask whether keys are there, or hold a value:
+
+```python
+settings.has('user.name')                    # True
+settings.hasAny(['phone', 'age'])            # True
+settings.missing('phone')                    # True
+settings.filled('age')                       # True: present and not empty
+```
+
+The typed readers return the value as the type you ask for:
+
+```python
+settings.string('user.name')                 # 'Ada'
+settings.integer('age')                      # 36
+settings.float('age')                        # 36.0
+settings.boolean('newsletter')               # True: 1, '1', True, 'true', 'on' and 'yes' are true
+settings.array('tags')                       # []
+settings.collect('tags')                     # a Collection
+settings.date('joined_at')                   # a date, or None
+```
+
+Take part of the data, or a nested part as another `Fluent`:
+
+```python
+settings.only(['age'])                       # {'age': '36'}
+settings.except_(['user'])                   # {'age': '36', 'newsletter': 'yes'}
+settings.scope('user').get('address.city')   # 'London'
+```
+
+> [!NOTE]
+> `except` is a Python keyword, so the method is `except_`.
+
+Change it with `set`, `fill` and `forget`, and turn it back into plain data with `toArray` or `toJson`:
+
+```python
+settings.set('user.role', 'admin')
+settings.fill({'age': 37})
+settings.forget('newsletter')
+
+settings.toArray()
+settings.toJson()
+```
+
+The `fluent` helper makes one: `fluent({'name': 'Ada'}).get('name')`.
+
+<a name="sleep"></a>
+### Sleep
+
+`Sleep` pauses your code, like Python's `time.sleep`, with two gains: it reads like a sentence, and tests can turn the waiting off.
+
+```python
+from venom import Sleep
+
+Sleep.for_(2).seconds()
+
+Sleep.for_(500).milliseconds()
+
+Sleep.for_(1).minute()
+
+Sleep.for_(1).second().and_(500).milliseconds()
+
+Sleep.until(now().addMinutes(5))
+
+Sleep.sleep(2)          # seconds, as time.sleep(2)
+
+Sleep.usleep(5000)      # microseconds
+```
+
+> [!NOTE]
+> `for` and `and` are Python keywords, so the methods are `for_` and `and_`. The pause happens when you name the unit.
+
+Put `when` or `unless` before the unit to pause only on a condition:
+
+```python
+Sleep.for_(1).when(attempt > 1).second()
+
+Sleep.for_(1).unless(isLocal).second()
+```
+
+<a name="testing-sleep"></a>
+#### Testing Sleep
+
+Code that waits makes a slow test. After `Sleep.fake()` nothing really pauses, and every pause is recorded so you can assert on it:
+
+```python
+from venom import Sleep
+
+
+def test_the_job_waits_between_tries(client):
+    Sleep.fake()
+
+    retryThreeTimes()
+
+    Sleep.assertSleptTimes(3)
+
+    Sleep.assertSequence([1, 2, 3])                      # seconds, in order
+
+    Sleep.assertSlept(lambda seconds: seconds == 2, times=1)
+```
+
+`Sleep.assertNeverSlept()` passes when nothing paused, and `Sleep.assertInsomniac()` when nothing paused for longer than zero. If your code reads the clock while it waits, move the clock with each fake pause:
+
+```python
+Sleep.whenFakingSleep(lambda seconds: travel(seconds).seconds())
+```
+
+<a name="uri"></a>
+### URI
+
+The `Uri` object builds and changes URLs without string surgery. Every `with...` method returns a new `Uri`, so the one you started from never changes:
+
+```python
+from venom import Uri
+
+uri = Uri.of('https://example.com/users?page=2#top')
+
+uri = (Uri.of('https://example.com')
+       .withPath('/users')
+       .withQuery({'page': 2})
+       .withFragment('top'))
+
+str(uri)                                     # 'https://example.com/users?page=2#top'
+```
+
+Make one from a path of your application, a named route, or a signed route:
+
+```python
+Uri.to('/dashboard')
+
+Uri.route('users.show', {'user': 1})
+
+Uri.signedRoute('unsubscribe', {'user': 1})
+
+Uri.temporarySignedRoute('unsubscribe', now().addMinutes(30), {'user': 1})
+```
+
+Read its parts:
+
+```python
+uri.scheme()                                 # 'https'
+uri.host()                                   # 'example.com'
+uri.port()                                   # None
+uri.path()                                   # 'users'
+uri.pathSegments()                           # a Collection: ['users']
+uri.fragment()                               # 'top'
+uri.query().get('page')                      # '2'
+uri.query().all()                            # {'page': '2'}
+```
+
+Change the query string: `withQuery` adds or replaces keys, `withQueryIfMissing` only adds, `replaceQuery` swaps the whole query, `pushOntoQuery` adds a value to a list, and `withoutQuery` removes keys:
+
+```python
+uri = uri.withQuery({'sort': 'name'})
+
+uri = uri.withQueryIfMissing({'page': 1})
+
+uri = uri.pushOntoQuery('tags', ['python'])
+
+uri = uri.withoutQuery(['page'])
+
+uri = uri.replaceQuery({'page': 1})
+```
+
+The other parts change the same way, with `withScheme`, `withHost`, `withPort`, `withUser` and `withFragment`. To send the visitor there, return `uri.redirect()` from a route.
