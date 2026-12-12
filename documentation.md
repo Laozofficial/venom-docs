@@ -34,6 +34,7 @@
     - [Broadcasting](/docs/{{version}}/broadcasting)
     - [Cache](/docs/{{version}}/cache)
     - [Collections](/docs/{{version}}/collections)
+    - [Concurrency](/docs/{{version}}/concurrency)
     - [Dates and Time](/docs/{{version}}/dates)
     - [Events](/docs/{{version}}/events)
     - [File Storage](/docs/{{version}}/filesystem)
@@ -44,6 +45,7 @@
     - [Notifications](/docs/{{version}}/notifications)
     - [Numbers](/docs/{{version}}/numbers)
     - [Package Development](/docs/{{version}}/packages)
+    - [Processes](/docs/{{version}}/processes)
     - [Queues](/docs/{{version}}/queues)
     - [Task Scheduling](/docs/{{version}}/scheduling)
     - [Strings](/docs/{{version}}/strings)
@@ -60,6 +62,7 @@
     - [Pagination](/docs/{{version}}/pagination)
     - [Migrations](/docs/{{version}}/migrations)
     - [Seeding](/docs/{{version}}/seeding)
+    - [Redis](/docs/{{version}}/redis)
 - ## VenomORM
     - [Getting Started](/docs/{{version}}/venomorm)
     - [Relationships](/docs/{{version}}/venomorm-relationships)

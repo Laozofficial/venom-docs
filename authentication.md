@@ -24,6 +24,16 @@
 - [Logging Out](#logging-out)
     - [Invalidating Sessions on Other Devices](#invalidating-sessions-on-other-devices)
 - [Requiring a Verified Email Address](#requiring-a-verified-email-address)
+- [Password Confirmation](#password-confirmation)
+    - [Protecting Routes](#protecting-routes-with-password-confirmation)
+    - [Changing the Timeout](#password-confirmation-timeout)
+    - [Confirming the Password](#confirming-the-password)
+- [Two-Factor Authentication](#two-factor-authentication)
+    - [Installation](#installing-two-factor-authentication)
+    - [The Routes](#the-two-factor-routes)
+    - [How a User Turns It On](#enabling-two-factor-authentication)
+    - [Logging In](#the-two-factor-challenge)
+    - [Recovery Codes](#recovery-codes)
 - [Adding Custom Guards](#adding-custom-guards)
     - [Closure Request Guards](#closure-request-guards)
 - [Adding Custom User Providers](#adding-custom-user-providers)
@@ -833,6 +843,188 @@ Pass a different route name as the parameter: `verified:account.verify`.
 > the `verification.notice`, `verification.verify` and `verification.send` routes, but you write
 > `app/Http/Controllers/Auth/VerificationController.py` (with `show`, `verify` and `resend`)
 > yourself.
+
+<a name="password-confirmation"></a>
+## Password Confirmation
+
+Some pages deserve one more check that the person at the keyboard is the account's owner: billing settings, deleting the account, turning two-factor authentication off. Venom can ask for the password again before such a page, and remember the answer for a while so it does not ask on every click.
+
+`venom install:two-factor` writes the confirmation page and its controller along with the two-factor pages. It adds two routes, which you can also register on their own:
+
+```python
+from venom import Auth
+
+Auth.confirmPasswordRoutes()
+```
+
+| Method | URI | Name |
+|---|---|---|
+| GET | `/confirm-password` | `password.confirm` |
+| POST | `/confirm-password` | |
+
+<a name="protecting-routes-with-password-confirmation"></a>
+### Protecting Routes
+
+Put the `password.confirm` middleware on any route that needs a recent password. A visitor who has not confirmed lately is sent to the `password.confirm` route, and brought back to the page they wanted once the password checks out:
+
+```python
+from venom import Route
+
+Route.get('/settings/billing', [BillingController, 'show']).middleware('auth', 'password.confirm')
+```
+
+A request that expects JSON gets a `423` response with the message "Password confirmation required." instead of a redirect.
+
+<a name="password-confirmation-timeout"></a>
+### Changing the Timeout
+
+A confirmation lasts three hours. Change it for the whole application with `password_timeout`, in seconds, in `config/auth.py`:
+
+```python
+config = {
+    # ...
+    'password_timeout': 10800,
+}
+```
+
+One route can ask for a fresher confirmation. The middleware's first parameter is the name of the route to send the visitor to, and the second is the number of seconds:
+
+```python
+Route.delete('/account', [AccountController, 'destroy']).middleware('auth', 'password.confirm:password.confirm,300')
+```
+
+<a name="confirming-the-password"></a>
+### Confirming the Password
+
+The generated controller checks the password and calls `markPasswordConfirmed`, which stores the time in the session. Call it from your own code after any check you trust:
+
+```python
+from venom import Hash, ctx, markPasswordConfirmed, public, redirect
+from app.Http.Controllers.Controller import Controller
+
+
+class ConfirmPasswordController(Controller):
+    @public
+    def store(this, request: ctx.Request):
+        if not Hash.check(request.string('password'), request.user().password):
+            return redirect().back().withErrors({'password': 'The password is incorrect.'})
+
+        markPasswordConfirmed(request)
+
+        return redirect().intended('/dashboard')
+```
+
+<a name="two-factor-authentication"></a>
+## Two-Factor Authentication
+
+With two-factor authentication, a password is not enough to log in: the user also types a six-digit code from an authenticator app on their phone, such as Google Authenticator, 1Password or Authy. The codes follow the TOTP standard, so any authenticator app works, and Venom needs no outside service to check them.
+
+<a name="installing-two-factor-authentication"></a>
+### Installation
+
+After [`make:auth`](#generating-the-scaffolding) or the [starter kit](/docs/{{version}}/starter-kits), run one command, then migrate:
+
+```shell
+venom install:two-factor
+
+venom migrate
+```
+
+The command:
+
+- writes `TwoFactorChallengeController`, `TwoFactorController` and `ConfirmPasswordController` into `app/Http/Controllers/Auth`;
+- writes their three views into `resources/views/auth`, styled to match the starter kit when your app uses it;
+- writes a migration that adds `two_factor_secret`, `two_factor_recovery_codes` and `two_factor_confirmed_at` to the `users` table;
+- adds the `TwoFactorAuthenticatable` mixin to your `User` model;
+- adds the two-factor step to your `LoginController`, and the routes to `routes/web.py`.
+
+It never overwrites a file you have changed unless you pass `--force`.
+
+To show a QR code the user can scan, install the extra that draws it. Without it, the settings page shows the key for the user to type into their app:
+
+```shell
+pip install "venom-framework[two-factor]"
+```
+
+<a name="the-two-factor-routes"></a>
+### The Routes
+
+`Auth.twoFactorRoutes()` registers these routes. The ones that change a security setting ask for a [recent password](#password-confirmation):
+
+| Method | URI | Name | What it does |
+|---|---|---|---|
+| GET | `/two-factor-challenge` | `two-factor.login` | the code form shown during login |
+| POST | `/two-factor-challenge` | | checks the code and logs the user in |
+| GET | `/user/two-factor` | `two-factor.settings` | the settings page |
+| POST | `/user/two-factor` | `two-factor.enable` | starts setting it up |
+| POST | `/user/two-factor/confirm` | `two-factor.confirm` | confirms the first code |
+| POST | `/user/two-factor/recovery-codes` | `two-factor.recovery-codes` | makes new recovery codes |
+| DELETE | `/user/two-factor` | `two-factor.disable` | turns it off |
+
+<a name="enabling-two-factor-authentication"></a>
+### How a User Turns It On
+
+1. On the settings page the user clicks to enable two-factor authentication. Venom makes a secret key, stores it encrypted, and shows it as a QR code.
+2. The user scans the code with their authenticator app and types the six digits the app shows.
+3. When the code is right, two-factor authentication is on, and the page shows eight recovery codes to keep somewhere safe.
+
+Until step 3 succeeds, nothing changes at login, so a user who abandons the setup is never locked out.
+
+The mixin gives the `User` model the methods behind those steps, for when you build your own pages:
+
+```python
+user.enableTwoFactorAuthentication()         # step 1: makes the secret and recovery codes
+
+user.twoFactorQrCodeSvg()                    # the QR code, as SVG markup
+user.twoFactorQrCodeUrl()                    # the otpauth:// address inside the QR code
+
+user.confirmTwoFactorAuthentication(code)    # step 2: True when the code is right
+
+user.hasEnabledTwoFactorAuthentication()     # True once confirmed
+user.hasPendingTwoFactorAuthentication()     # True between steps 1 and 3
+
+user.recoveryCodes()                         # the unused recovery codes
+user.generateNewRecoveryCodes()
+
+user.disableTwoFactorAuthentication()
+```
+
+<a name="the-two-factor-challenge"></a>
+### Logging In
+
+The login controller asks one question before it logs anyone in: do these credentials belong to a user with two-factor authentication on? If so, it sends them to the code form instead:
+
+```python
+from venom import Auth, TwoFactor, ctx, public, redirect
+
+
+@public
+def login(this, request: ctx.Request):
+    credentials = {'email': request.input('email'), 'password': request.input('password')}
+
+    if TwoFactor.required(credentials):
+        return TwoFactor.challenge(request, remember=request.boolean('remember'))
+
+    if Auth.attempt(credentials, remember=request.boolean('remember')):
+        request.session().regenerate()
+        return redirect().intended('/dashboard')
+
+    ...
+```
+
+`TwoFactor.required` checks the password without logging the user in. `TwoFactor.challenge` remembers who is half-way through and redirects to the `two-factor.login` route. There, `TwoFactor.attempt` finishes the login when the code, or a recovery code, is right:
+
+```python
+if TwoFactor.attempt(request, code=request.input('code'), recoveryCode=request.input('recovery_code')):
+    return redirect().intended('/dashboard')
+```
+
+A code works once. Venom remembers the last code each user spent, so a code read over someone's shoulder cannot be used a second time, and the form is rate limited to five tries a minute.
+
+<a name="recovery-codes"></a>
+### Recovery Codes
+
+A user who loses their phone logs in with one of their recovery codes instead of an app code. Each recovery code works once and is replaced by a new one when it is used, so the user always has eight. They can make a fresh set from the settings page at any time; the old set stops working.
 
 <a name="adding-custom-guards"></a>
 ## Adding Custom Guards

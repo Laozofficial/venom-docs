@@ -37,7 +37,8 @@ The cache configuration lives in `config/cache.py`. `default` names the store `C
 from venom import env
 
 config = {
-    # The store Cache.get / Cache.put use when none is named: array, database, file, redis or null.
+    # The store Cache.get / Cache.put use when none is named: array, database, file, redis,
+    # memcached, dynamodb or null.
     'default': env('CACHE_STORE', 'file'),
     'stores': {
         'array': {'driver': 'array', 'serialize': False},
@@ -59,6 +60,8 @@ The drivers are:
 | `file` | one file per item under `path`, `storage/framework/cache/data` by default |
 | `database` | the `table` on a database connection |
 | `redis` | a Redis server |
+| `memcached` | one or more Memcached servers |
+| `dynamodb` | an Amazon DynamoDB table |
 | `array` | memory of the current process; gone when it exits, which suits tests |
 | `null` | nowhere; every read misses |
 
@@ -82,7 +85,58 @@ venom migrate
 <a name="redis"></a>
 ### Redis
 
-The `redis` driver uses Venom's built-in Redis client, so there is nothing extra to install. Its `connection` option names a connection in the `redis` section of `config/database.py`; without one, the `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` environment variables describe the server.
+The `redis` driver uses Venom's built-in [Redis](/docs/{{version}}/redis) client, so there is nothing extra to install. Its `connection` option names a connection in the `redis` section of `config/database.py`; without one, the `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` environment variables describe the server.
+
+<a name="memcached"></a>
+### Memcached
+
+The `memcached` driver uses Venom's built-in Memcached client, so there is nothing extra to install. List your servers in the store's configuration:
+
+```python
+'memcached': {
+    'driver': 'memcached',
+    'servers': [
+        {'host': env('MEMCACHED_HOST', '127.0.0.1'), 'port': env('MEMCACHED_PORT', 11211), 'weight': 100},
+    ],
+},
+```
+
+With several servers, each key lives on one of them, and a server with a larger `weight` holds a larger share of the keys. A `host` that starts with `/` is the path of a UNIX socket.
+
+Memcached keys are at most 250 bytes long and cannot hold spaces. Venom stores a key that breaks either rule under its hash, so any key your code uses works. `Cache.flush()` empties the whole server, including what other applications keep there.
+
+<a name="dynamodb"></a>
+### DynamoDB
+
+The `dynamodb` driver keeps the cache in an [Amazon DynamoDB](https://aws.amazon.com/dynamodb) table. It needs the AWS SDK, which the `dynamodb` extra installs:
+
+```shell
+pip install "venom-framework[dynamodb]"
+```
+
+```python
+'dynamodb': {
+    'driver': 'dynamodb',
+    'key': env('AWS_ACCESS_KEY_ID'),
+    'secret': env('AWS_SECRET_ACCESS_KEY'),
+    'region': env('AWS_DEFAULT_REGION', 'us-east-1'),
+    'table': env('DYNAMODB_CACHE_TABLE', 'cache'),
+    'endpoint': env('DYNAMODB_ENDPOINT'),
+},
+```
+
+Create the table yourself, with a string partition key named `key`. Then turn on the table's Time to Live on the `expires_at` attribute: DynamoDB removes expired items on its own, and Venom never returns an item whose time has passed even before DynamoDB has removed it.
+
+If your table names its attributes differently, say so with `attributes`:
+
+```python
+'attributes': {'key': 'id', 'value': 'data', 'expiration': 'ttl'},
+```
+
+Without `key` and `secret`, the AWS SDK finds credentials the way it always does: environment variables, the shared credentials file, or the role of the server it runs on. `endpoint` is for DynamoDB Local in development.
+
+> [!NOTE]
+> DynamoDB has no command that empties a table, so `Cache.flush()` raises an error on this driver. Delete and recreate the table, or let the items expire.
 
 <a name="cache-usage"></a>
 ## Cache Usage
