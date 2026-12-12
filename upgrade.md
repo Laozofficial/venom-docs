@@ -1,11 +1,136 @@
 # Upgrade Guide
 
+- [Upgrading Automatically](#upgrading-automatically)
+    - [The upgrade Command](#the-upgrade-command)
+    - [What an Upgrade Changes](#what-an-upgrade-changes)
+    - [Reading the Report](#reading-the-report)
+    - [Options](#options)
+    - [As a Pull Request](#as-a-pull-request)
 - [Upgrading To 0.x From Earlier Builds](#upgrading-to-0-x-from-earlier-builds)
     - [Builds Installed From main](#builds-installed-from-main)
 - [Upgrading Within a Line](#upgrading-within-a-line)
     - [Checking Your Versions](#checking-your-versions)
     - [Upgrading the Packages](#upgrading-the-packages)
 - [Upgrading to the Next Line](#upgrading-to-the-next-line)
+
+<a name="upgrading-automatically"></a>
+## Upgrading Automatically
+
+The `venom-upgrade` package moves an application to the newest release in one run: the packages it
+asks for, the code and templates a release changed, and the files `venom new` wrote. It is the
+recommended way to upgrade. The rest of this page describes the same steps done by hand.
+
+Every breaking change in Venom ships with a rule in `venom-upgrade` that rewrites the code that
+depended on the old behaviour, so an application can be carried across it.
+
+<a name="the-upgrade-command"></a>
+### The upgrade Command
+
+Install the package in your project's virtual environment, look at what would change, then change it:
+
+```shell
+pip install venom-upgrade
+venom upgrade --dry-run
+venom upgrade
+```
+
+Then install the new versions and run your tests:
+
+```shell
+pip install -e .
+venom test
+```
+
+Commit your work before you upgrade, so the upgrade is one change you can read with `git diff` and
+undo with `git checkout .`.
+
+The upgrade never imports or runs your application. It needs nothing but Python, so it also works on
+a project whose packages are missing or broken. When `venom` itself will not start, use the standalone
+command from outside the application:
+
+```shell
+venom-upgrade path/to/app
+```
+
+<a name="what-an-upgrade-changes"></a>
+### What an Upgrade Changes
+
+| Kind | What it does |
+| --- | --- |
+| `dependencies` | Raises every Venom package in `pyproject.toml` and `requirements*.txt` to the newest release of its line. Extras such as `venom-orm[mysql]` and environment markers are kept. |
+| `code` | Rewrites Python code for the changes releases made: renamed imports, methods and options. Only the characters that must change are changed; formatting and comments stay. |
+| `templates` | Renames and rewrites templates, for example `.fang.php` files to `.fang.html`. |
+| `skeleton` | Keeps the files `venom new` wrote in step with what a new application gets: `config/`, `bootstrap/`, `public/index.py`, the ignore files, `package.json`, `vite.config.js`, and new keys in `.env.example`. |
+| `standards` | Moves code to the way Venom writes it today, for example `Route.view()` for a route that only shows a view. |
+
+For a framework file there are three cases:
+
+- You never edited it: it is replaced with the file a new application gets.
+- You edited it and Venom changed it too: both sets of changes are kept, merged the way git merges
+  two branches.
+- Both changed the same lines: the file is left as it is, and the report tells you to compare it by hand.
+
+Files you are expected to rewrite, such as your routes, views, models and tests, are never replaced,
+and a file you deleted is never brought back. Your `.env` is never read or changed.
+
+<a name="reading-the-report"></a>
+### Reading the Report
+
+The command prints every file it changed and why, then the checks it ran:
+
+```text
+Shop: 0.0.4 -> Venom 0.0.19
+
+Venom packages are updated to the newest release
+  changed  pyproject.toml
+           venom-framework>=0.0.4,<0.1 is now venom-framework>=0.0.19,<0.1
+
+Templates are named .fang.html [breaking change]
+  renamed  resources/views/about.fang.php -> resources/views/about.fang.html
+           renamed, so Fang finds it
+
+ok      Every Python file still compiles
+ok      pyproject.toml is valid
+ok      No merge conflict was left in a file
+
+2 files changed.
+```
+
+A line marked `REVIEW` is something the upgrade would not guess at: read the note and decide
+yourself. The command exits with `1` when a check fails, so it can stop a script.
+
+<a name="options"></a>
+### Options
+
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Show what would change. Nothing is written. |
+| `--to=0.0.19` | Stop at an earlier framework release. |
+| `--only=dependencies` | Run only some kinds, or single rules by id, separated by commas. |
+| `--skip=standards` | Leave out some kinds, or single rules by id. |
+| `--diff` | Print the change to every file. |
+| `--test` | Run the application's tests after the upgrade. |
+| `--report=upgrade.md` | Write the report as Markdown. |
+| `--offline` | Do not ask PyPI for the newest releases; use the ones the package knows. |
+
+`venom-upgrade --list` shows every rule with its id and the release it belongs to.
+
+<a name="as-a-pull-request"></a>
+### As a Pull Request
+
+To get the upgrade as a pull request on GitHub, connect the repository at
+[venom.twelveai.app/upgrade](https://venom.twelveai.app/upgrade). Venom pushes one branch,
+`venom-upgrade/<release>`, and opens a pull request whose description is the report, with a checklist
+of anything left for a person. Your own tests run on it in your CI before you merge. Your code is read
+and edited as text; it is never run on Venom's servers.
+
+The same from your own machine or CI, with a token that may write to the repository:
+
+```shell
+GITHUB_TOKEN=... venom-upgrade --repository=acme/shop
+```
+
+Running it again for the same release updates the open pull request instead of opening a second.
 
 <a name="upgrading-to-0-x-from-earlier-builds"></a>
 ## Upgrading To 0.x From Earlier Builds
