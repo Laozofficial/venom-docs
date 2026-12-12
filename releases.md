@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.18](#venom-0-0-18)
 - [Venom 0.0.17](#venom-0-0-17)
 - [Venom 0.0.16](#venom-0-0-16)
 - [Venom 0.0.15](#venom-0-0-15)
@@ -226,6 +227,29 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-18"></a>
+## Venom 0.0.18
+
+Venom 0.0.18 was released on December 12, 2026. It is about what you see when something goes wrong.
+Nothing in your code changes.
+
+- [The error page](/docs/{{version}}/errors#the-error-page-that-teaches) has a new layout, close to
+  Laravel's: the exception at the top, the frames of the stack in a list on the left, and the source of
+  the chosen frame on the right. Every frame can be opened, the framework's too. It has a light and a
+  dark look and a "Copy as Markdown" button.
+- Every error has a "Likely problem" box. It now also covers Python's everyday mistakes: a value that
+  is `None`, a name that is not defined, a call with the wrong arguments, a missing attribute and
+  more. A PHP function in a Fang template, such as `implode()`, is named for what it is, with the
+  Python to write in its place.
+- An error inside a Fang template shows the template's own lines.
+- [Your own error pages](/docs/{{version}}/errors#custom-http-error-pages):
+  `resources/views/errors/404.fang.html`, `500.fang.html` and so on are used when they exist, as in
+  Laravel.
+- In production the 500 page is the same plain "500 | Server Error" page the other HTTP errors had,
+  and the log entry of the error carries a `likely_problem` line, so the cause can still be read.
+- In tests, `actingAs`, `withSession` and `withCookie` work after a request has been made. Before,
+  signing in as a second user in one test failed with `CookieConflict`.
 
 <a name="venom-0-0-17"></a>
 ## Venom 0.0.17
