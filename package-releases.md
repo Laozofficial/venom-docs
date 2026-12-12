@@ -326,13 +326,40 @@ Released December 9, 2026. The first release.
 <a name="venom-ai"></a>
 ## venom-ai
 
-AI agents: tools, confirmed actions, grounded answers, routers, structured answers, streaming, conversations,
-evals and test fakes, on Claude or OpenAI. See [AI agents](/docs/{{version}}/ai) and
+AI agents: tools, confirmed actions, grounded answers, routers, workflows, networks, guardrails, memory,
+documents and search, MCP, tracing, voice, streaming, evals and test fakes, on Claude, OpenAI, Gemini and
+any server that speaks OpenAI's API. See [AI agents](/docs/{{version}}/ai) and
 [AI agents in a real app](/docs/{{version}}/ai-in-practice). Works inside Venom and in any Python project.
 
 ```shell
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
+
+<a name="venom-ai-0-0-5"></a>
+### venom-ai 0.0.5
+
+Released December 12, 2026.
+
+This release brings what an open source agent framework is expected to have, each with its own page.
+
+- **Workflows and networks.** Steps arranged in sequence, in parallel, in branches and in loops, with
+  retries, checked input and output, and runs that suspend and resume in a later request. A network
+  hands parts of a task to the agents and workflows it supervises. See
+  [AI workflows and networks](/docs/{{version}}/ai-workflows).
+- **Guardrails.** Checks on the question and the answer that block, warn or rewrite: personal data,
+  prompt injection, length, words and moderation. See [AI guardrails](/docs/{{version}}/ai-guardrails).
+- **Memory.** A working note the agent keeps about each user, older messages recalled by meaning, and a
+  history kept within a budget. See [AI memory](/docs/{{version}}/ai-memory).
+- **Documents and search.** Embeddings, chunking, vector stores in memory, SQLite or pgvector, and a
+  search tool for an agent. See [AI documents and search](/docs/{{version}}/ai-rag).
+- **MCP.** Use the tools of any MCP server, and offer your own tools and agents as one. See
+  [AI and MCP](/docs/{{version}}/ai-mcp).
+- **Tracing.** Every run, model call and tool call as spans, to the log, a file or OpenTelemetry. See
+  [AI tracing](/docs/{{version}}/ai-observability).
+- **Voice.** Speak an answer and listen to a recording. See [AI voice](/docs/{{version}}/ai-voice).
+- **More providers and a playground.** Gemini, Groq, Mistral, OpenRouter, Ollama and other servers that
+  speak OpenAI's API, picked with names like `groq/llama-3.3-70b-versatile`, and a page to chat with your
+  agents while developing. See [AI agents](/docs/{{version}}/ai).
 
 <a name="venom-ai-0-0-4"></a>
 ### venom-ai 0.0.4
