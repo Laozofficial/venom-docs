@@ -29,6 +29,17 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-9"></a>
+### venom-orm 0.0.9
+
+Released December 12, 2026, with Venom 0.0.17.
+
+- Reading an attribute of a model is faster. The model's casts are no longer worked out again on every
+  read, and a date is parsed once per stored value instead of every time it is read.
+- Reading rows is faster. A model without an `onRetrieved` hook no longer pays for looking one up on
+  every row.
+- Dates stored as `Y-m-d H:i:s` are read without the slower search through other layouts.
+
 <a name="venom-orm-0-0-8"></a>
 ### venom-orm 0.0.8
 
@@ -169,6 +180,15 @@ The Fang template engine.
 ```shell
 pip install "venom-fang>=0.0.1,<0.1"
 ```
+
+<a name="venom-fang-0-0-6"></a>
+### venom-fang 0.0.6
+
+Released December 12, 2026, with Venom 0.0.17.
+
+- `fang.watchFiles = False` reads each template once and serves it from memory, without asking the disk
+  on every render whether the file changed. `flushCache()` makes Fang read them again. Templates are
+  still watched by default. In a Venom app, `venom view:cache` turns this on for you.
 
 <a name="venom-fang-0-0-5"></a>
 ### venom-fang 0.0.5

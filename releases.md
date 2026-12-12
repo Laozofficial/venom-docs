@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.17](#venom-0-0-17)
 - [Venom 0.0.16](#venom-0-0-16)
 - [Venom 0.0.15](#venom-0-0-15)
 - [Venom 0.0.14](#venom-0-0-14)
@@ -225,6 +226,27 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-17"></a>
+## Venom 0.0.17
+
+Venom 0.0.17 was released on December 12, 2026, with
+[venom-orm 0.0.9](/docs/{{version}}/package-releases#venom-orm-0-0-9) and
+[venom-fang 0.0.6](/docs/{{version}}/package-releases#venom-fang-0-0-6). It makes HTML pages faster, after the
+[benchmark against Laravel](https://venom.twelveai.app/benchmarks) showed that rendering a page was the
+one place Venom was behind Laravel Octane. Nothing in your code changes.
+
+- Templates are read once in production. After `venom view:cache`, which `venom optimize` runs, a
+  template is read once per process and no longer checked for changes on every render, the way cached
+  config and routes already work. `venom view:clear` goes back to checking. With `APP_DEBUG` on,
+  templates are always checked, so nothing changes while you develop.
+  `config('view.check_timestamps')` set to `True` or `False` overrides all of it. Run `venom optimize` on
+  each deploy, as the [deployment guide](/docs/{{version}}/deployment) already says: a template changed without
+  it is not picked up until the app restarts.
+- The clean-up of expired session files no longer slows a busy site down. Only one request sweeps the
+  folder at a time, and a request that finds a sweep running skips its turn.
+- Printing a date in a template, such as `{{ $user->created_at }}`, is faster.
+- With venom-orm 0.0.9, reading models and their attributes is faster too.
 
 <a name="venom-0-0-16"></a>
 ## Venom 0.0.16
