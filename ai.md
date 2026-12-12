@@ -27,6 +27,9 @@
     - [Agents as Tools](#agents-as-tools)
 - [Providers](#providers)
     - [Choosing a Provider and a Model](#choosing-a-provider-and-a-model)
+    - [Provider and Model in One Name](#provider-and-model-in-one-name)
+    - [Groq, Mistral, OpenRouter, Ollama and Others](#openai-compatible-servers)
+    - [Gemini](#gemini)
     - [Failover](#failover)
     - [Provider Options](#provider-options)
     - [Adding a Provider](#adding-a-provider)
@@ -74,12 +77,18 @@ response.text   # 'Order 1042 shipped yesterday and arrives on Friday.'
 ```
 
 `venom-ai` is not a model and does not host one. It runs inside your application, on your server,
-and talks to a provider (Claude or OpenAI) with your own API key.
+and talks to a provider (Claude, OpenAI, Gemini, or one of the many servers that speak OpenAI's API)
+with your own API key.
 
 > [!NOTE]
 > This page explains each feature on its own. To see them working together, from the route to the
 > controller to the agent and its tools, read
 > [AI Agents in a Real App](/docs/{{version}}/ai-in-practice).
+
+> [!NOTE]
+> Three more pages cover the rest of the package: [MCP](/docs/{{version}}/ai-mcp) (using the tools
+> of other programs, and offering yours), [Observability](/docs/{{version}}/ai-observability) (traces
+> and the playground), and [Voice](/docs/{{version}}/ai-voice).
 
 <a name="installation"></a>
 ## Installation
@@ -89,7 +98,8 @@ Install the package with the provider you use:
 ```shell
 pip install "venom-ai[anthropic]"    # Claude
 pip install "venom-ai[openai]"       # OpenAI, or any server that speaks the same API
-pip install "venom-ai[all]"          # both
+pip install "venom-ai[gemini]"       # Google Gemini
+pip install "venom-ai[all]"          # all three
 ```
 
 Then publish the configuration file and the migration for stored conversations:
@@ -904,6 +914,78 @@ conversations work the same on both.
 
 The `openai` driver speaks an API that many other servers also speak. Set `OPENAI_BASE_URL` to one
 of them, a model running on your own machine included, and the same driver talks to it.
+
+<a name="provider-and-model-in-one-name"></a>
+### Provider and Model in One Name
+
+A model name may start with the provider, followed by a slash. The agent then needs no `provider`:
+
+```python
+class TicketSorter(Agent):
+    model = 'groq/llama-3.3-70b-versatile'
+
+
+class ReplyWriter(Agent):
+    model = 'anthropic/claude-opus-5-5'
+```
+
+The part before the first slash is read as a provider only when a provider by that name is in
+`config/ai.py`, or is one `venom-ai` knows by name (`anthropic`, `openai`, `gemini`, and the servers
+in the next section). Otherwise the whole text is the model's name, so `meta-llama/Llama-3.3-70B`
+is sent as it is. An agent that sets `provider` always sends its `model` unchanged.
+
+> [!NOTE]
+> OpenRouter, Together and Fireworks name their own models `maker/model`. When one of them is your
+> default provider, model names are never split, so `anthropic/claude-opus-5-5` goes to that
+> server. To pick another provider from there, set `provider` on the agent.
+
+<a name="openai-compatible-servers"></a>
+### Groq, Mistral, OpenRouter, Ollama and Others
+
+Many servers speak the same API as OpenAI. The `openai-compatible` driver reaches any of them with
+an address and a key, and knows the address of the common ones, so a driver name and a key are
+enough:
+
+```python
+'providers': {
+    'groq': {'driver': 'groq', 'key': env('GROQ_API_KEY'), 'model': 'llama-3.3-70b-versatile'},
+    'mistral': {'driver': 'mistral', 'key': env('MISTRAL_API_KEY'), 'model': 'mistral-large-latest'},
+    'openrouter': {'driver': 'openrouter', 'key': env('OPENROUTER_API_KEY'), 'model': 'openai/gpt-5'},
+    'local': {'driver': 'ollama', 'model': 'llama3.3'},
+    'office': {'driver': 'openai-compatible', 'base_url': 'http://10.0.0.5:8080/v1', 'model': 'our-model'},
+},
+```
+
+The known names are `groq`, `mistral`, `openrouter`, `ollama`, `deepseek`, `together`, `fireworks`
+and `xai`. Each reads its key from the usual variable (`GROQ_API_KEY`, `MISTRAL_API_KEY` and so on)
+when the entry gives none, so a known server works even without an entry in `config/ai.py`:
+`model = 'groq/llama-3.3-70b-versatile'` reads `GROQ_API_KEY` from `.env`. A local server that
+needs no key is sent a placeholder.
+
+The driver uses OpenAI's package, so install `venom-ai[openai]`. Where these servers differ from
+OpenAI, a setting says so:
+
+| Setting | What it does |
+| --- | --- |
+| `base_url` | The server's address, ending in `/v1` on most of them. Required for `openai-compatible`. |
+| `name` | What the provider is called in responses and errors. |
+| `max_tokens_field` | `'max_tokens'` (the default, known to every such server) or `'max_completion_tokens'`. |
+| `structured` | How a [structured answer](#structured-answers) is asked for: `'json_schema'` (the default), `'json_object'` for a server that only knows JSON mode, or `'none'` to rely on the instructions. |
+| `stream_usage` | `False` for a server that rejects the request for token counts in a stream. Mistral has it set for you. |
+
+<a name="gemini"></a>
+### Gemini
+
+Install `venom-ai[gemini]`, which brings Google's `google-genai` package, and add the provider:
+
+```python
+'gemini': {'driver': 'gemini', 'key': env('GEMINI_API_KEY'), 'model': env('GEMINI_MODEL')},
+```
+
+Tools, structured answers, streaming, images and `effort` work as on the other providers. `effort`
+becomes Gemini's thinking level (`'low'`, `'high'`). Gemini also accepts `base_url` and `timeout`
+in seconds. Without an entry in `config/ai.py`, `gemini` reads `GEMINI_API_KEY` and `GEMINI_MODEL`
+from the environment.
 
 <a name="failover"></a>
 ### Failover
