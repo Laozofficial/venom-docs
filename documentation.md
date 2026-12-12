@@ -84,6 +84,13 @@
 - ## Packages
     - [AI Agents](/docs/{{version}}/ai)
     - [AI Agents in a Real App](/docs/{{version}}/ai-in-practice)
+    - [AI Workflows and Networks](/docs/{{version}}/ai-workflows)
+    - [AI Guardrails](/docs/{{version}}/ai-guardrails)
+    - [AI Memory](/docs/{{version}}/ai-memory)
+    - [AI Documents and Search](/docs/{{version}}/ai-rag)
+    - [AI and MCP](/docs/{{version}}/ai-mcp)
+    - [AI Tracing](/docs/{{version}}/ai-observability)
+    - [AI Voice](/docs/{{version}}/ai-voice)
     - [Sanctum](/docs/{{version}}/sanctum)
     - [Passport](/docs/{{version}}/passport)
     - [JWT](/docs/{{version}}/jwt)
