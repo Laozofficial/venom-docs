@@ -68,6 +68,7 @@
 - ## VenomORM
     - [Getting Started](/docs/{{version}}/venomorm)
     - [Relationships](/docs/{{version}}/venomorm-relationships)
+    - [Async Queries](/docs/{{version}}/venomorm-async)
     - [Collections](/docs/{{version}}/venomorm-collections)
     - [Mutators / Casts](/docs/{{version}}/venomorm-mutators)
     - [API Resources](/docs/{{version}}/venomorm-resources)
