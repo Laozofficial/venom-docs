@@ -47,6 +47,7 @@
     - [Numbers](/docs/{{version}}/numbers)
     - [Package Development](/docs/{{version}}/packages)
     - [Processes](/docs/{{version}}/processes)
+    - [Prompts](/docs/{{version}}/prompts)
     - [Queues](/docs/{{version}}/queues)
     - [Task Scheduling](/docs/{{version}}/scheduling)
     - [Strings](/docs/{{version}}/strings)

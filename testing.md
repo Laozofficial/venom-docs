@@ -13,6 +13,11 @@
     - [Filtering Tests by Name](#filtering-tests-by-name)
     - [Stopping on the First Failure](#stopping-on-the-first-failure)
     - [Re-running Failed Tests](#re-running-failed-tests)
+    - [The venom test Command](#the-venom-test-command)
+- [Running Tests in Parallel](#running-tests-in-parallel)
+    - [Parallel Testing and Databases](#parallel-testing-and-databases)
+    - [Parallel Testing Hooks](#parallel-testing-hooks)
+    - [Accessing the Parallel Testing Token](#accessing-the-parallel-testing-token)
 - [The TestCase Class](#the-testcase-class)
     - [What setUp Does](#what-setup-does)
     - [Available Properties](#available-properties)
@@ -351,6 +356,157 @@ pytest --lf
 
 pytest --ff
 ```
+
+<a name="the-venom-test-command"></a>
+### The venom test Command
+
+You may also run your tests with the `venom test` command, Laravel's `php artisan test`. It runs
+pytest for you from the project's root directory, wherever inside the project you call it from:
+
+```shell
+venom test
+```
+
+Name the files, folders or tests to run as you would for pytest. `--filter` runs only the tests
+whose names match (pytest's `-k`), and `--stop-on-failure` stops at the first failing test
+(pytest's `-x`):
+
+```shell
+venom test tests/Feature/PostTest.py
+
+venom test --filter=validation --stop-on-failure
+```
+
+Everything after `--` is handed to pytest as written, so every pytest option is available:
+
+```shell
+venom test -- -v --lf
+```
+
+The command exits with pytest's exit code: `0` when every test passed.
+
+<a name="running-tests-in-parallel"></a>
+## Running Tests in Parallel
+
+By default your tests run one after another in a single process. To spread them over several
+processes at once, pass `--parallel` to `venom test`:
+
+```shell
+venom test --parallel
+```
+
+The processes are [pytest-xdist](https://pytest-xdist.readthedocs.io) workers, so install that
+package first. The framework's `parallel` extra brings it:
+
+```shell
+pip install pytest-xdist
+
+pip install "venom-framework[parallel]"
+```
+
+Without it, `venom test --parallel` stops with a message naming these commands.
+
+Venom starts one process per CPU core. Use `--processes` to choose the number yourself:
+
+```shell
+venom test --parallel --processes=4
+```
+
+Other options still apply, and pytest's own go after `--` as before:
+
+```shell
+venom test --parallel --filter=validation -- -q
+```
+
+> [!WARNING]
+> Tests run in parallel must not depend on one another, or on the order they run in. Each process
+> runs its own share of the tests and boots the application for itself.
+
+<a name="parallel-testing-and-databases"></a>
+### Parallel Testing and Databases
+
+Two processes writing to the same tables at the same time would break each other's tests, so in a
+parallel run every process gets a test database of its own. `TestCase` adds `_test_` and the
+process's token to the name of the default connection's database: with `DB_DATABASE=blog`, the
+first process uses `blog_test_1`, the second `blog_test_2`, and so on. A SQLite file is renamed
+the same way, `database/database.sqlite_test_1`.
+
+In-memory SQLite, which [RefreshDatabase](#resetting-the-database) uses unless you name another
+database, is already private to its process and is left alone.
+
+A test database that does not exist yet is created the first time a process needs it, then
+migrated, so tests using `DatabaseTransactions` find their tables. On MySQL, MariaDB and
+PostgreSQL it is created through the database you configured, which must exist, by a user that is
+allowed to create databases. The test databases stay in place between runs, so later runs start
+faster. To drop and create them again, for example after changing a migration, pass
+`--recreate-databases`:
+
+```shell
+venom test --parallel --recreate-databases
+```
+
+> [!NOTE]
+> Laravel does the same with `php artisan test --parallel --recreate-databases`. Two things
+> differ. Only the default connection gets a database per process. And on SQL Server the name is
+> changed but the database is not created for you: create `blog_test_1`, `blog_test_2` and so on
+> yourself, one for each process.
+
+<a name="parallel-testing-hooks"></a>
+### Parallel Testing Hooks
+
+Sometimes a process, or each test in it, needs something else prepared so that it does not share
+it with the other processes: a storage folder, a cache prefix, a search index. The
+`ParallelTesting` class lets you run code when a process or a test case is set up or torn down.
+Register the hooks in the `boot` method of a service provider:
+
+```python
+from venom import Artisan, ServiceProvider, public
+from venom.testing import ParallelTesting
+
+
+class AppServiceProvider(ServiceProvider):
+    @public
+    def boot(this):
+        ParallelTesting.setUpProcess(lambda token: ...)
+
+        ParallelTesting.setUpTestCase(lambda token, testCase: ...)
+
+        # Runs when a test database was just created
+        ParallelTesting.setUpTestDatabase(lambda database, token: Artisan.call('db:seed'))
+
+        ParallelTesting.tearDownTestCase(lambda token, testCase: ...)
+
+        ParallelTesting.tearDownProcess(lambda token: ...)
+```
+
+| Hook | When it runs | It receives |
+| --- | --- | --- |
+| `setUpProcess` | Once in each process, before its first test | the token |
+| `setUpTestCase` | Before every test | the token and the test case |
+| `setUpTestDatabase` | After the process's test database was created and migrated | the database name and the token |
+| `tearDownTestCase` | After every test | the token and the test case |
+| `tearDownProcess` | Once in each process, when it exits | the token |
+
+The hooks only run in a parallel run. Under plain `pytest` or `venom test` none of them is called.
+
+> [!NOTE]
+> Every test boots the application again, and with it your providers. A hook registered again
+> from the same line of code replaces the earlier one, so it still runs once.
+
+<a name="accessing-the-parallel-testing-token"></a>
+### Accessing the Parallel Testing Token
+
+Each process has a token: `'1'` for the first, `'2'` for the second, and so on. It is how the
+test databases get their names, and you may use it to keep any other resource apart:
+
+```python
+from venom.testing import ParallelTesting
+
+token = ParallelTesting.token()
+```
+
+Outside a parallel run, `token` returns `None`. `ParallelTesting.inParallel()` tells you which of
+the two you are in.
 
 <a name="the-testcase-class"></a>
 ## The TestCase Class

@@ -74,8 +74,8 @@ Venom needs very little:
 - Python 3.11 or newer (3.11, 3.12 and 3.13 are tested)
 - pip, which comes with Python
 - git, if you want `venom new` to initialise a repository for you (optional)
-- a MySQL, MariaDB or PostgreSQL server, only if you choose one of them (SQLite ships with Python and
-  needs nothing)
+- a MySQL, MariaDB, PostgreSQL or SQL Server server, only if you choose one of them (SQLite ships with
+  Python and needs nothing)
 
 You can check your Python version from a terminal:
 
@@ -110,6 +110,7 @@ Which database will your application use?
   [1] MySQL
   [2] MariaDB
   [3] PostgreSQL
+  [4] SQL Server
 Choose [0]:
 ```
 
@@ -145,8 +146,8 @@ as `2048-game` or `my app` is refused with a message that explains why.
     dependencies = ["venom-framework>=0.0.4,<0.1", "venom-orm>=0.0.2,<0.1"]
     ```
 
-    For MySQL, MariaDB and PostgreSQL the ORM is listed with its driver extra: `venom-orm[mysql]`,
-    `venom-orm[mariadb]` or `venom-orm[pgsql]`.
+    For MySQL, MariaDB, PostgreSQL and SQL Server the ORM is listed with its driver extra:
+    `venom-orm[mysql]`, `venom-orm[mariadb]`, `venom-orm[pgsql]` or `venom-orm[sqlsrv]`.
 4. Creates a virtual environment in `example-app/.venv` and installs those packages into it. If they
    cannot be installed from PyPI, it installs the same packages from their GitHub repositories, from
    the `0.x` branch of the current line. If that fails too, it prints the exact `pip install` command
@@ -160,7 +161,7 @@ as `2048-game` or `my app` is refused with a message that explains why.
 
 | Option | What it does |
 |---|---|
-| `--database=` | The database to use: `sqlite`, `mysql`, `mariadb` or `pgsql`. Skips the question. |
+| `--database=` | The database to use: `sqlite`, `mysql`, `mariadb`, `pgsql` or `sqlsrv`. Skips the question. |
 | `--path=` | Create the project inside this folder instead of the current one. |
 | `--no-interaction` | Never ask questions. The database defaults to SQLite. |
 | `--no-install` | Skip creating the virtual environment and installing the packages. |
@@ -175,7 +176,7 @@ venom new shop --database=pgsql --path=/home/ada/code --no-git
 
 When the terminal cannot answer questions (a script or a CI job), the installer behaves as if
 `--no-interaction` were passed and picks SQLite, unless `--database` names another database. An unknown
-database name stops the installer and lists the four it knows.
+database name stops the installer and lists the five it knows.
 
 Run `venom help new` to see the options from the command line.
 
@@ -315,8 +316,8 @@ one, for the `users`, `password_reset_tokens` and `sessions` tables:
 venom migrate
 ```
 
-For MySQL, MariaDB or PostgreSQL, `venom new` filled in the connection details with the usual local
-defaults. A MySQL application's `.env` has:
+For MySQL, MariaDB, PostgreSQL or SQL Server, `venom new` filled in the connection details with the
+usual local defaults. A MySQL application's `.env` has:
 
 ```ini
 DB_CONNECTION=mysql
@@ -327,14 +328,15 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-PostgreSQL uses port `5432` and the user `postgres`. Create the database on your server, adjust these
-values to match it, then run `venom migrate`.
+PostgreSQL uses port `5432` and the user `postgres`. SQL Server (`--database=sqlsrv`) uses port `1433`
+and the user `sa`. Create the database on your server, adjust these values to match it, then run
+`venom migrate`.
 
 To switch an existing SQLite application to another database later, change `DB_CONNECTION` and the
 other `DB_` values in `.env`, and install the driver for it:
 
 ```shell
-pip install "venom-orm[mysql]"      # or venom-orm[mariadb], venom-orm[pgsql]
+pip install "venom-orm[mysql]"      # or venom-orm[mariadb], venom-orm[pgsql], venom-orm[sqlsrv]
 ```
 
 Seed the database with the test user the starter seeder creates:
@@ -362,6 +364,7 @@ SQLite needs nothing more. For another database, an extra adds its driver:
 | `venom-framework[mysql]` | the MySQL driver |
 | `venom-framework[mariadb]` | the MariaDB driver |
 | `venom-framework[pgsql]` | the PostgreSQL driver (`[postgres]` is the same) |
+| `venom-framework[sqlsrv]` | the SQL Server driver |
 | `venom-framework[all]` | every driver |
 
 The `venomorm` extra from earlier releases still works and changes nothing. Every project `venom new`
