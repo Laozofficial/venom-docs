@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.19](#venom-0-0-19)
 - [Venom 0.0.18](#venom-0-0-18)
 - [Venom 0.0.17](#venom-0-0-17)
 - [Venom 0.0.16](#venom-0-0-16)
@@ -227,6 +228,16 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-19"></a>
+## Venom 0.0.19
+
+Venom 0.0.19 was released on December 12, 2026. Nothing in your code changes.
+
+- [The error pages](/docs/{{version}}/errors#the-error-page-that-teaches) are set in the Outfit font:
+  the page shown with `APP_DEBUG` on, and the plain status pages visitors see. Source code and file
+  paths stay in a monospace font. The font is loaded from Google Fonts; without a connection the pages
+  use the system's own font.
 
 <a name="venom-0-0-18"></a>
 ## Venom 0.0.18
