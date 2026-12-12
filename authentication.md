@@ -150,7 +150,7 @@ It also adds two lines to `routes/web.py`:
 
 ```python
 Auth.routes()
-Route.get('/home', lambda: view('home')).middleware('auth').name('home')
+Route.view('/home', 'home').middleware('auth').name('home')
 ```
 
 The command takes three options:

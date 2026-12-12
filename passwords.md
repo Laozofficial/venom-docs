@@ -121,9 +121,9 @@ The rest of this section shows what the generated controllers do, so you can wri
 The first route returns a view with a form for the email address:
 
 ```python
-from venom import Route, view
+from venom import Route
 
-Route.get('/forgot-password', lambda: view('auth.forgot-password')).middleware('guest').name('password.request')
+Route.view('/forgot-password', 'auth.forgot-password').middleware('guest').name('password.request')
 ```
 
 ```fang

@@ -81,7 +81,7 @@ from app.Http.Controllers.ProfileController import ProfileController
 Auth.routes()
 
 with Route.middleware('auth').group():
-    Route.get('/dashboard', lambda: view('dashboard')).name('dashboard')
+    Route.view('/dashboard', 'dashboard').name('dashboard')
     Route.get('/profile', [ProfileController, 'edit']).name('profile.edit')
     Route.patch('/profile', [ProfileController, 'update']).name('profile.update')
     Route.put('/password', [ProfileController, 'updatePassword']).name('password.change')
