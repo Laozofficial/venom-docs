@@ -80,7 +80,6 @@
     - [Console Tests](/docs/{{version}}/console-tests)
     - [Mocking](/docs/{{version}}/mocking)
 - ## Packages
-    - [AI Agents](/docs/{{version}}/ai)
     - [Sanctum](/docs/{{version}}/sanctum)
     - [Passport](/docs/{{version}}/passport)
     - [JWT](/docs/{{version}}/jwt)

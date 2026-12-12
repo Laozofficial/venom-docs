@@ -248,8 +248,6 @@ one place Venom was behind Laravel Octane. Nothing in your code changes.
 - Printing a date in a template, such as `{{ $user->created_at }}`, is faster.
 - With venom-orm 0.0.9, reading models and their attributes is faster too.
 
-Also new this release: [AI agents](/docs/{{version}}/ai), in a package of their own, `venom-ai`.
-
 <a name="venom-0-0-16"></a>
 ## Venom 0.0.16
 
