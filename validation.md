@@ -14,6 +14,7 @@
     - [Authorizing Form Requests](#authorizing-form-requests)
     - [Customizing the Error Messages](#customizing-the-error-messages)
     - [Preparing Input for Validation](#preparing-input-for-validation)
+- [Live Validation With Precognition](#live-validation-with-precognition)
 - [Manually Creating Validators](#manually-creating-validators)
     - [Automatic Redirection](#automatic-redirection)
     - [Named Error Bags](#named-error-bags)
@@ -480,6 +481,28 @@ def validationData(this):
     return {**this.all(), 'ip': this.ip()}
 ```
 
+<a name="live-validation-with-precognition"></a>
+## Live Validation With Precognition
+
+Precognition lets a form validate itself while the user is still typing, using the rules you already wrote on the server. Add the `precognitive` middleware to the route that receives the form:
+
+```python
+from venom import Route
+from app.Http.Controllers.PostController import PostController
+
+Route.post(/post, [PostController, 'store']).middleware('precognitive')
+```
+
+A request sent to that route with the header `Precognition: true` runs the route's middleware and its validation, and stops there. The post is not stored. When the input is valid, the response is `204 No Content` with the header `Precognition-Success: true`; when it is not, the response is the usual [422 JSON](#validation-error-response-format). The `Precognition-Validate-Only` header limits the check to the fields it names:
+
+```
+POST /post
+Precognition: true
+Precognition-Validate-Only: title
+```
+
+Both a form request and `request.validate` take part. The [Precognition documentation](/docs/{{version}}/precognition) covers the headers, the browser helper, side effects and testing.
+
 <a name="manually-creating-validators"></a>
 ## Manually Creating Validators
 
@@ -833,8 +856,10 @@ Validator.messagesFrom({
 })
 ```
 
+As in Laravel, the messages may also live in a language file. Run `venom lang:publish` to write `lang/en/validation.py`, which holds every message, then edit it or copy it into another language's directory. The validator uses the file of the current locale and follows the locale when it changes. See [publishing the language files](/docs/{{version}}/localization#publishing-the-language-files).
+
 > [!NOTE]
-> Laravel reads these messages from `lang/{locale}/validation.php`. Venom does not read a `lang/*/validation.py` file; messages come from `messagesFrom` and the per-call `messages`.
+> Give a rule's message in one place, either `messagesFrom` or a `validation.py` language file. Laravel's `custom` and `attributes` entries of `validation.php` are not read from `validation.py`.
 
 <a name="specifying-attributes-and-values"></a>
 ### Specifying Attributes and Values

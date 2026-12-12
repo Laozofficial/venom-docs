@@ -30,6 +30,17 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-10"></a>
+### venom-orm 0.0.10
+
+Released December 12, 2026, with Venom 0.0.20.
+
+- **Typed query chains.** The builder, relations, paginators and `Collection` are generic in the
+  model and the package ships `py.typed`: `User.where(...).first()` is `User | None` and `.get()` is
+  `Collection[User]`. Nothing changes at runtime. See [types](/docs/{{version}}/venomorm-types).
+- A model boots its mixins (`boot{MixinName}`), as Laravel boots a trait.
+- A model with a loaded relationship can be pickled, so it can be handed to a queued job.
+
 <a name="venom-orm-0-0-9"></a>
 ### venom-orm 0.0.9
 
@@ -240,6 +251,14 @@ The command framework and the `venom` executable.
 ```shell
 pip install "venom-console>=0.0.1,<0.1"
 ```
+
+<a name="venom-console-0-0-7"></a>
+### venom-console 0.0.7
+
+Released December 12, 2026, with Venom 0.0.20.
+
+- `venom new --database=sqlsrv` sets a new application up for SQL Server, and SQL Server is offered
+  when `venom new` asks which database to use. See [installation](/docs/{{version}}/installation).
 
 <a name="venom-console-0-0-6"></a>
 ### venom-console 0.0.6

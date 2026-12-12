@@ -92,7 +92,7 @@ A variable whose name is a Python keyword, such as `$class`, is renamed `class_`
 You display data passed to your Fang views by wrapping the variable in curly braces. Given this route:
 
 ```python
-Route.get('/', lambda: view('welcome', {'name': 'Samantha'}))
+Route.view('/', 'welcome', {'name': 'Samantha'})
 ```
 
 You display the contents of the `name` variable like so:

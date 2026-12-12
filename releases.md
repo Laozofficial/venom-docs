@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.20](#venom-0-0-20)
 - [Venom 0.0.19](#venom-0-0-19)
 - [Venom 0.0.18](#venom-0-0-18)
 - [Venom 0.0.17](#venom-0-0-17)
@@ -228,6 +229,33 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-20"></a>
+## Venom 0.0.20
+
+Venom 0.0.20 was released on December 12, 2026, with
+[venom-orm 0.0.10](/docs/{{version}}/package-releases#venom-orm-0-0-10) and
+[venom-console 0.0.7](/docs/{{version}}/package-releases#venom-console-0-0-7). Nothing in your code
+has to change.
+
+- **[Precognition](/docs/{{version}}/precognition).** Live validation from the front end: the
+  `precognitive` middleware validates a request sent with the `Precognition` header and stops before
+  the action. `venom install:precognition` writes a small browser helper.
+- **[`venom lang:publish`](/docs/{{version}}/localization#publishing-the-language-files).** The
+  framework ships its `auth`, `pagination`, `passwords` and `validation` lines, and the command copies
+  them into `lang/en` for you to change. A line in your file wins over the built-in one.
+- **[Prompts](/docs/{{version}}/prompts).** `text`, `select`, `multiselect`, `suggest`, `search`,
+  `spin` and the rest of Laravel Prompts, in `venom.prompts` and on every command. Tests answer them
+  with `expectsQuestion`, `expectsChoice` and the new `expectsSearch`.
+- **[`venom test --parallel`](/docs/{{version}}/testing#running-tests-in-parallel).** `venom test`
+  runs your tests; `--parallel` runs them in several processes, each with a test database of its own.
+- **[Model broadcasting](/docs/{{version}}/broadcasting#model-broadcasting).** A model with the
+  `BroadcastsEvents` mixin broadcasts its own created, updated and deleted events.
+- **[Typing](/docs/{{version}}/venomorm-types).** `auth().user()` reads as your own User model, and
+  query chains keep the model's type: `User.where(...).first()` is `User | None`.
+- `make:auth` and the starter kit write routes that only show a view with `Route.view()`.
+- `expectsChoice(question, answer, choices)` now checks the choices offered, as Laravel does. A test
+  that listed the wrong choices will fail until the list is corrected.
 
 <a name="venom-0-0-19"></a>
 ## Venom 0.0.19

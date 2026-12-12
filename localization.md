@@ -1,6 +1,7 @@
 # Localization
 
 - [Introduction](#introduction)
+    - [Publishing the Language Files](#publishing-the-language-files)
     - [Configuring the Locale](#configuring-the-locale)
 - [Defining Translation Strings](#defining-translation-strings)
     - [Using Short Keys](#using-short-keys)
@@ -42,8 +43,53 @@ Or, translation strings may be defined within JSON files that are placed within 
 
 We'll discuss each approach to managing translation strings within this documentation.
 
+<a name="publishing-the-language-files"></a>
+### Publishing the Language Files
+
+By default, the Venom application skeleton does not include the `lang` directory. The framework carries its own English lines for authentication, pagination, password resets and validation, so `__('auth.failed')` works in a new application. If you would like to customize these lines or translate them, publish them with the `lang:publish` command:
+
+```shell
+venom lang:publish
+```
+
+The command creates the `lang` directory if it does not exist and writes four files into `lang/en`:
+
+| File | Lines |
+| --- | --- |
+| `auth.py` | `failed`, `password` and `throttle`. The generated login controller answers a failed login with `failed` |
+| `pagination.py` | `previous` and `next`, the labels of pagination links |
+| `passwords.py` | `reset`, `sent`, `throttled`, `token` and `user`, the [password reset statuses](/docs/{{version}}/passwords#statuses-and-messages) |
+| `validation.py` | One message per validation rule |
+
+A file you have published before is left alone, so your edits are safe when you run the command again. The `--existing` option republishes only the files that are already in your `lang/en` directory, replacing them with the framework's current lines, and `--force` overwrites all four:
+
+```shell
+venom lang:publish --existing
+
+venom lang:publish --force
+```
+
+A published file takes precedence over the framework's lines, one line at a time. A line you delete from a published file falls back to the framework's line, so a file may hold only the lines you want to change:
+
+```python
+# lang/en/auth.py
+
+translations = {
+    'failed': 'Wrong email or password.',
+}
+```
+
+```python
+__('auth.failed')    # Wrong email or password.
+__('auth.password')  # The provided password is incorrect.
+```
+
+To translate the lines, copy a published file into the directory of another language, such as `lang/fr/validation.py`, and translate its values. The validator reads its messages from the `validation` file of the current locale, then the fallback locale, then the framework. It follows the locale when you [change it at runtime](#changing-the-locale-at-runtime).
+
+The controllers that `venom make:auth` and `venom install:starter-kit` write read their messages with `__('auth.failed')` and `__(status)`, so they follow your published `auth` and `passwords` files.
+
 > [!NOTE]
-> Validation error messages are not read from the `lang` directory. To translate them, see [specifying custom messages globally](/docs/{{version}}/validation#specifying-custom-messages-globally).
+> Laravel's `validation.php` also has `custom` and `attributes` entries. Venom does not read those two keys from `validation.py`: name attributes and write per-field messages on the validator or the form request, as the [validation documentation](/docs/{{version}}/validation#customizing-the-error-messages) describes. The paginator's own link labels are not read from `pagination.py` yet; use `__('pagination.previous')` and `__('pagination.next')` in a pagination view you write yourself.
 
 > [!NOTE]
 > Laravel's group files are PHP arrays (`lang/en/messages.php`). Venom's are Python files (`lang/en/messages.py`). A group may also be a JSON file, `lang/en/messages.json`, which Venom reads when there is no `.py` file. An older project that keeps its translations in `resources/lang` still works: Venom uses that folder when `lang` does not exist.

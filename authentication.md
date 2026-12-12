@@ -150,7 +150,7 @@ It also adds two lines to `routes/web.py`:
 
 ```python
 Auth.routes()
-Route.get('/home', lambda: view('home')).middleware('auth').name('home')
+Route.view('/home', 'home').middleware('auth').name('home')
 ```
 
 The command takes three options:
@@ -268,6 +268,8 @@ def show(this, post: Post, auth: ctx.Auth):
 ```
 
 `auth()` returns the same object as `auth`, and `auth('api')` switches to the `api` guard.
+
+To your editor and to a type checker, each of these returns your application's own user model, so `auth().user().email` completes and a misspelled column is flagged. The model is the one `config/auth.py` names for the default guard, written down by `venom model:types`. See [the logged-in user](/docs/{{version}}/venomorm-types#the-logged-in-user).
 
 `auth()` is shared with every Fang template, so views can greet the user directly:
 
