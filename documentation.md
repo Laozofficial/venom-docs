@@ -82,6 +82,9 @@
 - ## Packages
     - [AI Agents](/docs/{{version}}/ai)
     - [AI Agents in a Real App](/docs/{{version}}/ai-in-practice)
+    - [AI Agents: MCP](/docs/{{version}}/ai-mcp)
+    - [AI Agents: Observability](/docs/{{version}}/ai-observability)
+    - [AI Agents: Voice](/docs/{{version}}/ai-voice)
     - [Sanctum](/docs/{{version}}/sanctum)
     - [Passport](/docs/{{version}}/passport)
     - [JWT](/docs/{{version}}/jwt)
