@@ -105,6 +105,11 @@ users = User.where('votes', '>', 100) \
     .paginate(15)
 ```
 
+> [!NOTE]
+> The `\` at the end of a line tells Python the statement carries on to the next line, so a long
+> chain can put each call on its own line. Wrapping the chain in `( ... )` does the same. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 The items of a model paginator are model instances, and soft deleted rows stay hidden as in any other model query.
 
 When you call `paginate` on a model query with no page size, the model's `perPage` is used. It is 15 unless you change it:

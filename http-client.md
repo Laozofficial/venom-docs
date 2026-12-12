@@ -796,6 +796,11 @@ If you would like to fake a sequence of responses but do not need to specify a s
     .whenEmpty(Http.response()))
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 `fakeSequence` also accepts a URL pattern, such as `Http.fakeSequence('github.com/*')`.
 
 <a name="fake-callback"></a>

@@ -805,6 +805,11 @@ batch = (Bus.batch([
 return batch.id
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 | Callback | When it runs | Receives |
 |---|---|---|
 | `progress` | after each job that finished, successfully or not | the batch |

@@ -2591,6 +2591,11 @@ uri = (Uri.of('https://example.com')
 str(uri)                                     # 'https://example.com/users?page=2#top'
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 Make one from a path of your application, a named route, or a signed route:
 
 ```python

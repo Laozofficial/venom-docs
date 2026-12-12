@@ -508,6 +508,11 @@ posts = Post.select('posts.*') \
 posts[0].last_commented_at   # a datetime
 ```
 
+> [!NOTE]
+> The `\` at the end of a line tells Python the statement carries on to the next line, so a long
+> chain can put each call on its own line. Wrapping the chain in `( ... )` does the same. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 To add casts to a single model instance, use `mergeCasts`. `hasCast` tells you whether an attribute has a cast, optionally of one of the given types:
 
 ```python

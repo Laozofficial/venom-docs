@@ -289,6 +289,11 @@ class ResetPasswordNotification(Notification):
                 .line('If you did not request a password reset, no further action is required.'))
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 ```python
 from venom import Authenticatable, Notifiable
 from venomorm import Model

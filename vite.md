@@ -315,6 +315,11 @@ from venom import Vite
      .withEntryPoints(['resources/js/app.js']))    # what a bare @vite() loads
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 Change the same names in `vite.config.js`, so Vite writes where Venom reads.
 
 | Method | What it answers |

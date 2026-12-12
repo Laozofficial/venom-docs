@@ -37,6 +37,11 @@ names = User.all() \
     .map(lambda user: user.name)
 ```
 
+> [!NOTE]
+> The `\` at the end of a line tells Python the statement carries on to the next line, so a long
+> chain can put each call on its own line. Wrapping the chain in `( ... )` does the same. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 The methods work the same way on collections of models and on collections of plain rows from the [query builder](/docs/{{version}}/queries). Wherever a method takes a key, it reads that attribute of a model, or that key of a `dict`.
 
 > [!NOTE]

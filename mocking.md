@@ -635,6 +635,11 @@ mail.assertHasTo('ada@example.com') \
     .assertDontSeeInHtml('Invoice')
 ```
 
+> [!NOTE]
+> The `\` at the end of a line tells Python the statement carries on to the next line, so a long
+> chain can put each call on its own line. Wrapping the chain in `( ... )` does the same. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 The full list:
 
 | Assertion | Checks |
