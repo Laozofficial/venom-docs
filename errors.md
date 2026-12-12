@@ -26,6 +26,7 @@
     - [The abort Helpers](#the-abort-helpers)
     - [Raising an HttpException](#raising-an-httpexception)
     - [How HTTP Exceptions Are Rendered](#how-http-exceptions-are-rendered)
+    - [Custom HTTP Error Pages](#custom-http-error-pages)
 - [Not Found Responses](#not-found-responses)
     - [Missing Routes](#missing-routes)
     - [Missing Records](#missing-records)
@@ -82,12 +83,14 @@ The same object is `app.exceptions`, so a `bootstrap/app.py` that builds the app
 
 With `APP_DEBUG` on, an unhandled exception renders a page with:
 
-- the exception's class and message, and the file, line and function in **your** code where it happened;
-- the request's method and URL;
-- a green "How to fix it" box, when Venom recognises the mistake, with an explanation, the fix, and the command to run if there is one;
-- the stack, newest frame first. Frames from your project are open, with the surrounding source lines and the failing line highlighted. Frames from Venom, its packages and Python's own libraries are folded into a "framework frames" line you can expand;
-- the request's headers, with `Cookie`, `Authorization`, `Proxy-Authorization`, `X-CSRF-TOKEN`, `X-XSRF-TOKEN` and `X-Api-Key` shown as `(hidden)`;
-- the exception that caused it, when the exception was raised while handling another one.
+- the exception's class and message, a `500` badge with the request's method and URL, and the file, line and function in **your** code where it happened;
+- a "Likely problem" box. When Venom recognises the mistake it holds an explanation, a line starting "How to fix it:", and the command to run if there is one. When it does not, the box points you at the line to start from;
+- the stack, laid out as Laravel's error page is: the frames in a list on the left, newest first, and the source of the chosen frame on the right with the failing line marked. The newest frame in your own code is open when the page loads. Frames from Venom, its packages and Python's own libraries are folded into a "framework frames" line; expand it and any of them can be opened too;
+- for an error inside a Fang template, a frame for the template itself, showing its own lines;
+- the exceptions that led to this one, when it was raised while handling another;
+- the request: its query string and its headers. `Cookie`, `Authorization`, `Proxy-Authorization`, `X-CSRF-TOKEN`, `X-XSRF-TOKEN` and `X-Api-Key` are shown as `(hidden)`, and so is the value of any query field whose name contains `password`, `secret`, `token`, `key`, `card`, `cvv` or `pin`, in the address as well.
+
+The bar at the top shows the Python and Venom versions, switches the page between light and dark, and has a "Copy as Markdown" button that copies the error, the likely problem and the stack for pasting into an issue or a chat.
 
 For example, a route that queries a table before its migration has run:
 
@@ -148,6 +151,7 @@ Venom recognises the mistakes beginners make most often. Among them:
 | A relationship is not declared on the model | declaring it, and matching the name used in `with_()` and `load()` |
 | A model has no such attribute | checking the column name or declaring the relationship |
 | A view file was not found | creating it, `venom make:view posts.index` |
+| A PHP function is called in a Fang template, such as `implode()` or `strlen()` | the Python to write in its place: `', '.join(items)`, `len(text)` |
 | A Fang template has an error | the usual causes: a missing `@endif` or `@endforeach`, a variable the controller did not pass |
 | An action is missing an argument | making the route's parameter names match the action's |
 | `APP_KEY` is missing | `venom key:generate` |
@@ -160,6 +164,14 @@ Venom recognises the mistakes beginners make most often. Among them:
 | A validation exception escaped a command or job | catching it and reading `error.errors()` |
 | A key was not in a dict | `.get(key, default)`, or `request.input()` |
 | A function kept calling itself | breaking the loop, or `saveQuietly()` in model events |
+| A value that was expected is `None` | `findOrFail()` and `firstOrFail()`, or checking the value first |
+| A name is not defined | checking the spelling and the import; in a view, passing it from the controller |
+| Something was called that is not a function | removing the brackets, as in `page.items` |
+| A function was called with the wrong arguments | comparing the call with the definition |
+| An object has no such attribute | checking the spelling, and what the object really is with `dump()` |
+| A list was read past its end | checking the length, or `collection.first()` |
+| A file is missing, or a path was refused | `basePath()` and `storagePath()`, and write access to `storage/` |
+| A number was divided by zero | checking for zero first |
 
 <a name="teaching-your-own-exceptions"></a>
 ## Teaching Your Own Exceptions
@@ -223,6 +235,8 @@ Every unhandled exception is written to your default [log channel](/docs/{{versi
 ```
 [2026-12-09 10:15:02] local.ERROR: RuntimeError: kaboom {"exception": "Traceback (most recent call last): ...", "url": "http://localhost:8000/boom", "method": "GET"}
 ```
+
+When Venom recognises the error, the entry also carries a `likely_problem` key: the title of the solution and its fix, the same words the error page shows. A visitor in production sees none of it, so the log is where you read what probably went wrong.
 
 This happens whether `APP_DEBUG` is on or off, so production errors are always in `storage/logs`. HTTP exceptions, validation failures and the other exceptions Venom [renders for you](#exceptions-venom-renders-for-you) are expected outcomes, not errors, and are not reported.
 
@@ -588,8 +602,36 @@ A request that expects JSON (`request.expectsJson()`), which includes every requ
 
 A browser receives a small, centred HTML page with the status, its standard text and your message. The exception's headers are added to either response.
 
+<a name="custom-http-error-pages"></a>
+### Custom HTTP Error Pages
+
+As in Laravel, you may give a status code a page of your own. Create a view named after the status in `resources/views/errors`, and Venom renders it in place of the built-in page: `resources/views/errors/404.fang.html` for a 404, `500.fang.html` for the 500 page visitors see when `APP_DEBUG` is off, `403.fang.html`, `419.fang.html`, `503.fang.html` and so on.
+
+```fang
+@extends('layouts.app')
+
+@section('content')
+    <h1>{{ $status }}</h1>
+    <p>{{ $message }}</p>
+    <a href="/">Back to the home page</a>
+@endsection
+```
+
+The view receives four values:
+
+| Variable | Holds |
+| --- | --- |
+| `$status` | the status code, such as `404` |
+| `$title` | the status's standard words, such as `Not Found` |
+| `$message` | the exception's message, or the standard words when it has none |
+| `$exception` | the exception, when there is one |
+
+A client that asks for JSON still gets JSON. With `APP_DEBUG` on, an unhandled exception still shows the developer's error page, so your `500` view is only seen in production.
+
 > [!NOTE]
-> Laravel renders `resources/views/errors/404.blade.php` when it exists. Venom's HTTP error pages are built in and are not looked up as views. To answer an HTTP exception with your own page, register a [render callback](#render-callbacks) for `HttpException`.
+> If the error view itself fails, Venom falls back to the built-in page, so one error never turns into another. Keep the `500` view simple: when the database is what failed, a layout that reads from the database fails with it.
+
+For anything beyond a page per status, register a [render callback](#render-callbacks) for `HttpException`.
 
 <a name="not-found-responses"></a>
 ## Not Found Responses
