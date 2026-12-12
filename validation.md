@@ -833,8 +833,10 @@ Validator.messagesFrom({
 })
 ```
 
+As in Laravel, the messages may also live in a language file. Run `venom lang:publish` to write `lang/en/validation.py`, which holds every message, then edit it or copy it into another language's directory. The validator uses the file of the current locale and follows the locale when it changes. See [publishing the language files](/docs/{{version}}/localization#publishing-the-language-files).
+
 > [!NOTE]
-> Laravel reads these messages from `lang/{locale}/validation.php`. Venom does not read a `lang/*/validation.py` file; messages come from `messagesFrom` and the per-call `messages`.
+> Give a rule's message in one place, either `messagesFrom` or a `validation.py` language file. Laravel's `custom` and `attributes` entries of `validation.php` are not read from `validation.py`.
 
 <a name="specifying-attributes-and-values"></a>
 ### Specifying Attributes and Values

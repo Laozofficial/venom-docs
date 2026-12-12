@@ -328,8 +328,10 @@ the English sentence the generated views show:
 | `Password.INVALID_TOKEN` | `passwords.token` | This password reset token is invalid. |
 | `Password.RESET_THROTTLED` | `passwords.throttled` | Please wait before retrying. |
 
-The values are Laravel's translation keys, so you can also translate them with
-`__(status)` and a `passwords` language file.
+The values are Laravel's translation keys, so `__(status)` gives the same sentence, read from the
+`passwords` language file. The controllers `venom make:auth` writes use `__(status)`, so they show
+your own wording once you [publish the language files](/docs/{{version}}/localization#publishing-the-language-files)
+and edit `lang/en/passwords.py`. `Password.message(status)` always answers in the built-in English.
 
 > [!WARNING]
 > Answering "We can't find a user with that email address" tells a visitor which addresses have
