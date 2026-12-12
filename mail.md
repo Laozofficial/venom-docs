@@ -508,6 +508,11 @@ class OrderShipped(Mailable):
             .metadata('order_id', this.order.id))
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 The other chain methods are `to`, `cc`, `bcc`, `replyTo`, `markdown`, `html`, `attachMany`, `mailer` (send through a particular mailer), `withMessage` (a function that receives the `Message`, like `using`) and `withTheme`. You may mix both styles: values from `envelope` and `content` win, and recipients from both are combined.
 
 <a name="markdown-mailables"></a>

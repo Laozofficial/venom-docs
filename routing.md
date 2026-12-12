@@ -2,6 +2,7 @@
 
 - [Basic Routing](#basic-routing)
     - [What Is a Lambda?](#what-is-a-lambda)
+    - [Why Chains Are Wrapped in Brackets](#chains-in-brackets)
     - [The Default Route Files](#the-default-route-files)
     - [API Routes Answer in JSON](#api-routes-answer-in-json)
     - [Decorated Routes and Lambda Routes](#decorated-routes-and-lambda-routes)
@@ -99,6 +100,44 @@ adults = users.filter(lambda user: user.age >= 18)    # the same thing, inline
 ```
 
 For routes there is a third spelling, the [decorated route](#decorated-routes-and-lambda-routes), which puts the route on top of a function.
+
+<a name="chains-in-brackets"></a>
+### Why Chains Are Wrapped in Brackets
+
+Many examples in these docs put a pair of brackets around a chain of method calls:
+
+```python
+posts = (Post.where('published', True)
+    .with_('author')
+    .latest()
+    .get())
+```
+
+The brackets are there because of how Python reads lines. PHP keeps reading a statement until it reaches the `;`, so a chain can run over as many lines as you like. Python has no `;`. It ends a statement at the end of the line, so without the brackets it would stop after `Post.where('published', True)` and then fail on the next line, because a line cannot begin with `.with_('author')`.
+
+Wrapping the chain in `( ... )` tells Python to keep reading until the closing bracket. The brackets change nothing about what the code does. They only let you put each call on its own line.
+
+A chain that fits on one line needs no brackets at all:
+
+```python
+posts = Post.where('published', True).with_('author').latest().get()
+```
+
+If you would rather not use them, there are two other ways to break a long chain. You can end each line with a backslash, though a stray space after a backslash is an error:
+
+```python
+posts = Post.where('published', True)     .with_('author')     .latest()     .get()
+```
+
+Or you can build the query one step at a time, which is also the way to add a step only under some condition:
+
+```python
+query = Post.where('published', True)
+query = query.with_('author')
+posts = query.latest().get()
+```
+
+All four forms run the same query. The docs use the brackets because Python's own style guide recommends them for long lines.
 
 <a name="the-default-route-files"></a>
 ### The Default Route Files

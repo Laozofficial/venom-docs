@@ -92,6 +92,11 @@ class InvoicePaid(Notification):
         return {}
 ```
 
+> [!NOTE]
+> Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
+> several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
+> [Why Chains Are Wrapped in Brackets](/docs/{{version}}/routing#chains-in-brackets)
+
 Pass `--markdown` (or `-m`) to write a [Markdown mail](#markdown-mail-notifications) notification and create its template. `--force` overwrites an existing class.
 
 <a name="sending-notifications"></a>
