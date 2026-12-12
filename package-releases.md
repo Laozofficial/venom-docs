@@ -314,6 +314,20 @@ AI agents: tools, structured answers, streaming, conversations and test fakes, o
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
 
+<a name="venom-ai-0-0-2"></a>
+### venom-ai 0.0.2
+
+Released December 12, 2026.
+
+- `venom make:agent` asks whether the agent runs on Claude or on OpenAI (or takes
+  `--provider=claude` / `--provider=openai`) and writes a complete file for that choice: two sample
+  tools, approval, every common setting explained in a comment, and examples of calling it. See
+  [your first agent](/docs/{{version}}/ai#your-first-agent).
+- Tools no longer need type hints. Say an input's type in plain words in the docstring, such as
+  `orderNumber (text): ...` or `limit (whole number): ...`, or let it be taken from the default
+  value. Type hints still work and win when both are there. See
+  [function tools](/docs/{{version}}/ai#function-tools).
+
 <a name="venom-ai-0-0-1"></a>
 ### venom-ai 0.0.1
 
