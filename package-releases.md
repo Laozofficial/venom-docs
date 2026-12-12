@@ -6,6 +6,7 @@
 - [venom-fang](#venom-fang)
 - [venom-console](#venom-console)
 - [venom-validator](#venom-validator)
+- [venom-ai](#venom-ai)
 
 <a name="introduction"></a>
 ## Introduction
@@ -28,6 +29,17 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 ```shell
 pip install "venom-orm>=0.0.1,<0.1"
 ```
+
+<a name="venom-orm-0-0-9"></a>
+### venom-orm 0.0.9
+
+Released December 12, 2026, with Venom 0.0.17.
+
+- Reading an attribute of a model is faster. The model's casts are no longer worked out again on every
+  read, and a date is parsed once per stored value instead of every time it is read.
+- Reading rows is faster. A model without an `onRetrieved` hook no longer pays for looking one up on
+  every row.
+- Dates stored as `Y-m-d H:i:s` are read without the slower search through other layouts.
 
 <a name="venom-orm-0-0-8"></a>
 ### venom-orm 0.0.8
@@ -170,6 +182,15 @@ The Fang template engine.
 pip install "venom-fang>=0.0.1,<0.1"
 ```
 
+<a name="venom-fang-0-0-6"></a>
+### venom-fang 0.0.6
+
+Released December 12, 2026, with Venom 0.0.17.
+
+- `fang.watchFiles = False` reads each template once and serves it from memory, without asking the disk
+  on every render whether the file changed. `flushCache()` makes Fang read them again. Templates are
+  still watched by default. In a Venom app, `venom view:cache` turns this on for you.
+
 <a name="venom-fang-0-0-5"></a>
 ### venom-fang 0.0.5
 
@@ -282,3 +303,31 @@ Released December 9, 2026. Renamed from `piravel-validation` to `venom-validator
 ### venom-validator 0.0.1
 
 Released December 9, 2026. The first release.
+
+<a name="venom-ai"></a>
+## venom-ai
+
+AI agents: tools, structured answers, streaming, conversations and test fakes, on Claude or OpenAI. See
+[AI agents](/docs/{{version}}/ai). Works inside Venom and in any Python project.
+
+```shell
+pip install "venom-ai[anthropic]>=0.0.1,<0.1"
+```
+
+<a name="venom-ai-0-0-1"></a>
+### venom-ai 0.0.1
+
+Released December 12, 2026.
+
+The first release.
+
+- [Agents](/docs/{{version}}/ai#your-first-agent): instructions, tools and a model, run in a loop with a step limit.
+- [Tools](/docs/{{version}}/ai#tools) from functions marked `@tool` or `Tool` classes. Arguments are checked before a
+  tool runs, a failing tool is reported to the model, and tools that need approval ask the agent first.
+- [Structured answers](/docs/{{version}}/ai#structured-answers) in the shape of a dataclass, a `TypedDict` or a
+  JSON Schema, checked before your code gets them.
+- [Streaming](/docs/{{version}}/ai#streaming) with `agent.stream()` and `streamResponse()`.
+- [Conversations](/docs/{{version}}/ai#conversations) kept in files, a database table or memory.
+- [Claude and OpenAI drivers](/docs/{{version}}/ai#providers), retries, and failover to another provider.
+- [`Ai.fake()`](/docs/{{version}}/ai#testing) for tests, and `Ai.preventStrayRequests()`.
+- `venom ai:install`, `venom make:agent`, `venom make:tool`, and `agent.queue()`.
