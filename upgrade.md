@@ -38,7 +38,7 @@ Then install the new versions and run your tests:
 
 ```shell
 pip install -e .
-venom test
+pytest
 ```
 
 Commit your work before you upgrade, so the upgrade is one change you can read with `git diff` and
