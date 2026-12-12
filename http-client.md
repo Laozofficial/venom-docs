@@ -23,6 +23,7 @@
     - [Inspecting Requests](#inspecting-requests)
     - [Recording Requests and Responses](#recording-requests-and-responses)
     - [Resetting the Client Between Tests](#resetting-the-client-between-tests)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -1034,3 +1035,43 @@ Http.fake({'payments.example.com/*': Http.sequence().pushStatus(503).push({'ok':
 
 assert Http.retry(3, 1000).get('https://payments.example.com/charge')['ok'] is True
 ```
+
+<a name="async"></a>
+## Async
+
+In an `async def` controller, await the same calls with `Async` on the verb. The request is sent on `httpx.AsyncClient`, so the event loop keeps serving other requests while it waits. Options are chained as usual; only the last call is awaited:
+
+```python
+from venom import Http
+
+response = await Http.withToken(token).timeout(5).getAsync('https://api.example.com/users', {'page': 2})
+created = await Http.acceptJson().postAsync('https://api.example.com/users', {'name': 'Ada'})
+```
+
+`getAsync`, `headAsync`, `postAsync`, `putAsync`, `patchAsync`, `deleteAsync`, `optionsAsync` and `sendAsync` return the same `Response` as their sync forms. Retries wait with `asyncio.sleep`, and `Http.fake()`, `assertSent` and the other assertions see async requests too.
+
+`Http.poolAsync` sends every request in the pool at the same time and returns the same dict as `Http.pool`:
+
+```python
+responses = await Http.poolAsync(lambda pool: [
+    pool.as_('first').get('https://api.example.com/a'),
+    pool.as_('second').get('https://api.example.com/b'),
+])
+```
+
+Middleware works for async requests. An `async def` middleware receives a `next` that it awaits; a sync middleware runs on a worker thread, as it would for a sync request:
+
+```python
+from venom import Http, Log
+
+
+async def timed(request, next):
+    response = await next(request)
+    Log.info(f'{request.url()} answered {response.status()}')
+    return response
+
+await Http.withMiddleware(timed).getAsync(url)
+```
+
+> [!NOTE]
+> httpx is installed with Venom, so the async client needs nothing extra. See [Async](/docs/{{version}}/async) for running Venom with async controllers.

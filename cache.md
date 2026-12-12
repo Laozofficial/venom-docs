@@ -16,6 +16,7 @@
 - [Clearing the Cache From the Console](#clearing-the-cache-from-the-console)
 - [Adding Custom Cache Drivers](#adding-custom-cache-drivers)
 - [Events](#events)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -524,3 +525,40 @@ Cache.listen(lambda kind, store, key, value, seconds: Log.debug(f'cache {kind}: 
 
 > [!NOTE]
 > Laravel dispatches event classes such as `CacheHit` and `KeyWritten`. Venom calls the listeners you register with `Cache.listen` instead.
+
+<a name="async"></a>
+## Async
+
+Every cache method that reads or writes the store has an `Async` twin for `async def` code: `getAsync`, `manyAsync`, `hasAsync`, `missingAsync`, `pullAsync`, `putAsync`, `putManyAsync`, `addAsync`, `foreverAsync`, `rememberAsync`, `rememberForeverAsync`, `incrementAsync`, `decrementAsync`, `forgetAsync` and `flushAsync`. They take the same arguments, fire the same events and work with tags:
+
+```python
+from venom import Cache
+
+count = await Cache.getAsync('users:count', 0)
+await Cache.store('redis').putAsync('report', report, 600)
+await Cache.tags(['people']).putAsync('ada', ada, 60)
+```
+
+The `rememberAsync` callback may be a plain function or an `async def` one. A plain function runs on a worker thread, so a query inside it does not hold up the event loop:
+
+```python
+async def loadRates():
+    return (await Http.getAsync('https://rates.example.com/latest')).json()
+
+rates = await Cache.rememberAsync('rates', 3600, loadRates)
+count = await Cache.rememberAsync('users:count', 600, lambda: User.query().count())
+```
+
+Locks have `getAsync`, `blockAsync`, `releaseAsync` and `forceReleaseAsync`, and work with `async with`. `blockAsync` waits with `asyncio.sleep`:
+
+```python
+await Cache.lock('reports', 10).blockAsync(5, buildReport)
+
+async with Cache.lock('invoice:7', 10):
+    ...
+```
+
+The `redis` store talks to Redis through `redis.asyncio`, and the `array` and `null` stores answer in place. The `file`, `database`, `memcached` and `dynamodb` stores, and stores of your own, run the sync method on a worker thread.
+
+> [!NOTE]
+> The Redis store needs the `redis` package for async calls, which `venom install:async` installs. Without it, an async call on that store raises `AsyncNotInstalled`, naming the package. See [Async](/docs/{{version}}/async).

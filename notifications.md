@@ -47,6 +47,7 @@
 - [Testing](#testing)
     - [On-Demand Notifications](#on-demand-notifications-testing)
     - [Asserting the Channel](#asserting-the-channel)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -921,3 +922,22 @@ Notification.assertNotSentVia(InvoicePaid, 'mail')
 ```
 
 The function receives the notification, its channels and the notifiable, as with `assertSentTo`; it may take only the first ones it needs.
+
+<a name="async"></a>
+## Async
+
+In `async def` code, send with `notifyAsync` or `Notification.sendAsync`. The notification goes to the same channels, with the same `notification.sending` and `notification.sent` events:
+
+```python
+from venom import Notification
+
+await user.notifyAsync(InvoicePaid(invoice))
+await Notification.sendAsync(users, InvoicePaid(invoice))
+await Notification.route('mail', 'taylor@example.com').notifyAsync(InvoicePaid(invoice))
+await user.notifyNowAsync(InvoicePaid(invoice), ['mail'])
+```
+
+A notification that implements `ShouldQueue` is queued, as with `notify`. The mail channel sends through the mailer's `sendAsync`. A channel of your own may add `sendAsync(notifiable, notification)`; without it, its `send` runs on a worker thread, as do the database, broadcast, Slack and Vonage channels. `Notification.fake()` records async sends, so the same assertions work.
+
+> [!NOTE]
+> See [Async](/docs/{{version}}/async) for running Venom with async controllers.

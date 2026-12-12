@@ -52,6 +52,7 @@
     - [Testing Job Batches](#testing-job-batches)
     - [Faking the Queue](#faking-the-queue)
 - [Custom Queue Drivers](#custom-queue-drivers)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -1440,3 +1441,38 @@ class AppServiceProvider(ServiceProvider):
     'beanstalkd': {'driver': 'beanstalkd', 'queue': 'default', 'host': env('BEANSTALKD_HOST')},
 },
 ```
+
+<a name="async"></a>
+## Async
+
+In `async def` code, dispatch with `dispatchAsync`. The job is pushed without blocking the event loop. Options may be chained before the `await`:
+
+```python
+from venom.queue import Bus, Queue, dispatchAsync
+
+await ProcessPodcast.dispatchAsync(podcast)
+await ProcessPodcast.dispatchAsync(podcast).onQueue('audio').delay(60)
+await ProcessPodcast.dispatch(podcast).onQueue('audio').dispatchAsync()
+await dispatchAsync(ProcessPodcast(podcast))
+
+await Bus.dispatchAsync(ProcessPodcast(podcast))
+await Queue.pushAsync(ProcessPodcast(podcast))
+await Queue.laterAsync(60, ProcessPodcast(podcast))
+```
+
+The same rules apply as for `dispatch`: unique jobs, `afterCommit`, `Bus.fake()` and `Queue.fake()`. The `redis` connection pushes through `redis.asyncio`. The `database`, `sqs` and `sync` connections, and connections of your own, push on a worker thread; on `sync` the job itself runs there.
+
+A job's `handle` may be `async def`. Workers stay as they are: `venom queue:work` runs an async `handle` to the end like any other job, and so do queued listeners and closures:
+
+```python
+from venom import Cache, Http, Job
+
+
+class RefreshRates(Job):
+    async def handle(this):
+        rates = await Http.getAsync('https://rates.example.com/latest')
+        await Cache.putAsync('rates', rates.json(), 3600)
+```
+
+> [!NOTE]
+> The Redis connection needs the `redis` package for async pushes, which `venom install:async` installs. See [Async](/docs/{{version}}/async).
