@@ -690,8 +690,16 @@ password = this.secret('What is the password?')
 name = this.anticipate('What is your name?', ['Taylor', 'Dayle'])
 ```
 
-> [!NOTE]
-> Venom has no equivalent of the Laravel Prompts package. The prompts above are the ones a command has.
+A command also has the richer prompts of Laravel Prompts: `text`, `textarea`, `password`, `select`, `multiselect`, `suggest`, `search`, `multisearch`, `pause` and `spin`. On a terminal they are drawn in place and driven by the arrow keys, they validate the answer and ask again, and anywhere else they fall back to a plain typed question:
+
+```python
+name = this.text('What is your name?', placeholder='E.g. Ada', required=True)
+roles = this.multiselect('Which roles?', ['admin', 'editor', 'viewer'], default=['viewer'])
+user = this.search('Find a user', lambda typed: User.where('name', 'like', f'%{typed}%').pluck('name', 'id').all())
+report = this.spin(lambda: this.buildReport(), 'Building the report...')
+```
+
+The [prompts documentation](/docs/{{version}}/prompts) describes each of them and their options.
 
 <a name="writing-output"></a>
 ### Writing Output

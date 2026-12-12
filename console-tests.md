@@ -4,6 +4,8 @@
 - [Success / Failure Expectations](#success-failure-expectations)
 - [Input / Output Expectations](#input-output-expectations)
     - [Confirmation Expectations](#confirmation-expectations)
+    - [Prompt Expectations](#prompt-expectations)
+    - [Faking the Keyboard](#faking-the-keyboard)
     - [Reading the Output](#reading-the-output)
 - [Running a Command in a Test](#running-a-command-in-a-test)
     - [Capturing Output](#capturing-output)
@@ -84,9 +86,10 @@ def test_console_command(this):
 A question is matched by its exact text, and its answer is returned to the command as if the
 user had typed it. The test fails when the command asks a question you did not expect, or when a
 question you expected is never asked. `expectsQuestion` answers every kind of prompt: `ask`,
-`secret`, `anticipate`, `confirm` and `choice`. `expectsChoice` is the same, for readability; its
-list of choices is accepted but not checked. For a `choice` with `multiple=True`, answer with a
-list.
+`secret`, `anticipate`, `confirm` and `choice`. `expectsChoice` answers a `choice` and also checks
+the choices the command offered: the test fails when they are not the ones you listed, in any
+order. Pass `strict=True` to check the order as well, or leave the list out to check nothing. For
+a `choice` with `multiple=True`, answer with a list.
 
 `expectsOutput` and `doesntExpectOutput` compare whole lines of output. To check for a piece of
 a line, use `expectsOutputToContain`:
@@ -108,6 +111,118 @@ is `'yes'` or `'no'` (or `True` or `False`), and it defaults to `'no'`:
 ```python
 this.artisan('module:import')     .expectsConfirmation('Do you really wish to run this command?', 'no')     .assertExitCode(1)
 ```
+
+<a name="prompt-expectations"></a>
+### Prompt Expectations
+
+The same expectations answer the [prompts](/docs/{{version}}/prompts), whether the command calls
+them as methods (`this.text(...)`) or as functions of `venom.prompts`. The question is the
+prompt's label:
+
+| Prompt | Answer it with |
+| --- | --- |
+| `text`, `textarea`, `password`, `suggest` | `expectsQuestion(label, 'the text')` |
+| `confirm` | `expectsConfirmation(label, 'yes')` |
+| `select` | `expectsChoice(label, answer, options)` |
+| `multiselect` | `expectsChoice(label, [answers], options)` |
+| `search` | `expectsSearch(label, answer, search, results)` |
+| `multisearch` | `expectsSearch(label, [answers], search, results)` |
+
+Given this command:
+
+```python
+from venom import Command, public
+
+
+class CreateUser(Command):
+    signature = 'user:create'
+
+    @public
+    def handle(this):
+        name = this.text('What is your name?', required=True)
+        role = this.select('Which role?', {'admin': 'Administrator', 'editor': 'Editor'})
+        teams = this.multiselect('Which teams?', ['Red', 'Green', 'Blue'])
+        manager = this.search('Who is the manager?', lambda typed: findManagers(typed))
+        this.line(f'{name}: {role}, {", ".join(teams)}, reports to {manager}')
+```
+
+You may test it like this:
+
+```python
+def test_a_user_is_created(this):
+    this.artisan('user:create') \
+        .expectsQuestion('What is your name?', 'Ada') \
+        .expectsChoice('Which role?', 'editor', ['Administrator', 'Editor']) \
+        .expectsChoice('Which teams?', ['Red', 'Blue'], ['Red', 'Green', 'Blue']) \
+        .expectsSearch('Who is the manager?', 7, 'Gra', {7: 'Grace Hopper'}) \
+        .expectsOutput('Ada: editor, Red, Blue, reports to 7') \
+        .assertExitCode(0)
+```
+
+For `select` and `multiselect`, the options you list are the labels the user would see. The answer
+may be the value the prompt returns (`'editor'`) or its label (`'Editor'`).
+
+`expectsSearch` takes the answer, then the text to search for and the results that search must
+give. The command's search callable is called with that text, and the test fails when it returns
+something else. Leave both out to answer without checking the search:
+
+```python
+this.artisan('user:create').expectsSearch('Who is the manager?', 7)
+```
+
+The answer goes through the prompt's `required` and `validate` like a typed one. When it is
+rejected, the message is printed and the prompt asks again, so expect the question a second time:
+
+```python
+this.artisan('user:create') \
+    .expectsQuestion('What is your name?', '') \
+    .expectsOutputToContain('Required.') \
+    .expectsQuestion('What is your name?', 'Ada')
+```
+
+`pause` does not wait in a test and `spin` runs its callable straight away. Each prints its
+message, which `expectsOutput` can check.
+
+<a name="faking-the-keyboard"></a>
+### Faking the Keyboard
+
+To test what the keys do, `Prompt.fake` takes the keys to press. The prompts that follow are
+drawn as on a terminal and read those keys. A string longer than one key is typed letter by
+letter:
+
+```python
+from venom.prompts import Key, Prompt, multiselect, text
+
+
+def test_the_space_bar_selects(this):
+    Prompt.fake([Key.DOWN, Key.SPACE, Key.DOWN, Key.SPACE, Key.ENTER])
+
+    assert multiselect('Which teams?', ['Red', 'Green', 'Blue']) == ['Green', 'Blue']
+
+    Prompt.assertOutputContains('Which teams?')
+
+
+def test_a_short_name_is_rejected(this):
+    Prompt.fake(['Al', Key.ENTER, 'an', Key.ENTER])
+    tooShort = lambda value: 'Too short.' if len(value) < 3 else None
+
+    assert text('What is your name?', validate=tooShort) == 'Alan'
+
+    Prompt.assertOutputContains('Too short.')
+```
+
+The keys are `Key.UP`, `Key.DOWN`, `Key.LEFT`, `Key.RIGHT`, `Key.HOME`, `Key.END`, `Key.ENTER`,
+`Key.SPACE`, `Key.TAB`, `Key.BACKSPACE`, `Key.DELETE`, `Key.ESCAPE`, `Key.CTRL_A`, `Key.CTRL_C` and
+`Key.CTRL_D`.
+
+`Prompt.assertOutputContains` and `Prompt.assertOutputDoesntContain` check what was drawn, and
+`Prompt.content()` returns it. A prompt that needs more keys than you gave raises an error instead
+of waiting. `TestCase` ends the fake after each test; in a plain pytest function, call
+`Prompt.restore()` yourself.
+
+> [!NOTE]
+> Laravel's `Prompt::fake` is the same idea. While a fake is active it wins over `this.artisan`
+> expectations, so use one or the other in a test.
 
 <a name="reading-the-output"></a>
 ### Reading the Output
