@@ -19,6 +19,8 @@
     - [Empty Responses](#empty-responses)
     - [File Downloads](#file-downloads)
     - [File Responses](#file-responses)
+    - [Streamed Responses](#streamed-responses)
+    - [Event Streams](#event-streams)
 
 <a name="creating-responses"></a>
 ## Creating Responses
@@ -538,4 +540,47 @@ return Storage.response('reports/q4.pdf', 'q4.pdf', {'Cache-Control': 'private'}
 ```
 
 > [!NOTE]
-> Laravel's `response()->download()`, `response()->file()` and streamed responses are not on Venom's response factory yet. Use a storage disk's `download` and `response` for files.
+> Laravel's `response()->download()` and `response()->file()` are not on Venom's response factory yet. Use a storage disk's `download` and `response` for files.
+
+<a name="streamed-responses"></a>
+### Streamed Responses
+
+A streamed response is sent while it is produced, a chunk at a time, instead of when the action returns. Pass a generator to `response().stream(...)`, with optional `status`, `headers` and `mediaType` arguments (`text/html` by default):
+
+```python
+from venom import Route, response
+
+
+def lines():
+    for number in range(1, 4):
+        yield f'line {number}
+'
+
+
+@Route.get('/lines')
+def showLines():
+    return response().stream(lines(), mediaType='text/plain')
+```
+
+A sync generator runs on a worker thread; an async generator runs on the event loop. An `async def` action that itself yields values is streamed without calling `stream`. See [Streaming Responses](/docs/{{version}}/async#streaming-responses).
+
+<a name="event-streams"></a>
+### Event Streams
+
+`response().eventStream(...)` sends what a generator yields as server-sent events. Each item becomes an `update` event, with dicts and lists sent as JSON, and a last event with the data `</stream>` closes the stream. The `event` and `endStreamWith` arguments change both:
+
+```python
+import asyncio
+
+from venom import Route, response
+
+
+@Route.get('/progress')
+async def progress():
+    async def steps():
+        for percent in (25, 50, 75, 100):
+            yield {'percent': percent}
+            await asyncio.sleep(1)
+
+    return response().eventStream(steps(), event='progress')
+```

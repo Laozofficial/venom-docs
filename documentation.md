@@ -28,6 +28,7 @@
     - [Session](/docs/{{version}}/session)
     - [Validation](/docs/{{version}}/validation)
     - [Precognition](/docs/{{version}}/precognition)
+    - [Async](/docs/{{version}}/async)
     - [Error Handling](/docs/{{version}}/errors)
     - [Logging](/docs/{{version}}/logging)
 - ## Digging Deeper
