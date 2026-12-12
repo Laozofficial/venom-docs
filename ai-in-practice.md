@@ -647,20 +647,43 @@ classifies a support ticket.
 <a name="reading-a-picture"></a>
 ### Reading a Picture
 
-Send pictures with a message: a receipt, a screenshot, a photo of a form.
+Send pictures with a message: a receipt, a screenshot, a photo of a form. Hand the upload straight
+to the agent:
 
 ```python
 class ReceiptController(Controller):
     def store(this, request):
-        request.validate({'receipt': 'required|image|max:5120'})
+        request.validate({'receipt': 'required|image|mimes:jpg,jpeg,png,webp|max:5120'})
 
-        receipt = ReceiptReader().prompt('Read this receipt.', images=[request.file('receipt').get()]).data
+        receipt = ReceiptReader().prompt('Read this receipt.', images=request.file('receipt')).data
 
         return {'shop': receipt.shop, 'total': receipt.total}
 ```
 
-An image can be the file's bytes, a path on disk, or a web address. Pictures are sent once and
-are not kept with the stored conversation.
+For several pictures, name the input `photos[]`, validate each one, and pass the list:
+
+```python
+class DamageReportController(Controller):
+    def store(this, request):
+        request.validate({
+            'photos': 'required|array|max:4',
+            'photos.*': 'image|mimes:jpg,jpeg,png,webp|max:5120',
+        })
+
+        photos = request.file('photos', [])
+        paths = [photo.store('damage-reports') for photo in photos]
+
+        answer = DamageInspector().using(user=request.user()).prompt(
+            'The customer sent ' + str(len(photos)) + ' photos of a damaged parcel. Describe the damage in each.',
+            images=photos,
+        )
+
+        return DamageReport.create({'user_id': request.user().id, 'photos': paths, 'report': answer.text})
+```
+
+An image can also be a path on disk, the file's bytes, or a web address. Pictures are sent once
+and are not kept with the stored conversation, so store the files yourself if you need them
+later. [Images](/docs/{{version}}/ai#images) has the form and the rest.
 
 <a name="work-that-runs-in-the-background"></a>
 ### Work That Runs in the Background

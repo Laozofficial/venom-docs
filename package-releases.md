@@ -315,6 +315,22 @@ evals and test fakes, on Claude or OpenAI. See [AI agents](/docs/{{version}}/ai)
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
 
+<a name="venom-ai-0-0-4"></a>
+### venom-ai 0.0.4
+
+Released December 12, 2026.
+
+- **Uploads as images.** `images=` takes an uploaded file straight from the request, and one picture
+  or a list: `prompt(text, images=request.file('receipt'))` and
+  `prompt(text, images=request.file('photos', []))`. See [images](/docs/{{version}}/ai#images), which
+  now shows the controller, the validation and the form for one image and for several.
+- **More streaming.** `agent.streamReject()` joins `streamConfirm()`, a router has both, and
+  `streamText()` sends an agent's stream to the browser as plain text. See
+  [streaming](/docs/{{version}}/ai#streaming).
+- **Tested against the providers' own packages.** The Claude and OpenAI drivers are now run against
+  the real SDKs in the test suite, fed each provider's wire format from the test itself: streamed
+  text, streamed tool calls, images and the follow-up call. No test calls a real model.
+
 <a name="venom-ai-0-0-3"></a>
 ### venom-ai 0.0.3
 

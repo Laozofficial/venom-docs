@@ -17,6 +17,9 @@
 - [Streaming](#streaming)
 - [Conversations](#conversations)
 - [Images](#images)
+    - [One Uploaded Image](#one-uploaded-image)
+    - [Several Uploaded Images](#several-uploaded-images)
+    - [Keeping the Pictures](#keeping-the-pictures)
 - [Grounded Answers](#grounded-answers)
 - [Guardrails](#guardrails)
 - [Several Agents](#several-agents)
@@ -582,6 +585,18 @@ class ChatController(Controller):
         return streamResponse(agent.stream(request.input('message')))
 ```
 
+A waiting action is confirmed or rejected as a stream in the same way, and a client that only
+wants the words can be sent plain text:
+
+```python
+from venom_ai.venom import streamResponse, streamText
+
+return streamResponse(agent.streamConfirm())     # the user said yes
+return streamResponse(agent.streamReject())      # the user said no
+
+return streamText(agent.stream(message))         # only the text, as it is written
+```
+
 The browser receives server-sent events, one JSON object each:
 
 ```js
@@ -650,12 +665,101 @@ conversations from growing without limit. `agent.conversation(id).forget()` dele
 Send pictures with a message: a receipt, a screenshot, a photo of a form.
 
 ```python
-answer = ReceiptReader().prompt('What is the total on this receipt?', images=[request.file('receipt').get()])
+answer = ReceiptReader().prompt('What is the total on this receipt?', images='storage/receipts/42.png')
 ```
 
-Each image can be the file's bytes, a path on disk, an `http` address, or an upload. PNG, JPEG,
-GIF and WebP work on both providers. Pictures are sent once and are not kept with the stored
-conversation.
+`images` takes one picture or a list of them. Each can be:
+
+| You give | Example |
+| --- | --- |
+| An uploaded file | `request.file('receipt')` |
+| A path on disk | `'storage/receipts/42.png'` |
+| The file's bytes | `Storage.get('receipts/42.png')` |
+| A web address | `'https://example.com/receipt.jpg'` |
+
+PNG, JPEG, GIF and WebP work on both Claude and OpenAI.
+
+<a name="one-uploaded-image"></a>
+### One Uploaded Image
+
+In a controller, validate the upload as you would any other, then hand it to the agent:
+
+```python
+class ReceiptController(Controller):
+    def store(this, request):
+        request.validate({
+            'receipt': 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        })
+
+        answer = ReceiptReader().prompt('Read this receipt.', images=request.file('receipt'))
+
+        return {'shop': answer.data.shop, 'total': answer.data.total}
+```
+
+The form that sends it needs `enctype="multipart/form-data"`:
+
+```html
+<form method="POST" action="/receipts" enctype="multipart/form-data">
+    @csrf
+    <input type="file" name="receipt" accept="image/*">
+    <button>Read receipt</button>
+</form>
+```
+
+<a name="several-uploaded-images"></a>
+### Several Uploaded Images
+
+Name the input `photos[]` and let the user pick several files. `request.file('photos', [])` is the
+list, and the agent takes the list as it is:
+
+```html
+<input type="file" name="photos[]" accept="image/*" multiple>
+```
+
+```python
+class DamageReportController(Controller):
+    def store(this, request):
+        request.validate({
+            'photos': 'required|array|max:4',
+            'photos.*': 'image|mimes:jpg,jpeg,png,webp|max:5120',
+            'note': 'nullable|string|max:1000',
+        })
+
+        photos = request.file('photos', [])
+
+        answer = DamageInspector().using(user=request.user()).prompt(
+            'The customer sent ' + str(len(photos)) + ' photos of a damaged parcel. '
+            'Describe the damage in each. Their note: ' + (request.input('note') or 'none'),
+            images=photos,
+        )
+
+        return {'report': answer.text}
+```
+
+The model sees the pictures in the order you give them, so "the first photo" in your message means
+the first in the list.
+
+> [!WARNING]
+> Always limit how many pictures one request may send and how large each may be, as the `max`
+> rules do above. Every picture is paid for in tokens, and a large one costs as much as several
+> pages of text.
+
+<a name="keeping-the-pictures"></a>
+### Keeping the Pictures
+
+Pictures are sent to the model once and are not kept with the stored conversation: the stored
+message only notes that an image was attached. If you want the pictures later, store them
+yourself, and keep what the model said about them:
+
+```python
+paths = [photo.store('damage-reports') for photo in request.file('photos', [])]
+
+answer = DamageInspector().prompt('Describe the damage in each photo.', images=request.file('photos', []))
+
+DamageReport.create({'user_id': request.user().id, 'photos': paths, 'report': answer.text})
+```
+
+Images stream like any other message: `agent.stream(text, images=photos)`.
 
 <a name="grounded-answers"></a>
 ## Grounded Answers
