@@ -86,6 +86,8 @@
     - [AI Agents in a Real App](/docs/{{version}}/ai-in-practice)
     - [AI Workflows and Networks](/docs/{{version}}/ai-workflows)
     - [AI Guardrails](/docs/{{version}}/ai-guardrails)
+    - [AI Memory](/docs/{{version}}/ai-memory)
+    - [AI Documents and Search](/docs/{{version}}/ai-rag)
     - [Sanctum](/docs/{{version}}/sanctum)
     - [Passport](/docs/{{version}}/passport)
     - [JWT](/docs/{{version}}/jwt)
