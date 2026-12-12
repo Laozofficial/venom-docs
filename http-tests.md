@@ -204,6 +204,13 @@ def test_the_api_accepts_a_token(this):
 
 That is the same as `this.withHeaders({'Authorization': 'Bearer my-token'})`.
 
+The `withPrecognition` method sends the `Precognition: true` header, which asks a route with the `precognitive` middleware to validate the request without running its action. See the [Precognition documentation](/docs/{{version}}/precognition#testing):
+
+```python
+def test_the_form_validates_live(this):
+    this.withPrecognition().post('/users', {'name': 'Ada Lovelace'}).assertSuccessfulPrecognition()
+```
+
 <a name="cookies"></a>
 ### Cookies
 
@@ -737,6 +744,7 @@ by the `get`, `post`, `put`, `patch`, `delete`, `getJson`, `postJson`, `putJson`
 [assertServerError](#assert-server-error)
 [assertStatus](#assert-status)
 [assertSuccessful](#assert-successful)
+[assertSuccessfulPrecognition](#assert-successful-precognition)
 [assertUnauthorized](#assert-unauthorized)
 [assertUnprocessable](#assert-unprocessable)
 [assertViewHas](#assert-view-has)
@@ -1026,6 +1034,15 @@ Assert that the response has a successful (>= 200 and < 300) HTTP status code:
 
 ```python
 this.getJson('/api/users').assertSuccessful()
+```
+
+<a name="assert-successful-precognition"></a>
+#### assertSuccessfulPrecognition
+
+Assert that a [precognitive request](/docs/{{version}}/precognition) passed validation: the response has a 204 status code and the `Precognition-Success: true` header:
+
+```python
+this.withPrecognition().post('/users', {'name': 'Ada Lovelace'}).assertSuccessfulPrecognition()
 ```
 
 <a name="assert-unauthorized"></a>

@@ -81,7 +81,7 @@ middleware:
 - the `web` group: `EncryptCookies`, `StartSession` and `VerifyCsrfToken`;
 - the `api` group, empty;
 - the aliases `auth`, `auth.basic`, `guest`, `verified`, `can`, `abilities`, `ability`, `scopes`,
-  `scope`, `csrf`, `throttle`, `signed` and `encrypt.cookies`;
+  `scope`, `csrf`, `throttle`, `signed`, `encrypt.cookies` and `precognitive`;
 - the middleware that runs before routing, `HandleCors` and `PreventRequestsDuringMaintenance`;
 - the [priority list](/docs/{{version}}/middleware#sorting-middleware).
 

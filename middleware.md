@@ -445,10 +445,11 @@ For convenience, some of Venom's built-in middleware are aliased by default. For
 | `scope` | CheckForAnyAbility |
 | `csrf` | `venom.http.core_middleware.VerifyCsrfToken` |
 | `encrypt.cookies` | `venom.http.core_middleware.EncryptCookies` |
+| `precognitive` | `venom.http.precognition.HandlePrecognitiveRequests` |
 | `signed` | `venom.http.core_middleware.ValidateSignature` |
 | `throttle` | ThrottleRequests |
 
-The authentication and authorization middleware are described in the [authentication](/docs/{{version}}/authentication) and [authorization](/docs/{{version}}/authorization) documentation, `throttle` in [rate limiting](/docs/{{version}}/routing#rate-limiting), and `signed` in [signed URLs](/docs/{{version}}/urls#validating-signed-route-requests).
+The authentication and authorization middleware are described in the [authentication](/docs/{{version}}/authentication) and [authorization](/docs/{{version}}/authorization) documentation, `throttle` in [rate limiting](/docs/{{version}}/routing#rate-limiting), `signed` in [signed URLs](/docs/{{version}}/urls#validating-signed-route-requests), and `precognitive` in [Precognition](/docs/{{version}}/precognition).
 
 On a web route, `auth` redirects a guest to the login page and `verified` redirects to the verification notice. On a route in `routes/api.py` they answer in JSON instead: `auth` answers `401` with `{"message": "Unauthenticated."}`, and `verified`, `can` and `throttle` answer `403` or `429` with a JSON `message`. See [API routes answer in JSON](/docs/{{version}}/routing#api-routes-answer-in-json).
 
