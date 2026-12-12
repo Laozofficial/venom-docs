@@ -26,6 +26,12 @@
     - [Authorizing Presence Channels](#authorizing-presence-channels)
     - [Joining Presence Channels](#joining-presence-channels)
     - [Client Events](#client-events)
+- [Model Broadcasting](#model-broadcasting)
+    - [Customizing the Event](#customizing-model-broadcasting-event-creation)
+    - [Queues and Database Transactions](#model-broadcasting-and-the-queue)
+    - [Broadcasting by Hand](#broadcasting-a-model-by-hand)
+    - [Model Broadcasting Conventions](#model-broadcasting-conventions)
+    - [Listening for Model Broadcasts](#listening-for-model-broadcasts)
 - [Notifications](#notifications)
 - [Testing](#testing)
 
@@ -523,6 +529,176 @@ Echo.private(`chat.${roomId}`).listenForWhisper('typing', (e) => {
 
 The server refuses client events on public channels.
 
+<a name="model-broadcasting"></a>
+## Model Broadcasting
+
+> [!WARNING]
+> Before reading about model broadcasting, get to know broadcast events, channels and how a channel is authorized, all described above.
+
+It is common to broadcast an event when a [VenomORM model](/docs/{{version}}/venomorm) is created, updated or deleted. You could write an event class for each of those, but a model whose only news is its own state can announce it by itself.
+
+Add the `BroadcastsEvents` mixin to the model, after `Model`, and define a `broadcastOn` method that returns the channels the model's events go out on:
+
+```python
+from venom import BroadcastsEvents
+from venomorm import Model
+
+from app.Models.User import User
+
+
+class Post(Model, BroadcastsEvents):
+    def user(this):
+        return this.belongsTo(User)
+
+    def broadcastOn(this, event):
+        return [this, this.user]
+```
+
+From then on the model broadcasts when a row is created, updated, deleted, trashed or restored. The `event` argument is what happened, as one of the strings `created`, `updated`, `deleted`, `trashed` and `restored`. The last two are broadcast only by a model that uses [soft deletes](/docs/{{version}}/venomorm#soft-deleting).
+
+Return no channels to keep an event to yourself. This model broadcasts everything except its deletion:
+
+```python
+def broadcastOn(this, event):
+    if event == 'deleted':
+        return []
+
+    return [this, this.user]
+```
+
+A model that does not define `broadcastOn` broadcasts on its own private channel.
+
+> [!NOTE]
+> A model broadcast is muted with the model's other events: nothing goes out for `saveQuietly()` or inside `Model.withoutEvents(...)`. A change made by a query, such as `Post.where(...).update({...})`, loads no model and broadcasts nothing.
+
+<a name="customizing-model-broadcasting-event-creation"></a>
+### Customizing the Event
+
+The event a model broadcasts is a `BroadcastableModelEventOccurred`, made by the model's `newBroadcastableModelEvent` method. Override it to change the event before it goes out. This model leaves out the browser that made the change, as [`toOthers()`](#only-to-others) does:
+
+```python
+class Post(Model, BroadcastsEvents):
+    def newBroadcastableModelEvent(this, event):
+        return super().newBroadcastableModelEvent(event).dontBroadcastToCurrentUser()
+```
+
+<a name="model-broadcasting-and-the-queue"></a>
+### Queues and Database Transactions
+
+Like every `ShouldBroadcast` event, a model broadcast is sent by a job on the queue. Name the queue connection and the queue on the model:
+
+```python
+class Post(Model, BroadcastsEvents):
+    broadcastConnection = 'redis'
+    broadcastQueue = 'broadcasts'
+```
+
+The `deleted` broadcast of a model without soft deletes skips the queue, since its row is gone by the time a worker would run.
+
+When a model changes inside a [database transaction](/docs/{{version}}/database#database-transactions), its broadcast waits for the commit, so a browser never hears about a change that was rolled back. A rollback drops the broadcast. Outside a transaction it goes out at once. To broadcast without waiting, set `broadcastAfterCommit` to `False`:
+
+```python
+class Post(Model, BroadcastsEvents):
+    broadcastAfterCommit = False
+```
+
+> [!NOTE]
+> Laravel leaves `broadcastAfterCommit` off unless you turn it on. Venom turns it on, because a broadcast about a row that was never committed is almost never what you want.
+
+<a name="broadcasting-a-model-by-hand"></a>
+### Broadcasting by Hand
+
+Each event has a method that broadcasts it on demand: `broadcastCreated`, `broadcastUpdated`, `broadcastDeleted`, `broadcastTrashed` and `broadcastRestored`. Each accepts channels to use in place of the ones `broadcastOn` returns, and returns the pending broadcast, so `toOthers()` works:
+
+```python
+from venom import Channel
+
+post.broadcastUpdated()
+
+post.broadcastUpdated(Channel('feed')).toOthers()
+```
+
+To change models without broadcasting, run the work inside `withoutBroadcasting`:
+
+```python
+from venom import BroadcastsEvents
+
+BroadcastsEvents.withoutBroadcasting(lambda: Post.where('draft', True).get().each(lambda post: post.delete()))
+```
+
+<a name="model-broadcasting-conventions"></a>
+### Model Broadcasting Conventions
+
+<a name="model-broadcasting-channel-conventions"></a>
+#### Channel Conventions
+
+The `broadcastOn` method above returns models, not channels. A model in the list stands for its own private channel, named after the model's module and its key. A `Post` in `app/Models/Post.py` with an `id` of `1` broadcasts on `private-app.Models.Post.1`, the convention [broadcast notifications](#notifications) already follow. You can mix models and `Channel`, `PrivateChannel` or `PresenceChannel` instances in the list, and a relationship that is empty (`None`) is left out.
+
+> [!NOTE]
+> Laravel writes this name as `App.Models.Post.1`, after the PHP namespace. In Venom it is the Python module path, so it starts with a lowercase `app`.
+
+`broadcastChannel` returns a row's channel name, and a channel accepts a model in place of a name:
+
+```python
+from venom import PrivateChannel
+
+post.broadcastChannel()        # 'app.Models.Post.1'
+
+PrivateChannel(post)           # the channel 'private-app.Models.Post.1'
+```
+
+A private channel has to be authorized in `routes/channels.py`. Pass the model class to `Broadcast.channel` and Venom writes the pattern, `app.Models.Post.{post}`, and hands your callback the row the browser asked for. A row that does not exist is refused:
+
+```python
+from venom import Broadcast
+
+from app.Models.Post import Post
+
+Broadcast.channel(Post, lambda user, post: user.id == post.user_id)
+```
+
+`post.broadcastChannelRoute()` returns that pattern, if you would sooner write it out yourself.
+
+<a name="model-broadcasting-event-conventions"></a>
+#### Event Conventions
+
+A model broadcast has no event class in `app/Events`, so its name and payload follow a convention. The name is the model's class name and what happened to it: updating a `Post` broadcasts `PostUpdated`, deleting it `PostDeleted`. The payload is the model under the `model` key:
+
+```json
+{
+    "model": {
+        "id": 1,
+        "title": "My first post"
+    }
+}
+```
+
+Define `broadcastAs` and `broadcastWith` on the model to choose your own. Both receive the event, and returning `None` keeps the convention for that event:
+
+```python
+class Post(Model, BroadcastsEvents):
+    def broadcastAs(this, event):
+        return 'post.created' if event == 'created' else None
+
+    def broadcastWith(this, event):
+        if event == 'created':
+            return {'title': this.title}
+
+        return None
+```
+
+<a name="listening-for-model-broadcasts"></a>
+### Listening for Model Broadcasts
+
+Listen on the model's private channel with Echo, under the event's conventional name. The model arrives under the `model` key:
+
+```js
+Echo.private(`app.Models.Post.${postId}`)
+    .listen('PostUpdated', (e) => {
+        console.log(e.model);
+    });
+```
+
 <a name="notifications"></a>
 ## Notifications
 
@@ -577,3 +753,14 @@ def test_shipping_an_order_broadcasts_its_status(this):
 | `assertNothingBroadcasted()` | Nothing was broadcast |
 
 While faked, `ShouldBroadcast` events are recorded at once instead of being pushed to the queue.
+
+[Model broadcasts](#model-broadcasting) are recorded the same way, under their conventional names, and a channel assertion accepts a model:
+
+```python
+fake = Broadcast.fake()
+
+post = Post.create({'title': 'My first post'})
+
+fake.assertBroadcasted('PostCreated')
+fake.assertBroadcastedOn(PrivateChannel(post), 'PostCreated')
+```

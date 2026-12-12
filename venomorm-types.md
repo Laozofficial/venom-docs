@@ -8,8 +8,10 @@
     - [Columns](#columns)
     - [Relationships](#relationships)
     - [Retrieving Models](#retrieving-models)
+    - [Query Chains](#query-chains)
     - [Attributes That Appear at Runtime](#attributes-that-appear-at-runtime)
     - [Scopes Named Like Columns](#scopes-named-like-columns)
+- [The Logged-In User](#the-logged-in-user)
 - [Editor Setup](#editor-setup)
 - [Removing Model Types](#removing-model-types)
 
@@ -64,7 +66,10 @@ The stubs go into a hidden `.venom/types` folder at the root of your project, ap
                 __init__.pyi
                 Post.pyi
                 User.pyi
+        venom_types.pyi
 ```
+
+The `venom_types.pyi` file beside them holds the type of [the logged-in user](#the-logged-in-user).
 
 Your `app/Models` folder stays as it was: no `.pyi` file is written next to your models. The first time it runs, the command also makes two small changes so the folder works without any setup:
 
@@ -185,7 +190,58 @@ The methods that return the model itself are typed with it, so the result of a l
 | `post.fresh()` | `Post \| None` |
 | `post.refresh()`, `post.replicate()`, `post.load(...)` | `Post` |
 
-A query built from several calls, such as `Post.where('published', True).get()`, is not typed yet, and its result reads as `Any`.
+<a name="query-chains"></a>
+### Query Chains
+
+A query keeps its model from the first call to the last, however many calls come between. These types are part of VenomORM itself, so they need no stubs and work before you have ever run `model:types`:
+
+```python
+User.where('active', True).orderBy('name').first()      # User | None
+User.where('active', True).get()                        # Collection[User]
+User.with_('posts').whereNull('banned_at').firstOrFail() # User
+User.latest().paginate(15)                              # LengthAwarePaginator[User]
+User.latest().limit(3).get().first()                    # User | None
+
+for user in User.oldest().get():
+    user                                                # User
+```
+
+| Call | Type |
+|---|---|
+| `where`, `orderBy`, `with_`, `latest`, `limit` and every other method that returns the query | `EloquentBuilder[User]` |
+| `get()`, `all()`, `find([1, 2])` | `Collection[User]` |
+| `first()`, `find(1)` | `User \| None` |
+| `firstOrFail()`, `findOrFail(1)`, `sole()` | `User` |
+| `create`, `make`, `firstOrCreate`, `firstOrNew`, `updateOrCreate` | `User` |
+| `paginate()` | `LengthAwarePaginator[User]` |
+| `simplePaginate()` | `Paginator[User]` |
+| `cursorPaginate()` | `CursorPaginator[User]` |
+| `count()`, `exists()` and the other aggregates | `int`, `bool` and so on |
+
+A collection keeps its model through `filter`, `sortBy`, `take` and the other methods that return the same items, and looping over a collection or a paginator gives the model.
+
+A relationship's query is typed the same way once the type checker knows what the relationship returns. `hasMany(Post)` returns a `HasManyRelation[Post]`, so annotate the relationship method with it:
+
+```python
+from venomorm import Model
+from venomorm.relations import HasManyRelation
+
+from app.Models.Post import Post
+
+
+class User(Model):
+    def posts(this) -> HasManyRelation[Post]:
+        return this.hasMany(Post)
+
+
+user.posts().where('published', True).latest().first()  # Post | None
+user.posts().create({'title': 'First'})                 # Post
+```
+
+Each kind of relationship has its own class in `venomorm.relations`: `HasOneRelation`, `HasManyRelation`, `BelongsToRelation`, `BelongsToManyRelation` and so on. A relationship declared with the model's name as a string, `this.hasMany('Post')`, reads as a relationship of `Any`, since a type checker cannot follow a name.
+
+> [!WARNING]
+> Some calls cannot be typed, and their results read as `Any`. A dynamic where such as `User.whereEmail(...)` and a [local scope](/docs/{{version}}/venomorm#local-scopes) such as `User.active()` are found by name when the code runs, so the chain after them is untyped. Start the chain with a typed call, or annotate the variable you assign the result to. `lazy()` and `cursor()` are not typed yet either.
 
 <a name="attributes-that-appear-at-runtime"></a>
 ### Attributes That Appear at Runtime
@@ -214,6 +270,33 @@ user.getAttribute('total_spent')
 
 A [local scope](/docs/{{version}}/venomorm#local-scopes) may share its name with a column, as `scopePublished` and the `published` column do. On a model, `post.published` reads the column; on the class, `Post.published()` runs the scope. The stub types such a column as `ColumnScope[bool]`, which gives each use its own type, so neither is flagged.
 
+<a name="the-logged-in-user"></a>
+## The Logged-In User
+
+`auth().user()`, `request.user()`, `Auth.user()` and an injected `ctx.Auth` all return the logged-in user, and each is typed as your application's own user model, so its columns and methods complete like any other model's:
+
+```python
+user = auth().user()    # User | None
+
+if user is not None:
+    user.email          # str
+```
+
+Which model that is comes from `config/auth.py`: the `model` of the provider that the default guard uses. `model:types` reads it and writes one small file, `.venom/types/venom_types.pyi`, naming it:
+
+```python
+from app.Models.Member import Member
+
+CurrentUser = Member
+```
+
+Change the model in `config/auth.py` and the next `venom model:types` or `venom migrate` writes the file again. Like the model stubs, it is read only by type checkers and changes nothing about how your application runs.
+
+A project that has never run `model:types` still gets a typed user: Venom assumes `app.Models.User`, the model a new project starts with. When there is no such model either, the user reads as an object with `getAuthIdentifier()` whose other attributes are `Any`.
+
+> [!NOTE]
+> The type is the default guard's model. If another guard uses a different model, `auth('admin').user()` still reads as the default one, so annotate the variable yourself: `admin: Admin | None = auth('admin').user()`.
+
 <a name="editor-setup"></a>
 ## Editor Setup
 
@@ -233,12 +316,14 @@ To check the whole project from the terminal or in CI, run pyright:
 pyright app routes
 ```
 
-mypy reads stubs from its `mypy_path` setting:
+mypy reads stubs from its `mypy_path` setting. The command does not write this section for you:
 
 ```toml
 [tool.mypy]
 mypy_path = ".venom/types"
 ```
+
+mypy does not work out the return type of a method that has no annotation, so under mypy a relationship method needs one before its [query chain](#query-chains) is typed.
 
 <a name="removing-model-types"></a>
 ## Removing Model Types
