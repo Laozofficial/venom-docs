@@ -307,12 +307,55 @@ Released December 9, 2026. The first release.
 <a name="venom-ai"></a>
 ## venom-ai
 
-AI agents: tools, structured answers, streaming, conversations and test fakes, on Claude or OpenAI. See
-[AI agents](/docs/{{version}}/ai). Works inside Venom and in any Python project.
+AI agents: tools, confirmed actions, grounded answers, routers, structured answers, streaming, conversations,
+evals and test fakes, on Claude or OpenAI. See [AI agents](/docs/{{version}}/ai) and
+[AI agents in a real app](/docs/{{version}}/ai-in-practice). Works inside Venom and in any Python project.
 
 ```shell
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
+
+<a name="venom-ai-0-0-3"></a>
+### venom-ai 0.0.3
+
+Released December 12, 2026.
+
+This release adds what an agent needs to be put in front of customers. The new page
+[AI agents in a real app](/docs/{{version}}/ai-in-practice) shows all of it working together, from the
+route to the controller to the agent and its tools.
+
+- **Tools that change something are confirmed by the user.** Mark a tool `@tool(writes=True)` and
+  the agent stops and asks before it runs. `response.needsConfirmation` and `response.pending` say
+  what is waiting; `agent.confirm()` runs exactly what was shown and `agent.reject()` runs nothing.
+  The action waits in the stored conversation, so the yes can come in a later request. `approve()`
+  may now return `'confirm'`, `True`, `'escalate'` or a refusal. See [the
+  docs](/docs/{{version}}/ai#tools-that-change-something).
+- **Context.** `agent.using(user=request.user())` hands the request's user to the agent, and any
+  tool with an input named `context` receives it. The model never sees it. See [the
+  docs](/docs/{{version}}/ai#who-is-asking).
+- **Permissions.** `@tool(permission='refund-orders')` is checked before every call, against the
+  context user's `can()` or the agent's `permissions` list. See [the
+  docs](/docs/{{version}}/ai#permissions).
+- **Grounded answers.** `grounded = True` tells the model to state only what a tool returned in this
+  turn, marks older tool results as history, and sends an answer back once when it states a number
+  no tool returned. See [the docs](/docs/{{version}}/ai#grounded-answers).
+- **Routers.** A `Router` sends each message to one of several agents: by your own `pick()`, then
+  keywords, then one short question to the model, then a fallback. Follow-ups stay with the same
+  agent. `venom make:router HelpDesk`. See [the docs](/docs/{{version}}/ai#routers).
+- **Agents as tools.** List an agent in another agent's `tools` and the first can ask the second a
+  question. The agent that is asked can read but not write. See [the
+  docs](/docs/{{version}}/ai#agents-as-tools).
+- **Images.** `agent.prompt(text, images=[...])` sends pictures to Claude or OpenAI: bytes, a path,
+  an address or an upload. See [the docs](/docs/{{version}}/ai#images).
+- **Guardrails.** `checkInput()` and `checkOutput()` on an agent, `maxToolCalls`, and
+  `answerAtStepLimit = True` to end in an answer at the step limit instead of an error. See [the
+  docs](/docs/{{version}}/ai#guardrails).
+- **Evals.** `Case(...)` and `venom ai:eval` check the real model's behaviour with stubbed tools and
+  plain-code checks: tools called, confirmation asked, text included, and no invented numbers.
+  `venom make:eval Support`. See [the docs](/docs/{{version}}/ai#evals).
+- **Sandbox mode.** `Ai.sandbox()` makes every `writes=True` tool return its `sample` instead of
+  running. See [the docs](/docs/{{version}}/ai#sandbox-mode).
+- `needsApproval=True` keeps working as before. Nothing in an existing agent has to change.
 
 <a name="venom-ai-0-0-2"></a>
 ### venom-ai 0.0.2
