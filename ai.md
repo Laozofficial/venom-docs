@@ -42,10 +42,10 @@ from app.Models import Order
 
 
 @tool
-def orderStatus(orderNumber: str) -> dict:
+def orderStatus(orderNumber):
     """Look up where an order is.
 
-    orderNumber: The number printed on the receipt.
+    orderNumber (text): The number printed on the receipt.
     """
     return Order.where('number', orderNumber).firstOrFail().only('status', 'eta')
 
@@ -133,20 +133,43 @@ Make an agent with the console:
 venom make:agent Support
 ```
 
-This writes `app/Ai/Agents/SupportAgent.py`:
+The command asks which AI the agent should run on:
+
+```text
+Which AI should this agent run on?
+  [0] Claude (Anthropic)
+  [1] OpenAI
+Choose [0]:
+```
+
+To skip the question, say it up front: `venom make:agent Support --provider=claude` or
+`--provider=openai`.
+
+It writes `app/Ai/Agents/SupportAgent.py`, set up for the AI you chose and ready to edit. The
+file has two sample tools, the agent with every common setting explained in a comment, and
+examples of how to call it. This is the middle of it, for Claude:
 
 ```python
-from venom_ai import Agent
-
-
 class SupportAgent(Agent):
+    # This agent runs on Claude. Your key goes in .env as ANTHROPIC_API_KEY.
+    provider = 'anthropic'
+
+    # The Claude model to use. Leave it empty to use ANTHROPIC_MODEL from .env.
+    model = 'claude-opus-5-5'
+
+    # What the agent is told about its job.
     instructions = """
-    You help customers of Acme with their orders. Be brief and friendly.
+    You are a helpful assistant for our customers. Be brief and friendly.
     If you do not know something, say so.
     """
 
-    tools = []
+    # The tools from above that this agent may call.
+    tools = [lookUpOrder, refundOrder]
 ```
+
+An OpenAI agent has `provider = 'openai'`, reads `OPENAI_API_KEY`, and offers the settings
+OpenAI's models take. Everything else in the file is the same for both, so an agent can be moved
+from one to the other by changing `provider` and `model`.
 
 Use it from a controller, a command, a job, or anywhere else:
 
@@ -186,10 +209,10 @@ class SupportAgent(Agent):
         super().__init__()
         this.customer = customer
 
-    def instructionsFor(this) -> str:
+    def instructionsFor(this):
         return f'You are helping {this.customer.name}, a customer since {this.customer.created_at.year}.'
 
-    def toolsFor(this) -> list:
+    def toolsFor(this):
         return [orderStatus, refundOrder] if this.customer.is_staff else [orderStatus]
 ```
 
@@ -230,28 +253,44 @@ agent.prompt('Good morning').text
 ### Function Tools
 
 A tool is a function marked with `@tool`. Three things about it are shown to the model: its name,
-its docstring, and its arguments with their types. Write the docstring for the model: it is how
-the model decides when to call the tool.
+the text in its triple quotes, and its inputs. Write that text for the model: it is how the model
+decides when to call the tool.
 
 ```python
-from typing import Literal
 from venom_ai import tool
 
 
 @tool
-def searchProducts(query: str, category: Literal['books', 'music'] = 'books', limit: int = 5) -> list:
+def searchProducts(query, category='books', limit=5):
     """Search the product catalogue and return the best matches.
 
-    query: What the customer is looking for, in their own words.
-    category: The part of the shop to search.
-    limit: How many products to return at most.
+    query (text): What the customer is looking for, in their own words.
+    category (one of books or music): The part of the shop to search.
+    limit (whole number): How many products to return at most.
     """
     return Product.where('category', category).where('name', 'like', f'%{query}%').limit(limit).get()
 ```
 
-A line like `query: ...` in the docstring describes that argument. An argument with a default
-value is optional. The types you can use are `str`, `int`, `float`, `bool`, `list[...]`, `dict`,
-`Literal[...]`, an `Enum`, a dataclass, and `Optional[...]`.
+Each `name (type): description` line describes one input. An input with a default value, like
+`limit=5`, is optional. These are the types you can write in the brackets:
+
+| Write | For |
+| --- | --- |
+| `text` | Words: a name, a question, an order number. |
+| `whole number` | 1, 2, 3. |
+| `number` | Any number, 9.99 included. |
+| `yes/no` | True or False. |
+| `list of text`, `list of numbers` | Several of something. |
+| `one of small, medium or large` | One of a fixed set of choices. |
+
+If you leave the brackets out, the type is taken from the default value (`limit=5` is a whole
+number), and an input with neither accepts anything.
+
+> [!NOTE]
+> If you know Python's type hints you can use them instead, and they win over the brackets:
+> `def searchProducts(query: str, category: Literal['books', 'music'] = 'books', limit: int = 5)`.
+> `str`, `int`, `float`, `bool`, `list[...]`, `dict`, `Literal[...]`, an `Enum`, a dataclass and
+> `Optional[...]` all work. You never have to.
 
 Whatever the tool returns is given to the model as text. A string is sent as it is. A model, a
 collection, a dict or a list is sent as JSON.
@@ -280,7 +319,11 @@ class RefundOrder(Tool):
 
     needsApproval = True
 
-    def handle(this, orderNumber: str, reason: str) -> str:
+    def handle(this, orderNumber, reason):
+        """
+        orderNumber (text): The order to refund.
+        reason (text): Why the customer wants a refund.
+        """
         order = Order.where('number', orderNumber).firstOrFail()
         order.refund(reason)
         return f'Order {orderNumber} was refunded.'
@@ -306,8 +349,11 @@ from venom_ai import ToolError
 
 
 @tool
-def cancelOrder(orderNumber: str) -> str:
-    """Cancel an order that has not shipped yet."""
+def cancelOrder(orderNumber):
+    """Cancel an order that has not shipped yet.
+
+    orderNumber (text): The order to cancel.
+    """
     order = Order.where('number', orderNumber).first()
     if order is None:
         raise ToolError(f'There is no order numbered {orderNumber}.')
@@ -340,7 +386,7 @@ class SupportAgent(Agent):
         super().__init__()
         this.user = user
 
-    def approve(this, call) -> bool | str:
+    def approve(this, call):
         if call.name == 'refund_order' and not this.user.can('refund-orders'):
             return 'Only a manager can refund an order.'
         return True
@@ -546,13 +592,13 @@ A provider is a class with `send()`, and `stream()` when it can stream. Register
 provider's `boot()`:
 
 ```python
-from venom_ai import Ai, Provider, ProviderRequest, ProviderResponse
+from venom_ai import Ai, Provider
 
 
 class MyProvider(Provider):
     name = 'mine'
 
-    def send(this, request: ProviderRequest) -> ProviderResponse:
+    def send(this, request):
         ...
 
 
@@ -621,7 +667,7 @@ from venom import logger
 from venom_ai import Ai
 
 
-def record(name: str, details: dict) -> None:
+def record(name, details):
     if name == 'responded':
         usage = details['response'].usage
         logger('AI call', {'agent': type(details['agent']).__name__, 'tokens': usage.totalTokens})
