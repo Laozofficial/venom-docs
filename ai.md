@@ -804,6 +804,9 @@ class SupportAgent(Agent):
 no model call; `response.blocked` is `True`. `checkOutput()` runs on the finished answer. Return a
 sentence to send that instead.
 
+For ready-made checks (personal data, prompt injection, length, moderation) listed on the
+agent as `inputGuardrails` and `outputGuardrails`, see [AI Guardrails](/docs/{{version}}/ai-guardrails).
+
 These settings limit how much one message can do:
 
 | Setting | What it limits |
@@ -858,6 +861,10 @@ conversation is already with unless the message clearly belongs to another.
 | `provider`, `model` | Who answers the routing question. A small, fast model is enough. |
 
 An agent's name is its class name without `Agent`, in lower case. Set `name` to change it.
+
+For a task that takes several agents in turn, a [network](/docs/{{version}}/ai-workflows#networks)
+hands it from one to the next. For steps in an order your code decides, write a
+[workflow](/docs/{{version}}/ai-workflows).
 
 <a name="agents-as-tools"></a>
 ### Agents as Tools

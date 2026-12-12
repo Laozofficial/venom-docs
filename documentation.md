@@ -84,6 +84,8 @@
 - ## Packages
     - [AI Agents](/docs/{{version}}/ai)
     - [AI Agents in a Real App](/docs/{{version}}/ai-in-practice)
+    - [AI Workflows and Networks](/docs/{{version}}/ai-workflows)
+    - [AI Guardrails](/docs/{{version}}/ai-guardrails)
     - [Sanctum](/docs/{{version}}/sanctum)
     - [Passport](/docs/{{version}}/passport)
     - [JWT](/docs/{{version}}/jwt)
