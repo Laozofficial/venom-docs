@@ -429,6 +429,13 @@ for flight in Flight.all():
     print(flight.name)
 ```
 
+```python async
+from app.Models import Flight
+
+for flight in await Flight.allAsync():
+    print(flight.name)
+```
+
 #### Building Queries
 
 `all` returns every result. Since each model is also a query builder, you may add constraints and then call `get`:
@@ -438,6 +445,13 @@ flights = Flight.where('active', 1) \
     .orderBy('name') \
     .take(10) \
     .get()
+```
+
+```python async
+flights = await Flight.where('active', 1) \
+    .orderBy('name') \
+    .take(10) \
+    .getAsync()
 ```
 
 > [!NOTE]
@@ -466,6 +480,16 @@ flight = Flight.where('number', 'FR 900').first()
 flight.number = 'FR 456'
 
 flight.refresh()
+
+flight.number   # "FR 900"
+```
+
+```python async
+flight = await Flight.where('number', 'FR 900').firstAsync()
+
+flight.number = 'FR 456'
+
+await flight.refreshAsync()
 
 flight.number   # "FR 900"
 ```
@@ -516,6 +540,14 @@ def handle(flights, page):
 Flight.orderBy('id').chunk(200, handle)
 ```
 
+```python async
+async def handle(flights, page):
+    for flight in flights:
+        ...
+
+await Flight.orderBy('id').chunkAsync(200, handle)
+```
+
 Return `False` from the callback to stop. `each` hands the callback one model at a time, with its position, and loads them in chunks of 1000 unless you pass a size:
 
 ```python
@@ -533,6 +565,14 @@ If you update the models inside the callback, in a way that changes which rows t
 Flight.where('departed', True).chunkById(200, lambda flights: flights.each(
     lambda flight: flight.update({'departed': False})
 ))
+```
+
+```python async
+async def markLanded(flights):
+    for flight in flights:
+        await flight.updateAsync({'departed': False})
+
+await Flight.where('departed', True).chunkByIdAsync(200, markLanded)
 ```
 
 `chunkById` orders the query by the key itself, so leave out your own `orderBy`. It pages by the model's primary key unless you name another column with the `column` argument; `alias` names the key in the results when you selected it under another name. `chunkByIdDesc` walks the table from the highest key down, and `eachById` hands the callback one model at a time:
@@ -554,6 +594,13 @@ Global scopes and eager loads apply to every chunk.
 from app.Models import Flight
 
 for flight in Flight.orderBy('id').lazy():
+    ...
+```
+
+```python async
+from app.Models import Flight
+
+async for flight in Flight.orderBy('id').lazyAsync():
     ...
 ```
 
@@ -583,6 +630,11 @@ for flight in Flight.where('destination', 'Zurich').cursor():
     ...
 ```
 
+```python async
+async for flight in Flight.where('destination', 'Zurich').cursorAsync():
+    ...
+```
+
 `cursor` returns a [`LazyCollection`](/docs/{{version}}/venomorm-collections#lazy-collections) that builds each model as its row is read, so only one model is in memory at a time. As in Laravel, relationships are not eager loaded on a cursor.
 
 > [!NOTE]
@@ -604,6 +656,19 @@ flight = Flight.where('active', 1).first()
 
 # Alternative to retrieving the first model matching the query constraints...
 flight = Flight.firstWhere('active', 1)
+```
+
+```python async
+from app.Models import Flight
+
+# Retrieve a model by its primary key...
+flight = await Flight.findAsync(1)
+
+# Retrieve the first model matching the query constraints...
+flight = await Flight.where('active', 1).firstAsync()
+
+# Alternative to retrieving the first model matching the query constraints...
+flight = await Flight.firstWhereAsync('active', 1)
 ```
 
 Each returns `None` when nothing matched. `find` also takes a list of keys and then returns a collection; `findMany` does the same:
@@ -631,6 +696,12 @@ Sometimes you would like to raise an exception if a model is not found. This is 
 flight = Flight.findOrFail(1)
 
 flight = Flight.where('legs', '>', 3).firstOrFail()
+```
+
+```python async
+flight = await Flight.findOrFailAsync(1)
+
+flight = await Flight.where('legs', '>', 3).firstOrFailAsync()
 ```
 
 If the exception is not caught, Venom answers it with a 404 response, as HTML or JSON depending on the request:
@@ -673,6 +744,28 @@ flight = Flight.firstOrNew(
 )
 ```
 
+```python async
+from app.Models import Flight
+
+# Retrieve flight by name or create it if it doesn't exist...
+flight = await Flight.firstOrCreateAsync({'name': 'London to Paris'})
+
+# Retrieve flight by name or create it with the name, delayed, and arrival_time attributes...
+flight = await Flight.firstOrCreateAsync(
+    {'name': 'London to Paris'},
+    {'delayed': 1, 'arrival_time': '11:30'},
+)
+
+# Retrieve flight by name or instantiate a new Flight instance...
+flight = await Flight.firstOrNewAsync({'name': 'London to Paris'})
+
+# Retrieve flight by name or instantiate with the name, delayed, and arrival_time attributes...
+flight = await Flight.firstOrNewAsync(
+    {'name': 'Tokyo to Sydney'},
+    {'delayed': 1, 'arrival_time': '11:30'},
+)
+```
+
 <a name="retrieving-aggregates"></a>
 ### Retrieving Aggregates
 
@@ -682,6 +775,12 @@ You may also use the `count`, `sum`, `max`, `min` and `avg` methods of the [quer
 count = Flight.where('active', 1).count()
 
 maximum = Flight.where('active', 1).max('price')
+```
+
+```python async
+count = await Flight.where('active', 1).countAsync()
+
+maximum = await Flight.where('active', 1).maxAsync('price')
 ```
 
 `exists` and `doesntExist`, `value` and `pluck` work too, and all of them leave soft deleted models out, as the rest of a model query does.
@@ -723,6 +822,23 @@ class FlightController(Controller):
         return redirect('/flights')
 ```
 
+```python async
+from venom import Controller, redirect
+from app.Models import Flight
+
+
+class FlightController(Controller):
+    async def store(this, request):
+        """Store a new flight in the database."""
+        # Validate the request...
+
+        flight = Flight()
+        flight.name = request.input('name')
+        await flight.saveAsync()
+
+        return redirect('/flights')
+```
+
 When `save` runs, the row is inserted, and the `created_at` and `updated_at` timestamps are set for you. The new key is read back onto the model:
 
 ```python
@@ -733,6 +849,12 @@ You may also use `create` to save a new model in a single line. It returns the i
 
 ```python
 flight = Flight.create({
+    'name': 'London to Paris',
+})
+```
+
+```python async
+flight = await Flight.createAsync({
     'name': 'London to Paris',
 })
 ```
@@ -764,6 +886,16 @@ flight.name = 'Paris to London'
 flight.save()
 ```
 
+```python async
+from app.Models import Flight
+
+flight = await Flight.findAsync(1)
+
+flight.name = 'Paris to London'
+
+await flight.saveAsync()
+```
+
 Only the attributes that changed are written. If nothing changed, `save` runs no query.
 
 `update` fills the model with an attribute `dict` and saves it in one call. It follows the [mass assignment](#mass-assignment) rules, and it returns `False` for a model that has not been saved yet:
@@ -782,6 +914,12 @@ Flight.where('active', 1) \
     .update({'delayed': 1})
 ```
 
+```python async
+await Flight.where('active', 1) \
+    .where('destination', 'San Diego') \
+    .updateAsync({'delayed': 1})
+```
+
 `update` returns the number of rows affected. It sets `updated_at` for you and applies the model's casts to the values.
 
 > [!WARNING]
@@ -798,6 +936,13 @@ flight = Flight.updateOrCreate(
 )
 ```
 
+```python async
+flight = await Flight.updateOrCreateAsync(
+    {'departure': 'Oakland', 'destination': 'San Diego'},
+    {'price': 99, 'discounted': 1},
+)
+```
+
 #### Incrementing and Decrementing
 
 `increment` and `decrement` change a numeric column in a single query, and update the model's attribute to match:
@@ -808,6 +953,14 @@ post.increment('views')
 post.increment('views', 5)
 
 account.decrement('balance', 100, {'last_debit_reason': 'subscription'})
+```
+
+```python async
+await post.incrementAsync('views')
+
+await post.incrementAsync('views', 5)
+
+await account.decrementAsync('balance', 100, {'last_debit_reason': 'subscription'})
 ```
 
 #### Examining Attribute Changes
@@ -1044,6 +1197,17 @@ Flight.upsert(
 )
 ```
 
+```python async
+await Flight.upsertAsync(
+    [
+        {'departure': 'Oakland', 'destination': 'San Diego', 'price': 99},
+        {'departure': 'Chicago', 'destination': 'New York', 'price': 150},
+    ],
+    ['departure', 'destination'],
+    ['price'],
+)
+```
+
 > [!WARNING]
 > A model's `upsert` runs the [query builder's](/docs/{{version}}/queries#upserts) directly: unlike Laravel's, it does not fill `created_at` and `updated_at` for you, and it fires no model events. Include the timestamps in the rows when your table needs them. On SQLite and PostgreSQL, the columns of the second argument need a primary or unique index.
 
@@ -1094,6 +1258,14 @@ flight = Flight.find(1)
 flight.delete()
 ```
 
+```python async
+from app.Models import Flight
+
+flight = await Flight.findAsync(1)
+
+await flight.deleteAsync()
+```
+
 `delete` returns `True` once the model is deleted, `False` when a `deleting` listener cancelled it, and `None` for a model that was never saved.
 
 #### Deleting an Existing Model by Its Primary Key
@@ -1106,6 +1278,12 @@ Flight.destroy(1)
 Flight.destroy([1, 2, 3])
 ```
 
+```python async
+await Flight.destroyAsync(1)
+
+await Flight.destroyAsync([1, 2, 3])
+```
+
 `destroy` loads each model and calls its `delete`, so the `deleting` and `deleted` events fire for every one, and soft deleting models are soft deleted.
 
 #### Deleting Models Using Queries
@@ -1114,6 +1292,10 @@ You can also delete every model matching a query. This example deletes every fli
 
 ```python
 deleted = Flight.where('active', 0).delete()
+```
+
+```python async
+deleted = await Flight.where('active', 0).deleteAsync()
 ```
 
 > [!WARNING]
@@ -1168,6 +1350,10 @@ if flight.trashed():
 flight.restore()
 ```
 
+```python async
+await flight.restoreAsync()
+```
+
 You may also restore every model matching a query. Trashed models are included in that query on their own:
 
 ```python
@@ -1184,6 +1370,12 @@ Sometimes you need to remove a model for real. `forceDelete` removes a soft dele
 flight.forceDelete()
 
 Flight.onlyTrashed().where('deleted_at', '<', cutoff).forceDelete()
+```
+
+```python async
+await flight.forceDeleteAsync()
+
+await Flight.onlyTrashed().where('deleted_at', '<', cutoff).forceDeleteAsync()
 ```
 
 <a name="querying-soft-deleted-models"></a>
@@ -1694,6 +1886,20 @@ def cleanUp():
 user = Model.withoutEvents(cleanUp)
 ```
 
+```python async
+from venomorm import Model
+
+
+async def cleanUp():
+    retired = await User.findOrFailAsync(1)
+    await retired.deleteAsync()
+
+    return await User.findAsync(2)
+
+
+user = await Model.withoutEventsAsync(cleanUp)
+```
+
 Events are muted for the current thread or task only, so other requests are not affected.
 
 #### Saving a Single Model Without Events
@@ -1706,6 +1912,14 @@ user = User.findOrFail(1)
 user.name = 'Victoria Faith'
 
 user.saveQuietly()
+```
+
+```python async
+user = await User.findOrFailAsync(1)
+
+user.name = 'Victoria Faith'
+
+await user.saveQuietlyAsync()
 ```
 
 You may also update, delete, soft delete, force delete, restore, touch, increment, decrement or replicate a model without firing events:

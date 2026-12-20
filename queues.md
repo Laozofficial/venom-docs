@@ -103,6 +103,16 @@ ProcessPodcast.dispatch(podcast)
 ProcessPodcast.dispatch(podcast).onQueue('emails')
 ```
 
+```python async
+from app.Jobs import ProcessPodcast
+
+# This job is sent to the default connection's default queue...
+await ProcessPodcast.dispatchAsync(podcast)
+
+# This job is sent to the default connection's "emails" queue...
+await ProcessPodcast.dispatchAsync(podcast).onQueue('emails')
+```
+
 Applications use several queues to prioritise work. A worker can be told to drain the `high` queue before it touches `default`:
 
 ```shell
@@ -437,6 +447,23 @@ class PodcastController(Controller):
         return redirect('/podcasts')
 ```
 
+```python async
+from venom import Controller, ctx, redirect
+from app.Jobs import ProcessPodcast
+from app.Models import Podcast
+
+
+class PodcastController(Controller):
+    async def store(this, request: ctx.Request):
+        podcast = await Podcast.createAsync(request.only('title'))
+
+        # ...
+
+        await ProcessPodcast.dispatchAsync(podcast)
+
+        return redirect('/podcasts')
+```
+
 To dispatch only when a condition holds, use `dispatchIf` or `dispatchUnless`:
 
 ```python
@@ -455,6 +482,15 @@ dispatch(ProcessPodcast(podcast))
 Bus.dispatch(ProcessPodcast(podcast))
 ```
 
+```python async
+from venom import Bus
+from venom.queue import dispatchAsync
+
+await dispatchAsync(ProcessPodcast(podcast))
+
+await Bus.dispatchAsync(ProcessPodcast(podcast))
+```
+
 > [!NOTE]
 > `dispatch` returns a pending dispatch that you can keep configuring with `onQueue`, `delay` and the rest. The job is sent when that object goes away, at the end of the statement, so every option in the chain is applied. Call `.dispatch()` at the end of the chain to send it at a precise moment.
 
@@ -467,6 +503,12 @@ To make a job wait before a worker may run it, chain `delay`. It takes seconds, 
 from venom import now
 
 ProcessPodcast.dispatch(podcast).delay(now().addMinutes(10))
+```
+
+```python async
+from venom import now
+
+await ProcessPodcast.dispatchAsync(podcast).delay(now().addMinutes(10))
 ```
 
 `withoutDelay` clears a delay set earlier.
@@ -586,6 +628,12 @@ class ProcessPodcast(Job):
 ProcessPodcast.dispatch(podcast).onConnection('redis')
 
 ProcessPodcast.dispatch(podcast).onConnection('redis').onQueue('processing')
+```
+
+```python async
+await ProcessPodcast.dispatchAsync(podcast).onConnection('redis')
+
+await ProcessPodcast.dispatchAsync(podcast).onConnection('redis').onQueue('processing')
 ```
 
 `allOnConnection` and `allOnQueue` set the connection or queue for the job and every job chained after it.
@@ -996,6 +1044,15 @@ def publishPodcast():
     ...
 
 dispatch(publishPodcast)
+```
+
+```python async
+from venom.queue import dispatchAsync
+
+def publishPodcast():
+    ...
+
+await dispatchAsync(publishPodcast)
 ```
 
 > [!WARNING]

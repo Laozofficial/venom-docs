@@ -58,6 +58,21 @@ class UserController(Controller):
         })
 ```
 
+```python async
+from venom import public, view
+from app.Http.Controllers.Controller import Controller
+from app.Models import User
+
+
+class UserController(Controller):
+    @public
+    async def show(this, id):
+        """Show the profile for a given user."""
+        return view('user.profile', {
+            'user': await User.findOrFailAsync(id),
+        })
+```
+
 Once you have written a controller class and method, you may define a route to the controller method like so:
 
 ```python
@@ -129,6 +144,20 @@ class AboutController(Controller):
     @public
     def __call__(this):
         return view('about', {'postCount': Post.count()})
+```
+
+```python async
+from venom import public, view
+from app.Http.Controllers.Controller import Controller
+from app.Models import Post
+
+
+class AboutController(Controller):
+    """A single-action controller: Route.get('/about', AboutController) calls __call__."""
+
+    @public
+    async def __call__(this):
+        return view('about', {'postCount': await Post.countAsync()})
 ```
 
 When registering routes for single action controllers, you do not need to specify a controller method. Instead, you may simply pass the name of the controller to the router:
@@ -313,6 +342,50 @@ class PostController(Controller):
     @public
     def destroy(this, post: Post):
         post.delete()
+        return redirect().route('posts.index').with_('status', 'Post deleted.')
+```
+
+```python async
+from venom import ctx, public, redirect, view
+from app.Http.Controllers.Controller import Controller
+from app.Http.Requests import StorePostRequest, UpdatePostRequest
+from app.Models import Post
+
+
+class PostController(Controller):
+    """The blog's pages. Route.resource('posts', PostController) maps all seven actions."""
+
+    @public
+    async def index(this, request: ctx.Request):
+        posts = await Post.with_('author').withCount('comments').latest().paginateAsync(5)
+        return view('posts.index', {'posts': posts})
+
+    @public
+    def create(this):
+        return view('posts.create')
+
+    @public
+    async def store(this, request: StorePostRequest):
+        post = await Post.createAsync(request.validated())
+        return redirect().route('posts.show', {'post': post.id}).with_('status', 'Post created.')
+
+    @public
+    async def show(this, post: Post):
+        await post.loadAsync('author', 'tags', 'comments.author')
+        return view('posts.show', {'post': post})
+
+    @public
+    def edit(this, post: Post):
+        return view('posts.edit', {'post': post})
+
+    @public
+    async def update(this, request: UpdatePostRequest, post: Post):
+        await post.updateAsync(request.validated())
+        return redirect().route('posts.show', {'post': post.id}).with_('status', 'Post updated.')
+
+    @public
+    async def destroy(this, post: Post):
+        await post.deleteAsync()
         return redirect().route('posts.index').with_('status', 'Post deleted.')
 ```
 

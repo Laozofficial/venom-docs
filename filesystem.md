@@ -42,6 +42,13 @@ Storage.put('reports/q4.txt', 'Revenue went up.')
 Storage.get('reports/q4.txt')        # b'Revenue went up.'
 ```
 
+```python async
+from venom import Storage
+
+await Storage.putAsync('reports/q4.txt', 'Revenue went up.')
+await Storage.getAsync('reports/q4.txt')        # b'Revenue went up.'
+```
+
 The S3 driver speaks the S3 HTTP API directly and signs its own requests, so it needs no SDK, and it works with any S3 compatible service.
 
 <a name="configuration"></a>
@@ -302,6 +309,10 @@ exports = Storage.build('/var/exports')
 contents = Storage.get('file.jpg')
 ```
 
+```python async
+contents = await Storage.getAsync('file.jpg')
+```
+
 `getString` decodes the contents as text (UTF-8 unless you name another encoding), and `json` parses a JSON file:
 
 ```python
@@ -323,6 +334,14 @@ if Storage.disk('s3').exists('file.jpg'):
     ...
 
 if Storage.disk('s3').missing('file.jpg'):
+    ...
+```
+
+```python async
+if await Storage.disk('s3').existsAsync('file.jpg'):
+    ...
+
+if await Storage.disk('s3').missingAsync('file.jpg'):
     ...
 ```
 
@@ -449,6 +468,20 @@ with open('/tmp/big.csv', 'rb') as handle:
     Storage.put('imports/big.csv', handle)
 ```
 
+```python async
+from pathlib import Path
+from venom import Storage
+
+await Storage.putAsync('file.jpg', contents)
+
+await Storage.putAsync('notes.txt', 'Remember the milk')
+
+await Storage.putAsync('copy.pdf', Path('/tmp/upload.pdf'))
+
+with open('/tmp/big.csv', 'rb') as handle:
+    await Storage.putAsync('imports/big.csv', handle)
+```
+
 Missing folders are created for you. `writeStream` is a synonym that reads from a file object.
 
 <a name="prepending-appending-to-files"></a>
@@ -462,6 +495,14 @@ Storage.prepend('file.log', 'Prepended Text')
 Storage.append('file.log', 'Appended Text')
 
 Storage.append('data.csv', '7,Ada,ada@example.com', separator='\r\n')
+```
+
+```python async
+await Storage.prependAsync('file.log', 'Prepended Text')
+
+await Storage.appendAsync('file.log', 'Appended Text')
+
+await Storage.appendAsync('data.csv', '7,Ada,ada@example.com', separator='\r\n')
 ```
 
 <a name="copying-moving-files"></a>
@@ -490,6 +531,16 @@ path = Storage.putFile('photos', Path('/tmp/photo.jpg'))
 
 # The name you choose
 path = Storage.putFileAs('photos', Path('/tmp/photo.jpg'), 'photo.jpg')
+```
+
+```python async
+from pathlib import Path
+
+# A unique name, like photos/3f2c...9a.jpg
+path = await Storage.putFileAsync('photos', Path('/tmp/photo.jpg'))
+
+# The name you choose
+path = await Storage.putFileAsAsync('photos', Path('/tmp/photo.jpg'), 'photo.jpg')
 ```
 
 Both accept visibility as a last argument:
@@ -550,6 +601,14 @@ path = Storage.disk('public').putFile('avatars', request.file('avatar'))
 path = Storage.disk('public').putFileAs('avatars', request.file('avatar'), 'me.png')
 
 path = Storage.disk('public').put('avatars', request.file('avatar'))   # a folder and an upload: a unique name
+```
+
+```python async
+path = await Storage.disk('public').putFileAsync('avatars', request.file('avatar'))
+
+path = await Storage.disk('public').putFileAsAsync('avatars', request.file('avatar'), 'me.png')
+
+path = await Storage.disk('public').putAsync('avatars', request.file('avatar'))   # a folder and an upload: a unique name
 ```
 
 The uploaded file can tell you about itself before you store it:
@@ -616,6 +675,14 @@ Storage.delete(['file.jpg', 'file2.jpg'])
 Storage.disk('s3').delete('path/file.jpg')
 ```
 
+```python async
+await Storage.deleteAsync('file.jpg')
+
+await Storage.deleteAsync(['file.jpg', 'file2.jpg'])
+
+await Storage.disk('s3').deleteAsync('path/file.jpg')
+```
+
 <a name="directories"></a>
 ## Directories
 
@@ -656,6 +723,16 @@ from venom.storage import FileNotFoundException
 
 try:
     report = Storage.disk('reports').get('2024/q4.pdf')
+except FileNotFoundException:
+    abort(404)
+```
+
+```python async
+from venom import Storage
+from venom.storage import FileNotFoundException
+
+try:
+    report = await Storage.disk('reports').getAsync('2024/q4.pdf')
 except FileNotFoundException:
     abort(404)
 ```

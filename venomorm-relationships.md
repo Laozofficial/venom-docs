@@ -96,6 +96,13 @@ post.comments().where('approved', True).get()   # a query on the relationship
 post.comments().create({'body': 'Nice one'})    # create through the relationship
 ```
 
+```python async
+await post.loadAsync('comments')
+post.comments                                                   # the loaded collection
+await post.comments().where('approved', True).getAsync()        # a query on the relationship
+await post.comments().createAsync({'body': 'Nice one'})         # create through the relationship
+```
+
 `post.comments()` never loads the results first: it hands back the relationship straight away, so `post.comments().count()` runs one `count` query. It works for a singular relationship that is still empty too, so `user.profile().create({...})` creates the first profile.
 
 `post.relation('comments')` is another spelling of the relationship object, handy when the name is in a variable:
@@ -241,12 +248,30 @@ for comment in comments:
     ...
 ```
 
+```python async
+from app.Models import Post
+
+post = await Post.findAsync(1)
+comments = await post.comments().getAsync()
+
+for comment in comments:
+    ...
+```
+
 Since every relationship is also a query builder, you may add constraints by calling the relationship and chaining onto it:
 
 ```python
 comment = Post.find(1).comments() \
     .where('title', 'foo') \
     .first()
+```
+
+```python async
+post = await Post.findAsync(1)
+
+comment = await post.comments() \
+    .where('title', 'foo') \
+    .firstAsync()
 ```
 
 > [!NOTE]
@@ -503,6 +528,15 @@ class User(Model):
 from app.Models import User
 
 user = User.find(1)
+
+for role in user.roles:
+    ...
+```
+
+```python async
+from app.Models import User
+
+user = await User.with_('roles').findAsync(1)
 
 for role in user.roles:
     ...
@@ -949,6 +983,12 @@ user = User.find(1)
 user.posts().where('active', 1).get()
 ```
 
+```python async
+user = await User.findAsync(1)
+
+await user.posts().where('active', 1).getAsync()
+```
+
 Model [scopes](/docs/{{version}}/venomorm#query-scopes) of the related model work on relationship queries too:
 
 ```python
@@ -1002,6 +1042,13 @@ from app.Models import Post
 posts = Post.has('comments').get()
 ```
 
+```python async
+from app.Models import Post
+
+# Retrieve all posts that have at least one comment...
+posts = await Post.has('comments').getAsync()
+```
+
 You may also give an operator and a count:
 
 ```python
@@ -1017,6 +1064,14 @@ posts = Post.whereHas('comments', lambda query: query.where('content', 'like', '
 
 # Retrieve posts with at least ten comments containing words like code%...
 posts = Post.whereHas('comments', lambda query: query.where('content', 'like', 'code%'), '>=', 10).get()
+```
+
+```python async
+# Retrieve posts with at least one comment containing words like code%...
+posts = await Post.whereHas('comments', lambda query: query.where('content', 'like', 'code%')).getAsync()
+
+# Retrieve posts with at least ten comments containing words like code%...
+posts = await Post.whereHas('comments', lambda query: query.where('content', 'like', 'code%'), '>=', 10).getAsync()
 ```
 
 Nested relationships may be named with dot notation. This retrieves every post that has at least one comment that has at least one image:
@@ -1201,6 +1256,15 @@ for post in posts:
     print(post.comments_count)
 ```
 
+```python async
+from app.Models import Post
+
+posts = await Post.withCount('comments').getAsync()
+
+for post in posts:
+    print(post.comments_count)
+```
+
 You may count several relationships, and add constraints with a `dict` of relationship names and callables. The callable receives the counting query:
 
 ```python
@@ -1239,6 +1303,14 @@ If you already have a model, `loadCount` adds the counts afterwards:
 book = Book.first()
 
 book.loadCount('genres')
+
+book.genres_count
+```
+
+```python async
+book = await Book.firstAsync()
+
+await book.loadCountAsync('genres')
 
 book.genres_count
 ```
@@ -1343,6 +1415,13 @@ for book in books:
     print(book.author.name)
 ```
 
+```python async
+books = await Book.with_('author').getAsync()
+
+for book in books:
+    print(book.author.name)
+```
+
 ```sql
 select * from "books"
 
@@ -1406,6 +1485,12 @@ from app.Models import User
 users = User.with_({'posts': lambda query: query.where('title', 'like', '%code%')}).get()
 ```
 
+```python async
+from app.Models import User
+
+users = await User.with_({'posts': lambda query: query.where('title', 'like', '%code%')}).getAsync()
+```
+
 Here, only the posts whose title contains `code` are loaded. You may call other query builder methods too:
 
 ```python
@@ -1452,6 +1537,13 @@ if someCondition:
     book.load('author', 'publisher')
 ```
 
+```python async
+book = await Book.firstAsync()
+
+if someCondition:
+    await book.loadAsync('author', 'publisher')
+```
+
 `load` takes constraints as `with_` does:
 
 ```python
@@ -1470,6 +1562,12 @@ A collection of models has `load` and `loadMissing` too, and loads the relations
 books = Book.where('year', 2026).get()
 
 books.load('author')
+```
+
+```python async
+books = await Book.where('year', 2026).getAsync()
+
+await books.loadAsync('author')
 ```
 
 #### Nested Lazy Eager Loading and `MorphTo`
@@ -1514,6 +1612,16 @@ post = Post.find(1)
 post.comments().save(comment)
 ```
 
+```python async
+from app.Models import Comment, Post
+
+comment = Comment({'message': 'A new comment.'})
+
+post = await Post.findAsync(1)
+
+await post.comments().saveAsync(comment)
+```
+
 To save several related models, use `saveMany`:
 
 ```python
@@ -1540,6 +1648,19 @@ comment = post.comments().create({
 })
 
 post.comments().createMany([
+    {'message': 'A new comment.'},
+    {'message': 'Another new comment.'},
+])
+```
+
+```python async
+post = await Post.findAsync(1)
+
+comment = await post.comments().createAsync({
+    'message': 'A new comment.',
+})
+
+await post.comments().createManyAsync([
     {'message': 'A new comment.'},
     {'message': 'Another new comment.'},
 ])
@@ -1575,6 +1696,16 @@ user.relation('account').associate(account)
 user.save()
 ```
 
+```python async
+from app.Models import Account
+
+account = await Account.findAsync(10)
+
+user.relation('account').associate(account)
+
+await user.saveAsync()
+```
+
 To remove the parent, use `dissociate`. It sets the foreign key to `None`:
 
 ```python
@@ -1606,6 +1737,14 @@ user = User.find(1)
 user.roles().attach(roleId)
 ```
 
+```python async
+from app.Models import User
+
+user = await User.findAsync(1)
+
+await user.roles().attachAsync(roleId)
+```
+
 You may pass a model, a list of ids or models, and a `dict` of extra columns for the intermediate table:
 
 ```python
@@ -1635,12 +1774,24 @@ user.roles().detach(roleId)
 user.roles().detach()
 ```
 
+```python async
+# Detach a single role from the user...
+await user.roles().detachAsync(roleId)
+
+# Detach all roles from the user...
+await user.roles().detachAsync()
+```
+
 #### Syncing Associations
 
 `sync` builds the associations from a list of ids. Any id not in the list is detached, so afterwards only the listed ids are attached:
 
 ```python
 user.roles().sync([1, 2, 3])
+```
+
+```python async
+await user.roles().syncAsync([1, 2, 3])
 ```
 
 You may pass extra intermediate columns with the ids. Ids that are attached already have their row updated with the columns:
@@ -1690,6 +1841,14 @@ user.roles().updateExistingPivot(roleId, {
 })
 ```
 
+```python async
+user = await User.findAsync(1)
+
+await user.roles().updateExistingPivotAsync(roleId, {
+    'active': False,
+})
+```
+
 #### Creating and Saving Through a Many to Many
 
 `create` on a many-to-many relationship creates the related model and attaches it, and `save` saves a model and attaches it. Both take extra intermediate columns as their second argument:
@@ -1698,6 +1857,12 @@ user.roles().updateExistingPivot(roleId, {
 role = user.roles().create({'name': 'Editor'}, {'expires': expires})
 
 user.roles().save(role, {'expires': expires})
+```
+
+```python async
+role = await user.roles().createAsync({'name': 'Editor'}, {'expires': expires})
+
+await user.roles().saveAsync(role, {'expires': expires})
 ```
 
 <a name="working-with-loaded-relationships"></a>
