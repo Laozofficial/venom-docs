@@ -327,6 +327,10 @@ orders = Storage.json('orders.json')
 stream = Storage.readStream('export.csv')
 ```
 
+```python async
+stream = await Storage.readStreamAsync('export.csv')
+```
+
 `exists` tells you whether a file or folder is there, and `missing` whether it is not:
 
 ```python
@@ -565,6 +569,17 @@ class UserAvatarController(Controller):
         return {'path': path}
 ```
 
+```python async
+from venom import Controller, ctx
+
+
+class UserAvatarController(Controller):
+    async def update(this, request: ctx.Request):
+        path = await request.file('avatar').storeAsync('avatars')
+
+        return {'path': path}
+```
+
 The unique name is a random hex string with the extension worked out from the file's contents, so `avatars/1e0a...c4.png` for a PNG whatever the user called it.
 
 The file is stored on the default disk. Name another disk as the second argument:
@@ -591,6 +606,12 @@ path = request.file('avatar').store('avatars', {'disk': 's3', 'visibility': 'pub
 path = request.file('avatar').storePublicly('avatars', 's3')
 
 path = request.file('avatar').storePubliclyAs('avatars', 'me.png', 's3')
+```
+
+```python async
+path = await request.file('avatar').storePubliclyAsync('avatars', 's3')
+
+path = await request.file('avatar').storePubliclyAsAsync('avatars', 'me.png', 's3')
 ```
 
 Since a disk's `put` recognises an uploaded file, these are equivalent ways to store one:
@@ -869,6 +890,12 @@ await Storage.putAsync('reports/q4.txt', report)
 contents = await Storage.getAsync('reports/q4.txt')
 await Storage.disk('s3').putAsync('avatars/1.png', avatar, 'public')
 files = await Storage.disk('s3').filesAsync('avatars')
+```
+
+An uploaded file is stored the same way, with `storeAsync`, `storeAsAsync`, `storePubliclyAsync` and `storePubliclyAsAsync`:
+
+```python
+path = await request.file('avatar').storeAsync('avatars', 's3')
 ```
 
 A `local` disk reads and writes file contents through `aiofiles`. The `s3`, `ftp`, `sftp` and `scoped` disks, and disks of your own, run the sync method on a worker thread, so the event loop keeps serving other requests. `Storage.fake()` gives a local disk, so async code under test works the same way.

@@ -391,7 +391,7 @@ Inside an async action:
 - wrap sync calls that wait on something in `await runSync(...)`;
 - use `await asyncio.sleep(...)`, never `time.sleep(...)`.
 - validate with `await request.validateAsync(rules)`: rules such as `exists` and `unique` query the database, so the check runs on a worker thread;
-- put the `auth` middleware on routes that use `auth().user()`: the middleware loads the user on a worker thread, and the action then reads it without a query.
+- read the user with `await Auth.userAsync()`, or put the `auth` middleware on the route: the middleware loads the user on a worker thread, and `auth().user()` then reads it without a query.
 
 If an action is mostly sync calls, leave it as a `def` action. A sync action on a worker thread never blocks the loop.
 
@@ -464,7 +464,7 @@ Each async test function gets an event loop of its own. A test marked for anothe
 <a name="async-in-the-rest-of-venom"></a>
 ## Async in the Rest of Venom
 
-Where a Venom service does I/O, it has an Async version of each method that waits: the sync name plus `Async`. Builders and chains stay sync; only the final call is awaited. Each page describes its own:
+Where a Venom service does I/O, it has an Async version of each method that waits: the sync name plus `Async`. Builders and chains stay sync; only the final call is awaited. Each page shows its own, in an Async section or in the Async tab of its code cards:
 
 - [HTTP Client](/docs/{{version}}/http-client#async)
 - [Cache](/docs/{{version}}/cache#async)
@@ -474,6 +474,16 @@ Where a Venom service does I/O, it has an Async version of each method that wait
 - [Queues](/docs/{{version}}/queues#async)
 - [Events](/docs/{{version}}/events#async)
 - [Notifications](/docs/{{version}}/notifications#async)
+- [Broadcasting](/docs/{{version}}/broadcasting#broadcasting-events)
+- [File Uploads](/docs/{{version}}/requests#storing-uploaded-files)
+- [Validation](/docs/{{version}}/validation#manually-creating-validators)
+- [Authentication](/docs/{{version}}/authentication#manually-authenticating-users)
+- [Authorization](/docs/{{version}}/authorization#authorizing-actions-via-gates)
+- [Hashing](/docs/{{version}}/hashing#hashing-passwords)
+- [Password Reset](/docs/{{version}}/passwords#handling-the-form-submission)
+- [Rate Limiting](/docs/{{version}}/rate-limiting#basic-usage)
 - [VenomORM](/docs/{{version}}/venomorm-async)
+
+`Auth`, `Gate`, `Hash`, `Password`, two-factor authentication and validators you run yourself have no async driver: their Async methods run the sync call on a worker thread, which sees the current request, so a query, a policy or a slow password hash never blocks the event loop.
 
 When an Async method needs a package that is not installed, it raises `AsyncNotInstalled`, which names the package. Running `venom install:async` installs them.

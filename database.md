@@ -500,6 +500,13 @@ DB.unprepared('''
 ''')
 ```
 
+```python async
+await DB.unpreparedAsync('''
+    create table notes (id integer primary key autoincrement, body text not null);
+    create index notes_body on notes (body);
+''')
+```
+
 > [!WARNING]
 > Unprepared statements bind nothing, so never put user input in them. Use `statement` with `?` bindings instead.
 

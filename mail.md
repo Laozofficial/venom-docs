@@ -742,6 +742,10 @@ Sending email can slow down a response, so many applications send it from the qu
 Mail.to(request.user()).cc(moreUsers).bcc(evenMoreUsers).queue(OrderShipped(order))
 ```
 
+```python async
+await Mail.to(request.user()).cc(moreUsers).bcc(evenMoreUsers).queueAsync(OrderShipped(order))
+```
+
 The mailable is pushed onto the queue as a `SendQueuedMailable` job and sent by a worker. Like any queued object, it must be something Python can pickle.
 
 <a name="delayed-message-queueing"></a>
@@ -755,6 +759,12 @@ from venom import now
 Mail.to(request.user()).later(now().addMinutes(10), OrderShipped(order))
 ```
 
+```python async
+from venom import now
+
+await Mail.to(request.user()).laterAsync(now().addMinutes(10), OrderShipped(order))
+```
+
 <a name="pushing-to-specific-queues"></a>
 ### Pushing to Specific Queues
 
@@ -764,6 +774,12 @@ Mail.to(request.user()).later(now().addMinutes(10), OrderShipped(order))
 Mail.queue(OrderShipped(order).to(user), 'emails')
 
 Mail.later(600, OrderShipped(order).to(user), 'emails')
+```
+
+```python async
+await Mail.queueAsync(OrderShipped(order).to(user), 'emails')
+
+await Mail.laterAsync(600, OrderShipped(order).to(user), 'emails')
 ```
 
 <a name="queueing-by-default"></a>
@@ -1091,7 +1107,7 @@ await Mail.mailer('postmark').to(user).sendAsync(Invoice(order))
 await OrderShipped(order).to(user).sendAsync()
 ```
 
-`Mail.sendAsync`, `Mail.rawAsync`, `Mail.htmlAsync` and `Mail.plainAsync` are there too. A mailable that implements `ShouldQueue` is queued, as with `send`. `queue` and `later` are unchanged: pushing a job is quick, and the worker sends it.
+`Mail.sendAsync`, `Mail.rawAsync`, `Mail.htmlAsync` and `Mail.plainAsync` are there too. A mailable that implements `ShouldQueue` is queued, as with `send`. To queue a message from async code, use `queueAsync` and `laterAsync`, on `Mail`, on `Mail.to(...)` or on the mailable itself: the job is pushed without blocking the event loop, and the worker sends it.
 
 The `smtp` transport talks to the server through `aiosmtplib` when it is installed. Every other transport (`ses`, `postmark`, `resend`, `mailgun`, `sendmail`, `log`, failover, round robin and transports of your own) runs its `send` on a worker thread. A custom transport may add `sendAsync(message)` to send natively. `Mail.fake()` records async sends, so the same assertions work.
 

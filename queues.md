@@ -472,6 +472,12 @@ ProcessPodcast.dispatchIf(accountActive, podcast)
 ProcessPodcast.dispatchUnless(accountSuspended, podcast)
 ```
 
+```python async
+await ProcessPodcast.dispatchIfAsync(accountActive, podcast)
+
+await ProcessPodcast.dispatchUnlessAsync(accountSuspended, podcast)
+```
+
 The `dispatch` function and the `Bus` facade dispatch a job you built yourself:
 
 ```python
@@ -522,12 +528,22 @@ await ProcessPodcast.dispatchAsync(podcast).delay(now().addMinutes(10))
 ProcessPodcast.dispatchSync(podcast)
 ```
 
+```python async
+await ProcessPodcast.dispatchSyncAsync(podcast)
+```
+
 Pass `--sync` to `make:job` to generate a class that extends `Queueable` instead of `Job`, for work you mean to run synchronously with the `dispatchSync` function:
 
 ```python
 from venom import dispatchSync
 
 dispatchSync(ProcessPodcast(podcast))
+```
+
+```python async
+from venom import dispatchSyncAsync
+
+await dispatchSyncAsync(ProcessPodcast(podcast))
 ```
 
 <a name="dispatching-after-the-response"></a>
@@ -563,6 +579,17 @@ Bus.chain([
 ]).dispatch()
 ```
 
+```python async
+from venom import Bus
+from app.Jobs import OptimizePodcast, ProcessPodcast, ReleasePodcast
+
+await Bus.chain([
+    ProcessPodcast(podcast),
+    OptimizePodcast(podcast),
+    ReleasePodcast(podcast),
+]).dispatchAsync()
+```
+
 Or start from a job class with `withChain`. The arguments to `dispatch` build the first job:
 
 ```python
@@ -570,6 +597,13 @@ ProcessPodcast.withChain([
     OptimizePodcast(podcast),
     ReleasePodcast(podcast),
 ]).dispatch(podcast)
+```
+
+```python async
+await ProcessPodcast.withChain([
+    OptimizePodcast(podcast),
+    ReleasePodcast(podcast),
+]).dispatchAsync(podcast)
 ```
 
 <a name="chain-connection-queue"></a>
@@ -854,6 +888,40 @@ batch = (Bus.batch([
 return batch.id
 ```
 
+```python async
+from venom import Bus, Log
+from app.Jobs.ImportCsv import ImportCsv
+
+
+def importFinished(batch):
+    # All jobs completed successfully...
+    Log.info(f'Batch {batch.id} imported everything')
+
+
+def importFailed(batch, error):
+    # First batch job failure detected...
+    Log.error(f'Batch {batch.id} failed: {error}')
+
+
+def importDone(batch):
+    # The batch has finished executing...
+    ...
+
+
+batch = await (Bus.batch([
+    ImportCsv(1, 100),
+    ImportCsv(101, 200),
+    ImportCsv(201, 300),
+])
+    .progress(lambda batch: ...)  # A single job has completed successfully...
+    .then(importFinished)
+    .catch(importFailed)
+    .finally_(importDone)
+    .dispatchAsync())
+
+return batch.id
+```
+
 > [!NOTE]
 > Why the outer brackets? Python ends a statement at the end of a line, so a chain that runs over
 > several lines is wrapped in `( ... )` to keep it one statement. On one line it needs none. See
@@ -925,6 +993,20 @@ class LoadImportBatch(Job, Batchable):
         this.batch().add([ImportContacts(this.file, chunk) for chunk in range(1, 1001)])
 ```
 
+```python async
+from venom import Batchable, Bus, Job
+
+
+class LoadImportBatch(Job, Batchable):
+    async def handle(this):
+        batch = await Bus.findBatchAsync(this.batchId)
+
+        if batch.cancelled():
+            return
+
+        await batch.addAsync([ImportContacts(this.file, chunk) for chunk in range(1, 1001)])
+```
+
 <a name="inspecting-batches"></a>
 ### Inspecting Batches
 
@@ -974,6 +1056,17 @@ from venom import Bus, Route
 Route.get('/batch/{batchId}', lambda batchId: Bus.findBatch(batchId).toArray())
 ```
 
+```python async
+from venom import Bus, Route
+
+
+@Route.get('/batch/{batchId}')
+async def showBatch(batchId):
+    batch = await Bus.findBatchAsync(batchId)
+
+    return batch.toArray()
+```
+
 A `Batch` is a snapshot. Call `fresh()` to read it again from storage.
 
 <a name="cancelling-batches"></a>
@@ -989,6 +1082,19 @@ class ImportCsv(Job, Batchable):
             return
 
         if this.batch().cancelled():
+            return
+```
+
+```python async
+class ImportCsv(Job, Batchable):
+    async def handle(this):
+        batch = await Bus.findBatchAsync(this.batchId)
+
+        if this.user.exceedsImportLimit():
+            await batch.cancelAsync()
+            return
+
+        if batch.cancelled():
             return
 ```
 
@@ -1515,6 +1621,16 @@ await dispatchAsync(ProcessPodcast(podcast))
 await Bus.dispatchAsync(ProcessPodcast(podcast))
 await Queue.pushAsync(ProcessPodcast(podcast))
 await Queue.laterAsync(60, ProcessPodcast(podcast))
+```
+
+Every other way of sending a job has an awaited version too: `dispatchIfAsync` and `dispatchUnlessAsync`, `dispatchSyncAsync` (an async `handle` is awaited), `Bus.dispatchNowAsync`, chains with `await Bus.chain([...]).dispatchAsync()`, and batches with `await Bus.batch([...]).dispatchAsync()`. A stored batch has `addAsync`, `freshAsync`, `cancelAsync` and `deleteAsync`, `Bus.findBatchAsync` finds one, and `Queue.sizeAsync` and `Queue.clearAsync` read and empty a queue:
+
+```python
+batch = await Bus.findBatchAsync(batchId)
+await batch.cancelAsync()
+
+waiting = await Queue.sizeAsync('emails')
+await Queue.clearAsync('emails')
 ```
 
 The same rules apply as for `dispatch`: unique jobs, `afterCommit`, `Bus.fake()` and `Queue.fake()`. The `redis` connection pushes through `redis.asyncio`. The `database`, `sqs` and `sync` connections, and connections of your own, push on a worker thread; on `sync` the job itself runs there.

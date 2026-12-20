@@ -597,12 +597,24 @@ path = request.file('avatar').store('avatars')
 path = request.file('avatar').store('avatars', 's3')
 ```
 
+```python async
+path = await request.file('avatar').storeAsync('avatars')
+
+path = await request.file('avatar').storeAsync('avatars', 's3')
+```
+
 If you do not want a filename to be automatically generated, you may use the `storeAs` method, which accepts the path, filename, and disk name as its arguments:
 
 ```python
 path = request.file('avatar').storeAs('avatars', 'avatar.jpg')
 
 path = request.file('avatar').storeAs('avatars', 'avatar.jpg', 's3')
+```
+
+```python async
+path = await request.file('avatar').storeAsAsync('avatars', 'avatar.jpg')
+
+path = await request.file('avatar').storeAsAsync('avatars', 'avatar.jpg', 's3')
 ```
 
 `storePublicly` and `storePubliclyAs` work the same way and give the stored file public visibility. A complete action:

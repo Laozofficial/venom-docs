@@ -603,6 +603,11 @@ for notification in user.unreadNotifications().get():
     notification.markAsRead()
 ```
 
+```python async
+for notification in await user.unreadNotifications().getAsync():
+    await notification.markAsReadAsync()
+```
+
 To mark them all at once without loading them, update the query:
 
 ```python

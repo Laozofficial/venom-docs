@@ -125,7 +125,7 @@ async def charge(orders):
 await DB.table("orders").orderBy("id").chunkAsync(100, charge)
 ```
 
-`chunkByIdAsync`, `eachAsync` and `eachByIdAsync` work the same way. To stream rows one at a time
+`chunkByIdAsync`, `chunkByIdDescAsync`, `eachAsync` and `eachByIdAsync` work the same way. To stream rows one at a time
 with flat memory, iterate over `lazyAsync`, `lazyByIdAsync`, `lazyByIdDescAsync` or `cursorAsync`
 with `async for`:
 
@@ -162,7 +162,7 @@ deleted = await DB.table("users").where("votes", ">", 100).deleteAsync()
 await DB.table("users").truncateAsync()
 ```
 
-`insertUsingAsync` and `decrementEachAsync` complete the list.
+`insertUsingAsync`, `insertOrIgnoreUsingAsync`, `updateFromAsync` and `decrementEachAsync` complete the list. `implodeAsync` joins a column's values into one string, and `explainAsync` returns the database's query plan.
 
 <a name="models"></a>
 ## Models
@@ -217,7 +217,7 @@ await Flight.where("active", False).deleteAsync()
 
 Mass assignment, casts, timestamps and unique ids behave as they do for `create` and `save`. Soft
 deleting models have `deleteAsync`, `restoreAsync` and `forceDeleteAsync`, on an instance or on a
-query. `touchAsync`, `saveQuietlyAsync` and `deleteQuietlyAsync` are there too.
+query. `touchAsync`, `saveQuietlyAsync` and `deleteQuietlyAsync` are there too, with the other quiet methods: `updateQuietlyAsync`, `forceDeleteQuietlyAsync`, `restoreQuietlyAsync`, `touchQuietlyAsync`, `incrementQuietlyAsync` and `decrementQuietlyAsync`. `Model.withoutTouchingAsync` and `Model.withoutTouchingOnAsync` await a callable without touching parent timestamps, and `resolveRouteBindingAsync` finds the model a route parameter names.
 
 <a name="events-and-observers"></a>
 ### Events and Observers
@@ -294,6 +294,8 @@ await books.loadMissingAsync("reviews")
 await books.loadCountAsync("reviews")
 ```
 
+The aggregate loaders have twins on a model and on a collection: `loadSumAsync`, `loadAvgAsync`, `loadMinAsync`, `loadMaxAsync`, `loadExistsAsync` and `loadAggregateAsync`. A collection also has `loadMorphAsync`, and `freshAsync` to read its models again.
+
 <a name="querying-relations"></a>
 ### Querying Relations
 
@@ -315,7 +317,7 @@ await user.roles().updateExistingPivotAsync(roleId, {"active": False})
 ```
 
 `createManyAsync`, `saveManyAsync`, `firstOrCreateAsync`, `updateOrCreateAsync` and
-`syncWithoutDetachingAsync` are there too. Pivot attributes are read through `pivot`, as in sync code.
+`syncWithoutDetachingAsync` and `syncWithPivotValuesAsync` are there too. Pivot attributes are read through `pivot`, as in sync code.
 
 <a name="why-lazy-loading-is-not-available"></a>
 ### Why Lazy Loading Is Not Available in Async Code
@@ -428,6 +430,8 @@ await DB.statementAsync("drop table users")
 async for user in DB.cursorAsync("select * from users"):
     ...
 ```
+
+`DB.affectingStatementAsync` runs a statement and returns the number of rows it changed, and `DB.unpreparedAsync` runs SQL without bindings, such as several statements at once.
 
 Write `?` placeholders for every database. VenomORM converts them for the driver in one place: `$1`,
 `$2` for asyncpg, `%s` for aiomysql, and `?` for aiosqlite. Errors are raised as `QueryException`,

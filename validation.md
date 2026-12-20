@@ -562,6 +562,33 @@ class PostController(Controller):
         return redirect('/posts')
 ```
 
+```python async
+from venom import Controller, Validator, ctx, public, redirect
+
+
+class PostController(Controller):
+    @public
+    async def store(this, request: ctx.Request):
+        validator = Validator(request.all(), {
+            'title': 'required|unique:posts|max:255',
+            'body': 'required',
+        })
+
+        if await validator.failsAsync():
+            return redirect('/post/create').withErrors(validator).withInput()
+
+        # Retrieve the validated input...
+        validated = await validator.validatedAsync()
+
+        # Retrieve a portion of the validated input...
+        validated = validator.safe().only('title', 'body')
+        validated = validator.safe().exclude('title', 'body')
+
+        # Store the blog post...
+
+        return redirect('/posts')
+```
+
 The first argument passed to `Validator` is the data under validation. The second argument is a dict of the validation rules that should be applied to the data. The third and fourth are custom messages and attribute names. `Validator.make(data, rules, messages, attributes)` is the same thing written as Laravel's facade, and the global `validator(data, rules, messages, attributes)` helper returns one too:
 
 ```python
@@ -594,6 +621,13 @@ validated = Validator(request.all(), {
     'title': 'required|unique:posts|max:255',
     'body': 'required',
 }).validate()
+```
+
+```python async
+validated = await Validator(request.all(), {
+    'title': 'required|unique:posts|max:255',
+    'body': 'required',
+}).validateAsync()
 ```
 
 The `venom_validator` package also has a one-line function that does the same:

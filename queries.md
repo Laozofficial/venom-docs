@@ -220,6 +220,12 @@ names = DB.table('users').orderBy('id').implode('name', ', ')
 # 'Ada, Grace, Linus'
 ```
 
+```python async
+names = await DB.table('users').orderBy('id').implodeAsync('name', ', ')
+
+# 'Ada, Grace, Linus'
+```
+
 <a name="chunking-results"></a>
 ### Chunking Results
 
@@ -1597,6 +1603,12 @@ from venomorm import DB
 DB.table('users')     .join('moves', 'moves.user_id', '=', 'users.id')     .updateFrom({'city': DB.raw('"moves"."city"')})
 ```
 
+```python async
+from venomorm import DB
+
+await DB.table('users')     .join('moves', 'moves.user_id', '=', 'users.id')     .updateFromAsync({'city': DB.raw('"moves"."city"')})
+```
+
 > [!WARNING]
 > `updateFrom` is PostgreSQL only. On SQLite and MySQL it raises a `QueryException`; use `update` with joins there.
 
@@ -1794,6 +1806,13 @@ DB.table('users').where('votes', '>', 100).dumpRawSql().get()
 
 ```python
 plan = DB.table('users').where('email', 'ada@example.com').explain()
+
+for step in plan:
+    print(step)
+```
+
+```python async
+plan = await DB.table('users').where('email', 'ada@example.com').explainAsync()
 
 for step in plan:
     print(step)

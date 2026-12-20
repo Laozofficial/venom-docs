@@ -1374,6 +1374,17 @@ user.posts_sum_views
 user.posts_count
 ```
 
+```python async
+user = await User.findAsync(1)
+
+await user.loadSumAsync('posts', 'views')
+await user.loadCountAsync('posts')
+await user.loadExistsAsync('posts')
+
+user.posts_sum_views
+user.posts_count
+```
+
 The same methods work on a [collection of models](/docs/{{version}}/venomorm-collections). They run one query for the whole collection, however many models it holds:
 
 ```python
@@ -1578,6 +1589,16 @@ The models a `MorphTo` points at are of several classes, and each class may need
 activities = ActivityFeed.with_('parentable').get()
 
 activities.loadMorph('parentable', {
+    Event: ['calendar'],
+    Photo: ['tags'],
+    Post: ['author'],
+})
+```
+
+```python async
+activities = await ActivityFeed.with_('parentable').getAsync()
+
+await activities.loadMorphAsync('parentable', {
     Event: ['calendar'],
     Photo: ['tags'],
     Post: ['author'],
@@ -1819,6 +1840,10 @@ To give every id the same intermediate columns, use `syncWithPivotValues`. Pass 
 
 ```python
 user.roles().syncWithPivotValues([1, 2, 3], {'active': True})
+```
+
+```python async
+await user.roles().syncWithPivotValuesAsync([1, 2, 3], {'active': True})
 ```
 
 #### Toggling Associations

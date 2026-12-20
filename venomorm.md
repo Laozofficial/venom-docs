@@ -797,6 +797,16 @@ post.comments_count       # 12
 post.comments_sum_votes   # 40
 ```
 
+```python async
+post = await Post.findAsync(1)
+
+await post.loadCountAsync('comments')
+await post.loadSumAsync('comments', 'votes')
+
+post.comments_count       # 12
+post.comments_sum_votes   # 40
+```
+
 <a name="inserting-and-updating-models"></a>
 ## Inserting and Updating Models
 
@@ -1241,6 +1251,14 @@ from venomorm import Model
 Model.withoutTouching(lambda: comment.update({'body': 'Edited'}))
 
 Model.withoutTouchingOn([Post], lambda: comment.update({'body': 'Edited'}))
+```
+
+```python async
+from venomorm import Model
+
+await Model.withoutTouchingAsync(lambda: comment.updateAsync({'body': 'Edited'}))
+
+await Model.withoutTouchingOnAsync([Post], lambda: comment.updateAsync({'body': 'Edited'}))
 ```
 
 Both apply to the current thread or task only.
@@ -1932,6 +1950,17 @@ user.restoreQuietly()
 user.touchQuietly()
 user.incrementQuietly('logins')
 user.decrementQuietly('credits', 5)
+copy = user.replicateQuietly()
+```
+
+```python async
+await user.updateQuietlyAsync({'name': 'Victoria Faith'})
+await user.deleteQuietlyAsync()
+await user.forceDeleteQuietlyAsync()
+await user.restoreQuietlyAsync()
+await user.touchQuietlyAsync()
+await user.incrementQuietlyAsync('logins')
+await user.decrementQuietlyAsync('credits', 5)
 copy = user.replicateQuietly()
 ```
 

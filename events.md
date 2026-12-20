@@ -433,6 +433,12 @@ OrderShipped.dispatchIf(order.isPaid(), order)
 OrderShipped.dispatchUnless(order.isCancelled(), order)
 ```
 
+```python async
+await OrderShipped.dispatchIfAsync(order.isPaid(), order)
+
+await OrderShipped.dispatchUnlessAsync(order.isCancelled(), order)
+```
+
 On the facade, the condition comes before the event:
 
 ```python
