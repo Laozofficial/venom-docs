@@ -251,8 +251,8 @@ data = await request.validate({"title": "required"})
 await ProcessPodcast.dispatch(podcast).onQueue("audio")
 ```
 
-The `...Async` names from 0.0.21 and 0.0.22 (`findAsync`, `paginateAsync`, `validateAsync`,
-`dispatchAsync` and the rest) are gone. See [upgrading to 0.0.23](#upgrading-to-0-0-23).
+The second names that 0.0.21 and 0.0.22 gave these calls for async code are gone. `venom upgrade`
+rewrites them for you; see [upgrading to 0.0.23](#upgrading-to-0-0-23).
 
 - **Every call that waits on something can be awaited:** queries and models, queues, chains and
   batches, events and broadcasting, mail and notifications, cache, rate limiting and sessions,
@@ -283,19 +283,18 @@ Update both packages together; Venom 0.0.23 needs VenomORM 0.0.12:
 pip install -U "venom-framework[async]>=0.0.23" "venom-orm>=0.0.12"
 ```
 
-Then drop `Async` from the names you call and keep the `await`:
+Then let [venom-upgrade](https://github.com/Laozofficial/venom-upgrade) rewrite the async calls
+written for 0.0.21 and 0.0.22 to the names they have now, keeping every `await`:
 
-```python
-# Before
-post = await Post.where("slug", slug).firstAsync()
-await post.saveAsync()
-await dispatchAsync(ProcessPodcast(podcast))
-
-# After
-post = await Post.where("slug", slug).first()
-await post.save()
-await dispatch(ProcessPodcast(podcast))
+```shell
+pip install -U venom-upgrade
+venom upgrade --dry-run
+venom upgrade
 ```
+
+Calls handed to `runAsync` or `asyncio.run` become `runAsync(lambda: ...)`, so they still take their
+async path. A method with one of the old names that your app defines itself, such as on a cache store
+of your own, is left alone and listed in the report, with what to rename it to.
 
 Run `venom check:async` afterwards to find any call in async code that is still missing its `await`.
 Sync code needs no change.
@@ -306,12 +305,15 @@ Sync code needs no change.
 Venom 0.0.22 was released on December 20, 2026. Nothing in your code has to change.
 
 - **[Async raw SQL on `from venom import DB`](/docs/{{version}}/database#running-queries).**
-  `selectAsync`, `insertAsync`, `insertGetIdAsync`, `updateAsync`, `deleteAsync`, `transactionAsync`
-  and the rest of the async methods, on the same facade as the sync ones. With VenomORM they use its
-  async drivers; on the built-in connections they run on a worker thread.
+  `select`, `insert`, `insertGetId`, `update`, `delete`, `transaction` and the rest can be awaited on
+  the same facade. With VenomORM they use its async drivers; on the built-in connections they run on a
+  worker thread.
 - **`make:controller --api` validates off the event loop.** In an async app the generated `store`
-  and `update` actions call `await request.validateAsync(...)`, so rules such as `exists` and
-  `unique` no longer query the database on the loop.
+  and `update` actions await `request.validate(...)`, so rules such as `exists` and `unique` no longer
+  query the database on the loop.
+
+The awaited calls had names of their own in this release; since [0.0.23](#venom-0-0-23) they use the
+names above.
 
 <a name="venom-0-0-21"></a>
 ## Venom 0.0.21
@@ -328,17 +330,18 @@ and sync code keeps working in an app that does.
   action or middleware runs on the event loop; sync ones still run on worker threads, and the two mix
   in one route. Async generators stream, and `response().stream()` and `response().eventStream()`
   are new.
-- **Async methods across the framework.** The HTTP client, cache, Redis, sessions, mail, storage,
-  queues, events and notifications each have `Async` versions of the methods that wait, such as
-  `await Http.getAsync(url)` and `await Cache.rememberAsync(...)`. They are native where an async
-  library exists and run on a worker thread where none does. See
-  [async in the rest of Venom](/docs/{{version}}/async#async-in-the-rest-of-venom).
-- **[Async queries](/docs/{{version}}/venomorm-async)** in VenomORM: `await User.where(...).getAsync()`,
-  `await user.saveAsync()`, `await DB.transactionAsync(...)` and the rest, on SQLite, PostgreSQL and
-  MySQL.
-- **`request.validateAsync()`**, async test methods, the blocking warning and the thread pool size.
+- **Async calls across the framework.** The HTTP client, cache, Redis, sessions, mail, storage,
+  queues, events and notifications can be awaited, such as `await Http.get(url)` and
+  `await Cache.remember(...)`. They are native where an async library exists and run on a worker
+  thread where none does. See [async in the rest of Venom](/docs/{{version}}/async#async-in-the-rest-of-venom).
+- **[Async queries](/docs/{{version}}/venomorm-async)** in VenomORM: `await User.where(...).get()`,
+  `await user.save()`, `await DB.transaction(...)` and the rest, on SQLite, PostgreSQL and MySQL.
+- **`await request.validate()`**, async test methods, the blocking warning and the thread pool size.
   See [not blocking the event loop](/docs/{{version}}/async#not-blocking-the-event-loop) and
   [testing async code](/docs/{{version}}/async#testing-async-code).
+
+This release gave the awaited calls names of their own. Since [0.0.23](#venom-0-0-23) each call has one
+name, shown above, and `venom upgrade` rewrites code written for 0.0.21.
 
 <a name="venom-0-0-20"></a>
 ## Venom 0.0.20
