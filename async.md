@@ -387,6 +387,8 @@ Inside an async action:
 - `await` the Async methods: `getAsync`, `firstAsync`, `saveAsync`, `sendAsync` and the rest;
 - wrap sync calls that wait on something in `await runSync(...)`;
 - use `await asyncio.sleep(...)`, never `time.sleep(...)`.
+- validate with `await request.validateAsync(rules)`: rules such as `exists` and `unique` query the database, so the check runs on a worker thread;
+- put the `auth` middleware on routes that use `auth().user()`: the middleware loads the user on a worker thread, and the action then reads it without a query.
 
 If an action is mostly sync calls, leave it as a `def` action. A sync action on a worker thread never blocks the loop.
 
