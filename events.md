@@ -27,6 +27,7 @@
 - [Testing](#testing)
     - [Faking a Subset of Events](#faking-a-subset-of-events)
     - [Scoped Event Fakes](#scoped-event-fakes)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -657,3 +658,29 @@ order = Event.fakeFor(lambda: Order.factory().create())
 # Events are dispatched as normal from here on...
 order.update({'status': 'paid'})
 ```
+
+<a name="async"></a>
+## Async
+
+A listener may be `async def`. In async code, dispatch with `dispatchAsync`: async listeners are awaited, plain ones run on a worker thread, in the order they were registered:
+
+```python
+from venom import Event
+
+
+class SendShipmentNotification:
+    async def handle(this, event: OrderShipped):
+        await Mail.to(event.order.email).sendAsync(Shipped(event.order))
+
+
+await OrderShipped.dispatchAsync(order)
+await Event.dispatchAsync(OrderShipped(order))
+answer = await Event.untilAsync('order.checking', [order])
+```
+
+Returning `False` from a listener stops the rest, as with `dispatch`, and `Event.fake()` records async dispatches. `dispatchIfAsync`, `dispatchUnlessAsync` and the `eventAsync` helper from `venom.events` are there too.
+
+`dispatch` still works with an async listener where no event loop is running, such as a console command or a queued job: it runs the listener to the end. Inside async code, `dispatch` raises an error that points at `dispatchAsync`, because waiting there would stall the event loop.
+
+> [!NOTE]
+> See [Async](/docs/{{version}}/async) for running Venom with async controllers.

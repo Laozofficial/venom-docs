@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.21](#venom-0-0-21)
 - [Venom 0.0.20](#venom-0-0-20)
 - [Venom 0.0.19](#venom-0-0-19)
 - [Venom 0.0.18](#venom-0-0-18)
@@ -229,6 +230,33 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-21"></a>
+## Venom 0.0.21
+
+Venom 0.0.21 was released on December 20, 2026, with
+[venom-orm 0.0.11](/docs/{{version}}/package-releases#venom-orm-0-0-11). It brings async to the whole
+framework, and it is opt-in: an app that does not run `venom install:async` works exactly as before,
+and sync code keeps working in an app that does.
+
+- **[`venom install:async`](/docs/{{version}}/async#installation).** Adds the async drivers for your
+  database, writes `config/async.py` and makes the `make:` commands write async classes. It never
+  changes code you wrote.
+- **[Async controllers and middleware](/docs/{{version}}/async#async-controllers).** An `async def`
+  action or middleware runs on the event loop; sync ones still run on worker threads, and the two mix
+  in one route. Async generators stream, and `response().stream()` and `response().eventStream()`
+  are new.
+- **Async methods across the framework.** The HTTP client, cache, Redis, sessions, mail, storage,
+  queues, events and notifications each have `Async` versions of the methods that wait, such as
+  `await Http.getAsync(url)` and `await Cache.rememberAsync(...)`. They are native where an async
+  library exists and run on a worker thread where none does. See
+  [async in the rest of Venom](/docs/{{version}}/async#async-in-the-rest-of-venom).
+- **[Async queries](/docs/{{version}}/venomorm-async)** in VenomORM: `await User.where(...).getAsync()`,
+  `await user.saveAsync()`, `await DB.transactionAsync(...)` and the rest, on SQLite, PostgreSQL and
+  MySQL.
+- **`request.validateAsync()`**, async test methods, the blocking warning and the thread pool size.
+  See [not blocking the event loop](/docs/{{version}}/async#not-blocking-the-event-loop) and
+  [testing async code](/docs/{{version}}/async#testing-async-code).
 
 <a name="venom-0-0-20"></a>
 ## Venom 0.0.20

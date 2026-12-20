@@ -85,7 +85,7 @@ class EnsureUserIsSubscribed(Middleware):
 ```
 
 > [!NOTE]
-> Middleware run synchronously on the same worker thread as the action, so a middleware never needs `async` or `await`.
+> Middleware run synchronously on the same worker thread as the action, so a middleware never needs `async` or `await`. To write one with `async def handle`, see [Async Middleware](/docs/{{version}}/async#async-middleware).
 
 <a name="middleware-and-responses"></a>
 ### Middleware and Responses

@@ -30,6 +30,20 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-11"></a>
+### venom-orm 0.0.11
+
+Released December 20, 2026, with Venom 0.0.21.
+
+- **Async queries.** Every method that runs SQL has an awaited version: `getAsync`, `firstAsync`,
+  `paginateAsync`, `createAsync`, `saveAsync`, `deleteAsync`, `DB.selectAsync`,
+  `DB.transactionAsync` and the rest. Queries are built exactly as before; only running them is
+  async. Drivers: aiosqlite, asyncpg and aiomysql, through the new `async-sqlite`, `async-pgsql` and
+  `async-mysql` extras. SQL Server runs its async queries on a worker thread.
+- In async code, relationships are eager loaded or loaded with `await model.loadAsync(...)`; reading
+  one that is not loaded raises a clear error instead of blocking.
+- Nothing changes for sync code. See [async queries](/docs/{{version}}/venomorm-async).
+
 <a name="venom-orm-0-0-10"></a>
 ### venom-orm 0.0.10
 

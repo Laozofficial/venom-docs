@@ -28,6 +28,7 @@
     - [Session](/docs/{{version}}/session)
     - [Validation](/docs/{{version}}/validation)
     - [Precognition](/docs/{{version}}/precognition)
+    - [Async](/docs/{{version}}/async)
     - [Error Handling](/docs/{{version}}/errors)
     - [Logging](/docs/{{version}}/logging)
 - ## Digging Deeper
@@ -68,6 +69,7 @@
 - ## VenomORM
     - [Getting Started](/docs/{{version}}/venomorm)
     - [Relationships](/docs/{{version}}/venomorm-relationships)
+    - [Async Queries](/docs/{{version}}/venomorm-async)
     - [Collections](/docs/{{version}}/venomorm-collections)
     - [Mutators / Casts](/docs/{{version}}/venomorm-mutators)
     - [API Resources](/docs/{{version}}/venomorm-resources)
