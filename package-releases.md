@@ -55,12 +55,12 @@ Released December 20, 2026, with Venom 0.0.23.
 
 Released December 20, 2026, with Venom 0.0.21.
 
-- **Async queries.** Every method that runs SQL has an awaited version: `getAsync`, `firstAsync`,
-  `paginateAsync`, `createAsync`, `saveAsync`, `deleteAsync`, `DB.selectAsync`,
-  `DB.transactionAsync` and the rest. Queries are built exactly as before; only running them is
-  async. Drivers: aiosqlite, asyncpg and aiomysql, through the new `async-sqlite`, `async-pgsql` and
+- **Async queries.** Every method that runs SQL can be awaited: `get`, `first`, `paginate`,
+  `create`, `save`, `delete`, `DB.select`, `DB.transaction` and the rest. Queries are built exactly as
+  before; only running them is async. (This release gave the awaited calls names of their own; since
+  0.0.12 each call has one name, and `venom upgrade` rewrites code written for 0.0.11.) Drivers: aiosqlite, asyncpg and aiomysql, through the new `async-sqlite`, `async-pgsql` and
   `async-mysql` extras. SQL Server runs its async queries on a worker thread.
-- In async code, relationships are eager loaded or loaded with `await model.loadAsync(...)`; reading
+- In async code, relationships are eager loaded or loaded with `await model.load(...)`; reading
   one that is not loaded raises a clear error instead of blocking.
 - Nothing changes for sync code. See [async queries](/docs/{{version}}/venomorm-async).
 
