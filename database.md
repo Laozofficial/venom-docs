@@ -339,6 +339,8 @@ from venom import DB
 
 `DB` works with no ORM installed. It opens the connections in `config/database.py` itself, over the DB-API driver for each database.
 
+Every method has an awaited version for [async code](/docs/{{version}}/async): `selectAsync`, `insertAsync`, `transactionAsync` and the rest, shown in the **Async** tab of each example below. With VenomORM they run on its async drivers. On the built-in connections the query runs on a worker thread, so the event loop never waits for it. Async transactions and `cursorAsync` need VenomORM, because an async transaction has to stay on one connection.
+
 <a name="running-a-select-query"></a>
 ### Running a Select Query
 
@@ -357,8 +359,7 @@ class UserController(Controller):
 ```
 
 ```python async
-from venom import Controller, view
-from venomorm import DB
+from venom import Controller, DB, view
 
 
 class UserController(Controller):
@@ -397,8 +398,7 @@ if user is None:
 ```
 
 ```python async
-from venom import abort
-from venomorm import DB
+from venom import DB, abort
 
 user = await DB.selectOneAsync('select * from users where id = ?', [7])
 
@@ -418,8 +418,6 @@ total = DB.scalar('select count(*) from users where active = ?', [1])
 ```
 
 ```python async
-from venomorm import DB
-
 burgers = await DB.scalarAsync("select count(case when food = 'burger' then 1 end) as burgers from menu")
 
 total = await DB.scalarAsync('select count(*) from users where active = ?', [1])
@@ -435,8 +433,6 @@ DB.insert('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.
 ```
 
 ```python async
-from venomorm import DB
-
 await DB.insertAsync('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
 ```
 
@@ -465,8 +461,6 @@ affected = DB.update('update users set votes = 100 where name = ?', ['Anita'])
 ```
 
 ```python async
-from venomorm import DB
-
 affected = await DB.updateAsync('update users set votes = 100 where name = ?', ['Anita'])
 ```
 
@@ -480,8 +474,6 @@ deleted = DB.delete('delete from sessions where last_activity < ?', [cutoff])
 ```
 
 ```python async
-from venomorm import DB
-
 deleted = await DB.deleteAsync('delete from sessions where last_activity < ?', [cutoff])
 ```
 
@@ -557,8 +549,6 @@ with DB.transaction():
 ```
 
 ```python async
-from venomorm import DB
-
 async with DB.transactionAsync():
     await DB.updateAsync('update users set votes = votes + 1 where id = ?', [1])
     await DB.deleteAsync('delete from posts where user_id = ?', [1])
@@ -571,8 +561,6 @@ orderId = DB.transaction(lambda: DB.insertGetId('insert into orders (total) valu
 ```
 
 ```python async
-from venomorm import DB
-
 orderId = await DB.transactionAsync(
     lambda connection: connection.insertGetIdAsync('insert into orders (total) values (?)', [4500])
 )
@@ -605,8 +593,6 @@ except Exception:
 ```
 
 ```python async
-from venomorm import DB
-
 await DB.beginTransactionAsync()
 
 try:
