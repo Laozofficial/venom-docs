@@ -2,6 +2,9 @@
 
 - [Introduction](#introduction)
     - [When to Use Async](#when-to-use-async)
+- [Awaiting Calls](#awaiting-calls)
+    - [Forgetting an Await](#forgetting-an-await)
+    - [Finding Missing Awaits](#finding-missing-awaits)
 - [Installation](#installation)
     - [What install:async Changes](#what-install-async-changes)
     - [The Configuration File](#the-configuration-file)
@@ -56,14 +59,79 @@ class DashboardController(Controller):
     @public
     async def show(this, request: ctx.Request):
         weather, rates = await asyncio.gather(
-            Http.getAsync('https://weather.example.com/today'),
-            Http.getAsync('https://rates.example.com/latest'),
+            Http.get('https://weather.example.com/today'),
+            Http.get('https://rates.example.com/latest'),
         )
 
         return {'weather': weather.json(), 'rates': rates.json()}
 ```
 
 A plain create-read-update-delete page gains little from async. Keep those sync: they are simpler to write and just as fast.
+
+<a name="awaiting-calls"></a>
+## Awaiting Calls
+
+Async in Venom works the way it does in AdonisJS: there is one name for each call. Inside an `async def`, you `await` the call you already know. Everywhere else, the same call runs sync and returns its result, as it always has:
+
+```python
+user = await User.find(1)                      # inside an async def
+user = User.find(1)                            # anywhere else
+```
+
+The same goes for every call that waits on something, across the framework and VenomORM:
+
+```python
+posts = await Post.where('published', True).latest().paginate(15)
+await user.save()
+
+await Cache.put('stats', stats, 600)
+contents = await Storage.get('reports/june.csv')
+await Mail.to(user).send(OrderShipped(order))
+await ProcessPodcast.dispatch(podcast).onQueue('audio')
+
+data = await request.validate({'title': 'required|max:255'})
+if await Auth.attempt(credentials):
+    ...
+```
+
+Builders and chains stay as they are: `where`, `latest`, `onQueue` and `to` only describe the work, and the `await` goes in front of the whole expression. The call that does the I/O at the end of it is the one that runs async.
+
+"Inside async code" means an event loop is running in the current thread. A sync controller, middleware or listener runs on a worker thread, so its calls keep returning plain results even in an application that serves async requests. Console commands, scheduled tasks and tests are sync unless you make them `async def`.
+
+<a name="forgetting-an-await"></a>
+### Forgetting an Await
+
+Inside async code, a call without `await` does not run yet: it hands back something to await. Venom makes sure the mistake never passes quietly. Using what came back as if it were the result raises `MissingAwait`, naming the call:
+
+```python
+async def show(this, request: ctx.Request):
+    user = User.find(1)
+    return user.name
+    # MissingAwait: User.find() was called in async code without await, so this is not its result yet.
+    # Write `await User.find(...)`.
+```
+
+The same happens for `if user:`, `for post in posts`, `len(posts)`, `str(user)` and comparisons. A call whose result is never used, such as `Cache.put('key', value, 60)` on a line of its own, is remembered instead: the next `await` in the same request raises `MissingAwait` for it, and an async action that finishes with one still pending fails its request with that error rather than answering as if the work had been done.
+
+Templates and error pages are sync code. They are rendered in place even inside an async action, so `auth().user()` and other calls in a template need no `await`.
+
+<a name="finding-missing-awaits"></a>
+### Finding Missing Awaits
+
+`MissingAwait` tells you when the code runs. The `check:async` command tells you before: it reads your `async def` functions and lists every call that does I/O without `await`, with its file and line:
+
+```shell
+venom check:async
+```
+
+```
+app/Http/Controllers/ReportController.py:14  User.find() is not awaited
+app/Http/Controllers/ReportController.py:21  Cache.put() is not awaited
+
+2 calls in async code are not awaited. Add `await` in front of each, or move the code to a sync function.
+```
+
+It reads `app` and `routes` by default; name other folders or files to read those instead. It exits with `1` when it finds a missing await, so it fits in CI next to your tests. Names that plain Python objects also have, such as `get` or `count`, are only reported when they are called on a class, a facade or a query (`Cache.get(...)`, `User.where(...).count()`), so `data.get('key')` on a dict is left alone.
 
 <a name="installation"></a>
 ## Installation
@@ -94,9 +162,9 @@ The command reads the default database connection from `DB_CONNECTION` (in the e
 | `mysql`, `mariadb` | `venom-framework[async]`, `venom-orm[async-mysql]` |
 | `sqlsrv` | `venom-framework[async]` |
 
-SQL Server has no async driver. The Async database methods still work there: they run on worker threads, so they never block the event loop.
+SQL Server has no async driver. Awaited queries still work there: they run on worker threads, so they never block the event loop.
 
-When your `pyproject.toml` already lists a package, the extra is added to that entry and its versions are kept. The one exception is a minimum older than the first release with async in it, Venom 0.0.21 and venom-orm 0.0.11: that minimum is raised, because pip would otherwise keep the older release installed. So `"venom-orm>=0.0.7,<0.1"` becomes `"venom-orm[async-sqlite]>=0.0.11,<0.1"`, and `"venom-framework>=0.0.21"` becomes `"venom-framework[async]>=0.0.21"`. A `requirements.txt`, if the project has one, is updated the same way.
+When your `pyproject.toml` already lists a package, the extra is added to that entry and its versions are kept. The one exception is a minimum older than the first release with async as it works now, Venom 0.0.23 and venom-orm 0.0.12: that minimum is raised, because pip would otherwise keep the older release installed. So `"venom-orm>=0.0.7,<0.1"` becomes `"venom-orm[async-sqlite]>=0.0.12,<0.1"`, and `"venom-framework>=0.0.21"` becomes `"venom-framework[async]>=0.0.23"`. A `requirements.txt`, if the project has one, is updated the same way.
 
 From then on, the `make:controller`, `make:middleware`, `make:listener` and `make:job` commands write async classes. Add `--sync` to write a sync one anyway:
 
@@ -147,7 +215,7 @@ from app.Models.Post import Post
 class PostController(Controller):
     @public
     async def index(this, request: ctx.Request):
-        posts = await Post.query().latest().getAsync()
+        posts = await Post.query().latest().get()
 
         return view('posts.index', {'posts': posts})
 
@@ -190,7 +258,7 @@ An async action receives its arguments the way a sync one does: `ctx` types, rou
 
 The rest behaves as it does for a sync action:
 
-- `request.validate()` failures become a redirect back with the errors, or a 422 JSON response for API routes;
+- `await request.validate()` failures become a redirect back with the errors, or a 422 JSON response for API routes;
 - `abort(403)` and other HTTP exceptions give their status;
 - exceptions pass through your `withExceptions` render and respond callbacks and are reported;
 - `auth()`, `session()` and `context()` see the current request;
@@ -362,21 +430,25 @@ The worker thread sees the current request: `auth()`, `session()`, `context()` a
 <a name="async-code-from-sync-code"></a>
 ### Async Code From Sync Code
 
-`runAsync` does the reverse: it runs async work from sync code and returns its result. Use it in console commands, scheduled tasks and other sync code that needs an Async method:
+`runAsync` does the reverse: it runs async work from sync code and returns its result. Use it in console commands, scheduled tasks and other sync code that needs to call an `async def` function of yours:
 
 ```python
 from venom import Command
 from venom.support.asynchronous import runAsync
 
+from app.Feeds import fetchFeeds
 
-class CountOrders(Command):
-    signature = 'orders:count'
+
+class RefreshFeeds(Command):
+    signature = 'feeds:refresh'
 
     def handle(this):
-        total = runAsync(Order.query().countAsync())
+        feeds = runAsync(fetchFeeds())
 
-        this.info(f'{total} orders')
+        this.info(f'{len(feeds)} feeds refreshed')
 ```
+
+Give it a function instead of a coroutine and the calls inside run as async code, taking their async path: `runAsync(lambda: Http.get(url))`. Venom's own calls need neither in sync code; `Order.query().count()` just runs.
 
 Inside async code, `await` the work instead. Calling `runAsync` there raises a `RuntimeError`, because waiting would stop the very event loop the work needs.
 
@@ -387,11 +459,11 @@ Every async action shares one event loop. While an action runs code between two 
 
 Inside an async action:
 
-- `await` the Async methods: `getAsync`, `firstAsync`, `saveAsync`, `sendAsync` and the rest;
+- `await` every call that waits on something: `get`, `first`, `save`, `send` and the rest;
 - wrap sync calls that wait on something in `await runSync(...)`;
 - use `await asyncio.sleep(...)`, never `time.sleep(...)`.
-- validate with `await request.validateAsync(rules)`: rules such as `exists` and `unique` query the database, so the check runs on a worker thread;
-- put the `auth` middleware on routes that use `auth().user()`: the middleware loads the user on a worker thread, and the action then reads it without a query.
+- validate with `await request.validate(rules)`: rules such as `exists` and `unique` query the database, so the check runs on a worker thread;
+- read the user with `await auth().user()`; with the `auth` middleware on the route the user is already loaded, so the await answers at once.
 
 If an action is mostly sync calls, leave it as a `def` action. A sync action on a worker thread never blocks the loop.
 
@@ -419,7 +491,7 @@ Sync actions, sync middleware, `runSync`, route model binding and form requests 
 <a name="async-test-methods"></a>
 ### Async Test Methods
 
-A test method on Venom's `TestCase` may be `async def`, so it can await the Async methods directly. Add `asyncSetUp` and `asyncTearDown` for async preparation; they run on the same event loop as the test:
+A test method on Venom's `TestCase` may be `async def`, so it can await calls directly. Add `asyncSetUp` and `asyncTearDown` for async preparation; they run on the same event loop as the test:
 
 ```python
 from venom.testing import TestCase, RefreshDatabase
@@ -428,10 +500,10 @@ from app.Models.Order import Order
 
 class OrderTest(TestCase, RefreshDatabase):
     async def asyncSetUp(this):
-        await Order({'total': 30}).saveAsync()
+        await Order({'total': 30}).save()
 
     async def test_the_order_is_saved(this):
-        order = await Order.query().firstAsync()
+        order = await Order.query().first()
 
         this.assertEqual(order.total, 30)
 
@@ -464,7 +536,7 @@ Each async test function gets an event loop of its own. A test marked for anothe
 <a name="async-in-the-rest-of-venom"></a>
 ## Async in the Rest of Venom
 
-Where a Venom service does I/O, it has an Async version of each method that waits: the sync name plus `Async`. Builders and chains stay sync; only the final call is awaited. Each page describes its own:
+Every Venom service that does I/O can be awaited, under the names you already use. Builders and chains stay as they are; only the final call is awaited. Each page shows its own, in an Async section or in the Async tab of its code cards:
 
 - [HTTP Client](/docs/{{version}}/http-client#async)
 - [Cache](/docs/{{version}}/cache#async)
@@ -474,6 +546,18 @@ Where a Venom service does I/O, it has an Async version of each method that wait
 - [Queues](/docs/{{version}}/queues#async)
 - [Events](/docs/{{version}}/events#async)
 - [Notifications](/docs/{{version}}/notifications#async)
+- [Broadcasting](/docs/{{version}}/broadcasting#broadcasting-events)
+- [File Uploads](/docs/{{version}}/requests#storing-uploaded-files)
+- [Validation](/docs/{{version}}/validation#manually-creating-validators)
+- [Authentication](/docs/{{version}}/authentication#manually-authenticating-users)
+- [Authorization](/docs/{{version}}/authorization#authorizing-actions-via-gates)
+- [Hashing](/docs/{{version}}/hashing#hashing-passwords)
+- [Password Reset](/docs/{{version}}/passwords#handling-the-form-submission)
+- [Rate Limiting](/docs/{{version}}/rate-limiting#basic-usage)
 - [VenomORM](/docs/{{version}}/venomorm-async)
 
-When an Async method needs a package that is not installed, it raises `AsyncNotInstalled`, which names the package. Running `venom install:async` installs them.
+`Auth`, `Gate`, `Hash`, `Password`, two-factor authentication and validators you run yourself have no async driver: awaited, they run the sync call on a worker thread, which sees the current request, so a query, a policy or a slow password hash never blocks the event loop.
+
+A mail transport, notification channel, cache store, session store or queue connection of your own can be written with `async def` methods (`async def send(this, message)`): async code awaits them, and sync code runs them to the end.
+
+When an awaited call needs a package that is not installed, it raises `AsyncNotInstalled`, which names the package. Running `venom install:async` installs them.

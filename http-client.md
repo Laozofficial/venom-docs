@@ -46,7 +46,7 @@ response = Http.get('http://example.com')
 ```python async
 from venom import Http
 
-response = await Http.getAsync('http://example.com')
+response = await Http.get('http://example.com')
 ```
 
 The `get` method returns an instance of `venom.http.client.Response`, which provides a variety of methods that may be used to inspect the response. The [next section](#the-response-object) lists them.
@@ -168,7 +168,7 @@ response = Http.post('http://example.com/users', {
 ```
 
 ```python async
-response = await Http.postAsync('http://example.com/users', {
+response = await Http.post('http://example.com/users', {
     'name': 'Steve',
     'role': 'Network Administrator',
 })
@@ -352,7 +352,7 @@ response = Http.retry(3, 100).post(...)
 ```
 
 ```python async
-response = await Http.retry(3, 100).postAsync(...)
+response = await Http.retry(3, 100).post(...)
 ```
 
 A request is retried when the server answers with a status of 400 or above, and when the server cannot be reached (a `ConnectionException`).
@@ -469,7 +469,7 @@ return Http.post(...).throw().json()
 ```
 
 ```python async
-return (await Http.postAsync(...)).throw().json()
+return (await Http.post(...)).throw().json()
 ```
 
 If you would like to perform some additional logic before the exception is raised, you may pass a function to the `throw` method. The exception will be raised automatically after the function is invoked, so you do not need to re-raise the exception from within it:
@@ -507,7 +507,7 @@ except ConnectionException:
 from venom.http.client import ConnectionException
 
 try:
-    response = await Http.timeout(5).getAsync('https://api.example.com/rates')
+    response = await Http.timeout(5).get('https://api.example.com/rates')
 except ConnectionException:
     response = None
 ```
@@ -663,7 +663,7 @@ return responses[0].ok() and responses[1].ok() and responses[2].ok()
 ```python async
 from venom import Http
 
-responses = await Http.poolAsync(lambda pool: [
+responses = await Http.pool(lambda pool: [
     pool.get('http://localhost/first'),
     pool.get('http://localhost/second'),
     pool.get('http://localhost/third'),
@@ -1086,16 +1086,16 @@ In an `async def` controller, await the same calls with `Async` on the verb. The
 ```python
 from venom import Http
 
-response = await Http.withToken(token).timeout(5).getAsync('https://api.example.com/users', {'page': 2})
-created = await Http.acceptJson().postAsync('https://api.example.com/users', {'name': 'Ada'})
+response = await Http.withToken(token).timeout(5).get('https://api.example.com/users', {'page': 2})
+created = await Http.acceptJson().post('https://api.example.com/users', {'name': 'Ada'})
 ```
 
-`getAsync`, `headAsync`, `postAsync`, `putAsync`, `patchAsync`, `deleteAsync`, `optionsAsync` and `sendAsync` return the same `Response` as their sync forms. Retries wait with `asyncio.sleep`, and `Http.fake()`, `assertSent` and the other assertions see async requests too.
+`get`, `head`, `post`, `put`, `patch`, `delete`, `options` and `send` return the same `Response` as their sync forms. Retries wait with `asyncio.sleep`, and `Http.fake()`, `assertSent` and the other assertions see async requests too.
 
-`Http.poolAsync` sends every request in the pool at the same time and returns the same dict as `Http.pool`:
+Awaited, `Http.pool` sends every request in the pool at the same time and returns the same dict as it does in sync code:
 
 ```python
-responses = await Http.poolAsync(lambda pool: [
+responses = await Http.pool(lambda pool: [
     pool.as_('first').get('https://api.example.com/a'),
     pool.as_('second').get('https://api.example.com/b'),
 ])
@@ -1112,7 +1112,7 @@ async def timed(request, next):
     Log.info(f'{request.url()} answered {response.status()}')
     return response
 
-await Http.withMiddleware(timed).getAsync(url)
+await Http.withMiddleware(timed).get(url)
 ```
 
 > [!NOTE]

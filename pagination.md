@@ -50,7 +50,7 @@ class UserController(Controller):
     async def index(this):
         """Show all application users."""
         return view('user.index', {
-            'users': await DB.table('users').paginateAsync(15),
+            'users': await DB.table('users').paginate(15),
         })
 ```
 
@@ -65,7 +65,7 @@ users = DB.table('users').simplePaginate(15)
 ```
 
 ```python async
-users = await DB.table('users').simplePaginateAsync(15)
+users = await DB.table('users').simplePaginate(15)
 ```
 
 `simplePaginate` fetches one row more than the page size. If that extra row exists, there is a next page; the extra row is not part of the results.
@@ -114,7 +114,7 @@ users = User.paginate(15)
 ```python async
 from app.Models import User
 
-users = await User.paginateAsync(15)
+users = await User.paginate(15)
 ```
 
 You can chain other constraints, such as `where` clauses, eager loads and counts, before you call `paginate`:
@@ -132,7 +132,7 @@ users = await User.where('votes', '>', 100) \
     .with_('posts') \
     .withCount('posts') \
     .orderBy('name') \
-    .paginateAsync(15)
+    .paginate(15)
 ```
 
 > [!NOTE]
@@ -172,7 +172,7 @@ users = DB.table('users').orderBy('id').cursorPaginate(15)
 ```
 
 ```python async
-users = await DB.table('users').orderBy('id').cursorPaginateAsync(15)
+users = await DB.table('users').orderBy('id').cursorPaginate(15)
 ```
 
 The query must be ordered, because the cursor is made of the values of the ordered columns. On the query builder, `cursorPaginate` raises a `QueryException` when there is no `orderBy`. A model query with no ordering is ordered by its primary key for you, and uses the model's `perPage` when you give no page size:
@@ -213,11 +213,11 @@ thirdPage = DB.table('users').orderBy('id').cursorPaginate(15, cursor=secondPage
 ```
 
 ```python async
-firstPage = await DB.table('users').orderBy('id').cursorPaginateAsync(15)
+firstPage = await DB.table('users').orderBy('id').cursorPaginate(15)
 
-secondPage = await DB.table('users').orderBy('id').cursorPaginateAsync(15, cursor=firstPage.nextCursor())
+secondPage = await DB.table('users').orderBy('id').cursorPaginate(15, cursor=firstPage.nextCursor())
 
-thirdPage = await DB.table('users').orderBy('id').cursorPaginateAsync(15, cursor=secondPage.nextCursor().encode())
+thirdPage = await DB.table('users').orderBy('id').cursorPaginate(15, cursor=secondPage.nextCursor().encode())
 ```
 
 #### Cursor vs. Offset Pagination

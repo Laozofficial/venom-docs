@@ -202,7 +202,7 @@ from venom import Route, ctx
 
 @Route.post('/users')
 async def store(request: ctx.Request):
-    return await request.validateAsync({'email': 'required|email'})
+    return await request.validate({'email': 'required|email'})
 ```
 
 A `POST /api/users` with an invalid email answers `422` with the errors as JSON, whatever headers the client sent. Routes in `routes/web.py` are unchanged: they answer JSON only when the request [asks for it](/docs/{{version}}/requests#content-negotiation), and HTML pages and redirects otherwise.
@@ -851,7 +851,7 @@ from app.Models import User
 class UserController(Controller):
     @public
     async def show(this, user: User):
-        await user.loadAsync('country', 'posts')
+        await user.load('country', 'posts')
         return view('users.show', {'user': user})
 ```
 

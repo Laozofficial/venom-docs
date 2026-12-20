@@ -157,6 +157,22 @@ def sendResetLink(request: ctx.Request):
     return redirect().back().withInput(request.only('email')).withErrors({'email': Password.message(status)})
 ```
 
+```python async
+from venom import Password, Route, ctx, redirect
+
+
+@Route.post('/forgot-password').middleware('guest').name('password.email')
+async def sendResetLink(request: ctx.Request):
+    await request.validate({'email': 'required|email'})
+
+    status = await Password.sendResetLink(request.only('email'), deliverResetLink)
+
+    if status == Password.RESET_LINK_SENT:
+        return redirect().back().with_('status', Password.message(status))
+
+    return redirect().back().withInput(request.only('email')).withErrors({'email': Password.message(status)})
+```
+
 `sendResetLink` finds the user by the credentials you pass (every key is a column), refuses if a
 link was sent to them less than `throttle` seconds ago, creates a token and hands the user and the
 plain token to your callback (see [sending the reset link](#sending-the-reset-link)). It returns a
@@ -214,6 +230,33 @@ def resetPassword(request: ctx.Request):
         Auth.login(user)
 
     status = Password.reset(request.only('email', 'password', 'token'), saveNewPassword)
+
+    if status == Password.PASSWORD_RESET:
+        return redirect('/login').with_('status', Password.message(status))
+
+    return redirect().back().withInput(request.only('email', 'token')).withErrors({'email': Password.message(status)})
+```
+
+```python async
+from venom import Auth, Hash, Password, Route, ctx, redirect
+
+
+@Route.post('/reset-password').middleware('guest').name('password.update')
+async def resetPassword(request: ctx.Request):
+    await request.validate({
+        'token': 'required',
+        'email': 'required|email',
+        'password': 'required|min:8|confirmed',
+    })
+
+    # The callback runs on a worker thread, so it stays sync
+    def saveNewPassword(user, password):
+        user.password = Hash.make(password)
+        user.setRememberToken(None)
+        user.save()
+        Auth.login(user)
+
+    status = await Password.reset(request.only('email', 'password', 'token'), saveNewPassword)
 
     if status == Password.PASSWORD_RESET:
         return redirect('/login').with_('status', Password.message(status))

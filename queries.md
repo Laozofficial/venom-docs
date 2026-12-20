@@ -83,7 +83,7 @@ from venom import Controller, DB, view
 class UserController(Controller):
     async def index(this):
         """Show a list of all of the application's users."""
-        users = await DB.table('users').getAsync()
+        users = await DB.table('users').get()
 
         return view('user.index', {'users': users})
 ```
@@ -98,7 +98,7 @@ for user in users:
 ```
 
 ```python async
-users = await DB.table('users').getAsync()
+users = await DB.table('users').get()
 
 for user in users:
     print(user['name'])
@@ -125,7 +125,7 @@ return user['email']
 ```
 
 ```python async
-user = await DB.table('users').where('name', 'John').firstAsync()
+user = await DB.table('users').where('name', 'John').first()
 
 return user['email']
 ```
@@ -137,7 +137,7 @@ user = DB.table('users').where('name', 'John').firstOrFail()
 ```
 
 ```python async
-user = await DB.table('users').where('name', 'John').firstOrFailAsync()
+user = await DB.table('users').where('name', 'John').firstOrFail()
 ```
 
 If you only need one value, `value` returns that column of the first row directly:
@@ -147,7 +147,7 @@ email = DB.table('users').where('name', 'John').value('email')
 ```
 
 ```python async
-email = await DB.table('users').where('name', 'John').valueAsync('email')
+email = await DB.table('users').where('name', 'John').value('email')
 ```
 
 To get a single row by its `id` column, use `find`:
@@ -157,7 +157,7 @@ user = DB.table('users').find(3)
 ```
 
 ```python async
-user = await DB.table('users').findAsync(3)
+user = await DB.table('users').find(3)
 ```
 
 When exactly one row should match, use `sole`. It returns that row, and raises a `RecordsNotFoundException` when nothing matched or a `MultipleRecordsFoundException` when more than one row did, so a broken assumption fails loudly instead of quietly picking the first row:
@@ -171,7 +171,7 @@ user = DB.table('users').where('email', 'ada@example.com').sole()
 ```python async
 from venomorm import MultipleRecordsFoundException, RecordsNotFoundException
 
-user = await DB.table('users').where('email', 'ada@example.com').soleAsync()
+user = await DB.table('users').where('email', 'ada@example.com').sole()
 ```
 
 The exception for several rows carries how many it found, as its `count` attribute. `soleValue` does the same for one column, as `value` does for `first`:
@@ -195,7 +195,7 @@ titles.all()   # ['Admin', 'Editor', 'Viewer']
 ```
 
 ```python async
-titles = await DB.table('roles').pluckAsync('title')
+titles = await DB.table('roles').pluck('title')
 
 for title in titles:
     print(title)
@@ -220,6 +220,12 @@ names = DB.table('users').orderBy('id').implode('name', ', ')
 # 'Ada, Grace, Linus'
 ```
 
+```python async
+names = await DB.table('users').orderBy('id').implode('name', ', ')
+
+# 'Ada, Grace, Linus'
+```
+
 <a name="chunking-results"></a>
 ### Chunking Results
 
@@ -238,7 +244,7 @@ async def handle(users, page):
     for user in users:
         ...
 
-await DB.table('users').orderBy('id').chunkAsync(100, handle)
+await DB.table('users').orderBy('id').chunk(100, handle)
 ```
 
 Return `False` from the callback to stop processing any more chunks:
@@ -281,9 +287,9 @@ DB.table('users').where('active', True).chunkById(100, deactivate)
 async def deactivate(users, page):
     await DB.table('users') \
         .whereIn('id', [user['id'] for user in users]) \
-        .updateAsync({'active': False})
+        .update({'active': False})
 
-await DB.table('users').where('active', True).chunkByIdAsync(100, deactivate)
+await DB.table('users').where('active', True).chunkById(100, deactivate)
 ```
 
 > [!NOTE]
@@ -318,7 +324,7 @@ for user in DB.table('users').orderBy('id').lazy():
 ```
 
 ```python async
-async for user in DB.table('users').orderBy('id').lazyAsync():
+async for user in DB.table('users').orderBy('id').lazy():
     ...
 ```
 
@@ -336,8 +342,8 @@ for user in DB.table('users').where('active', True).lazyById(200, column='id'):
 ```
 
 ```python async
-async for user in DB.table('users').where('active', True).lazyByIdAsync(200, column='id'):
-    await DB.table('users').where('id', user['id']).updateAsync({'active': False})
+async for user in DB.table('users').where('active', True).lazyById(200, column='id'):
+    await DB.table('users').where('id', user['id']).update({'active': False})
 ```
 
 `cursor` runs the query once and reads its rows from the database driver one at a time. It also returns a `LazyCollection`:
@@ -348,7 +354,7 @@ for user in DB.table('users').cursor():
 ```
 
 ```python async
-async for user in DB.table('users').cursorAsync():
+async for user in DB.table('users').cursor():
     ...
 ```
 
@@ -369,9 +375,9 @@ price = DB.table('orders').max('price')
 ```
 
 ```python async
-users = await DB.table('users').countAsync()
+users = await DB.table('users').count()
 
-price = await DB.table('orders').maxAsync('price')
+price = await DB.table('orders').max('price')
 ```
 
 You may combine them with other clauses to fine-tune the aggregate:
@@ -395,10 +401,10 @@ if DB.table('orders').where('finalized', 1).doesntExist():
 ```
 
 ```python async
-if await DB.table('orders').where('finalized', 1).existsAsync():
+if await DB.table('orders').where('finalized', 1).exists():
     ...
 
-if await DB.table('orders').where('finalized', 1).doesntExistAsync():
+if await DB.table('orders').where('finalized', 1).doesntExist():
     ...
 ```
 
@@ -1434,7 +1440,7 @@ DB.table('users').insert({
 ```
 
 ```python async
-await DB.table('users').insertAsync({
+await DB.table('users').insert({
     'email': 'kayla@example.com',
     'votes': 0,
 })
@@ -1467,7 +1473,7 @@ id = DB.table('users').insertGetId({'email': 'john@example.com', 'votes': 0})
 ```
 
 ```python async
-id = await DB.table('users').insertGetIdAsync({'email': 'john@example.com', 'votes': 0})
+id = await DB.table('users').insertGetId({'email': 'john@example.com', 'votes': 0})
 ```
 
 On PostgreSQL the builder adds `returning "id"` to the insert for you. If the key column has another name, pass it as the second argument: `insertGetId({...}, 'user_id')`.
@@ -1505,7 +1511,7 @@ DB.table('flights').upsert(
 ```
 
 ```python async
-await DB.table('flights').upsertAsync(
+await DB.table('flights').upsert(
     [
         {'departure': 'Oakland', 'destination': 'San Diego', 'price': 99},
         {'departure': 'Chicago', 'destination': 'New York', 'price': 150},
@@ -1534,7 +1540,7 @@ affected = DB.table('users') \
 ```python async
 affected = await DB.table('users') \
     .where('id', 1) \
-    .updateAsync({'votes': 1})
+    .update({'votes': 1})
 ```
 
 #### Update or Insert
@@ -1549,7 +1555,7 @@ DB.table('users').updateOrInsert(
 ```
 
 ```python async
-await DB.table('users').updateOrInsertAsync(
+await DB.table('users').updateOrInsert(
     {'email': 'john@example.com', 'name': 'John'},
     {'votes': '2'},
 )
@@ -1597,6 +1603,12 @@ from venomorm import DB
 DB.table('users')     .join('moves', 'moves.user_id', '=', 'users.id')     .updateFrom({'city': DB.raw('"moves"."city"')})
 ```
 
+```python async
+from venomorm import DB
+
+await DB.table('users')     .join('moves', 'moves.user_id', '=', 'users.id')     .updateFrom({'city': DB.raw('"moves"."city"')})
+```
+
 > [!WARNING]
 > `updateFrom` is PostgreSQL only. On SQLite and MySQL it raises a `QueryException`; use `update` with joins there.
 
@@ -1616,13 +1628,13 @@ DB.table('users').decrement('votes', 5)
 ```
 
 ```python async
-await DB.table('users').incrementAsync('votes')
+await DB.table('users').increment('votes')
 
-await DB.table('users').incrementAsync('votes', 5)
+await DB.table('users').increment('votes', 5)
 
-await DB.table('users').decrementAsync('votes')
+await DB.table('users').decrement('votes')
 
-await DB.table('users').decrementAsync('votes', 5)
+await DB.table('users').decrement('votes', 5)
 ```
 
 A third argument is a `dict` of other columns to update in the same statement:
@@ -1658,11 +1670,11 @@ DB.table('users').delete(7)
 ```
 
 ```python async
-deleted = await DB.table('users').deleteAsync()
+deleted = await DB.table('users').delete()
 
-deleted = await DB.table('users').where('votes', '>', 100).deleteAsync()
+deleted = await DB.table('users').where('votes', '>', 100).delete()
 
-await DB.table('users').deleteAsync(7)
+await DB.table('users').delete(7)
 ```
 
 `truncate` empties the whole table and resets its auto-incrementing id:
@@ -1709,15 +1721,15 @@ with DB.transaction():
 ```
 
 ```python async
-async with DB.transactionAsync():
-    sender = await DB.table('users').lockForUpdate().findAsync(1)
-    receiver = await DB.table('users').lockForUpdate().findAsync(2)
+async with DB.transaction():
+    sender = await DB.table('users').lockForUpdate().find(1)
+    receiver = await DB.table('users').lockForUpdate().find(2)
 
     if sender['balance'] < 100:
         raise RuntimeError('Insufficient funds.')
 
-    await DB.table('users').where('id', sender['id']).decrementAsync('balance', 100)
-    await DB.table('users').where('id', receiver['id']).incrementAsync('balance', 100)
+    await DB.table('users').where('id', sender['id']).decrement('balance', 100)
+    await DB.table('users').where('id', receiver['id']).increment('balance', 100)
 ```
 
 MySQL and MariaDB write `for update` and `lock in share mode`; PostgreSQL writes `for update` and `for share`. SQLite has no row locks, so both methods are ignored there.
@@ -1794,6 +1806,13 @@ DB.table('users').where('votes', '>', 100).dumpRawSql().get()
 
 ```python
 plan = DB.table('users').where('email', 'ada@example.com').explain()
+
+for step in plan:
+    print(step)
+```
+
+```python async
+plan = await DB.table('users').where('email', 'ada@example.com').explain()
 
 for step in plan:
     print(step)

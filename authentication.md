@@ -220,6 +220,16 @@ user = Auth.user()
 userId = Auth.id()
 ```
 
+```python async
+from venom import Auth
+
+# The currently authenticated user...
+user = await Auth.user()
+
+# The currently authenticated user's id...
+userId = await Auth.id()
+```
+
 Inside a controller you can also ask the request. `request.user()` returns the same user:
 
 ```python
@@ -542,6 +552,26 @@ class LoginController(Controller):
         })
 ```
 
+```python async
+from venom import Auth, ctx, redirect
+from app.Http.Controllers.Controller import Controller
+
+
+class LoginController(Controller):
+    async def authenticate(this, request: ctx.Request):
+        credentials = await request.validate({
+            'email': 'required|email',
+            'password': 'required',
+        })
+
+        if await Auth.attempt(credentials):
+            return redirect().intended('/dashboard')
+
+        return redirect().back().withInput({'email': request.input('email')}).withErrors({
+            'email': 'The provided credentials do not match our records.',
+        })
+```
+
 `attempt` takes a dict of credentials. Every key except the password is used to look the user up
 (here, by `email`). When a user is found, the password is checked against the stored hash. If
 they match, the user is logged in and `attempt` returns `True`; otherwise it returns `False`.
@@ -659,6 +689,18 @@ Auth.login(user, remember=True)
 Auth.guard('admin').login(user)
 ```
 
+```python async
+from venom import Auth
+
+await Auth.login(user)
+
+# Log the user in and remember them...
+await Auth.login(user, remember=True)
+
+# Log the user in on a specific guard...
+await Auth.guard('admin').login(user)
+```
+
 The object must use the `Authenticatable` mixin. The generated `User` model already does:
 
 ```python
@@ -682,6 +724,12 @@ when there is none:
 Auth.loginUsingId(1)
 
 Auth.loginUsingId(1, remember=True)
+```
+
+```python async
+await Auth.loginUsingId(1)
+
+await Auth.loginUsingId(1, remember=True)
 ```
 
 <a name="authenticate-a-user-once"></a>
@@ -793,6 +841,20 @@ def logout(this, request: ctx.Request):
     return redirect('/')
 ```
 
+```python async
+from venom import Auth, ctx, redirect
+
+
+async def logout(this, request: ctx.Request):
+    await Auth.logout()
+
+    await request.session().invalidate()
+
+    request.session().regenerateToken()
+
+    return redirect('/')
+```
+
 The generated `LoginController.logout` does exactly this.
 
 `Auth.logoutCurrentDevice()` logs the user out of this browser only. Their remember token is left
@@ -808,6 +870,12 @@ When a user changes their password, or thinks their account was used elsewhere, 
 from venom import Auth
 
 Auth.logoutOtherDevices(request.input('password'))
+```
+
+```python async
+from venom import Auth
+
+await Auth.logoutOtherDevices(request.input('password'))
 ```
 
 Venom re-hashes the password and saves it. Because every "remember me" cookie carries a
@@ -916,6 +984,22 @@ class ConfirmPasswordController(Controller):
         return redirect().intended('/dashboard')
 ```
 
+```python async
+from venom import Hash, ctx, markPasswordConfirmed, public, redirect
+from app.Http.Controllers.Controller import Controller
+
+
+class ConfirmPasswordController(Controller):
+    @public
+    async def store(this, request: ctx.Request):
+        if not await Hash.check(request.string('password'), (await request.user()).password):
+            return redirect().back().withErrors({'password': 'The password is incorrect.'})
+
+        markPasswordConfirmed(request)
+
+        return redirect().intended('/dashboard')
+```
+
 <a name="two-factor-authentication"></a>
 ## Two-Factor Authentication
 
@@ -991,6 +1075,23 @@ user.generateNewRecoveryCodes()
 user.disableTwoFactorAuthentication()
 ```
 
+```python async
+await user.enableTwoFactorAuthentication()         # step 1: makes the secret and recovery codes
+
+user.twoFactorQrCodeSvg()                               # the QR code, as SVG markup
+user.twoFactorQrCodeUrl()                               # the otpauth:// address inside the QR code
+
+await user.confirmTwoFactorAuthentication(code)    # step 2: True when the code is right
+
+user.hasEnabledTwoFactorAuthentication()                # True once confirmed
+user.hasPendingTwoFactorAuthentication()                # True between steps 1 and 3
+
+user.recoveryCodes()                                    # the unused recovery codes
+await user.generateNewRecoveryCodes()
+
+await user.disableTwoFactorAuthentication()
+```
+
 <a name="the-two-factor-challenge"></a>
 ### Logging In
 
@@ -1014,10 +1115,33 @@ def login(this, request: ctx.Request):
     ...
 ```
 
+```python async
+from venom import Auth, TwoFactor, ctx, public, redirect
+
+
+@public
+async def login(this, request: ctx.Request):
+    credentials = {'email': request.input('email'), 'password': request.input('password')}
+
+    if await TwoFactor.required(credentials):
+        return await TwoFactor.challenge(request, remember=request.boolean('remember'))
+
+    if await Auth.attempt(credentials, remember=request.boolean('remember')):
+        await request.session().regenerate()
+        return redirect().intended('/dashboard')
+
+    ...
+```
+
 `TwoFactor.required` checks the password without logging the user in. `TwoFactor.challenge` remembers who is half-way through and redirects to the `two-factor.login` route. There, `TwoFactor.attempt` finishes the login when the code, or a recovery code, is right:
 
 ```python
 if TwoFactor.attempt(request, code=request.input('code'), recoveryCode=request.input('recovery_code')):
+    return redirect().intended('/dashboard')
+```
+
+```python async
+if await TwoFactor.attempt(request, code=request.input('code'), recoveryCode=request.input('recovery_code')):
     return redirect().intended('/dashboard')
 ```
 

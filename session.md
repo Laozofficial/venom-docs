@@ -364,7 +364,7 @@ session.regenerate()
 ```
 
 ```python async
-await session.regenerateAsync()
+await session.regenerate()
 ```
 
 Pass `True` to also delete the old session from the store:
@@ -374,7 +374,7 @@ session.regenerate(True)
 ```
 
 ```python async
-await session.regenerateAsync(True)
+await session.regenerate(True)
 ```
 
 If you need to regenerate the session ID and remove all data from the session in a single statement, you may use the `invalidate` method:
@@ -384,7 +384,7 @@ session.invalidate()
 ```
 
 ```python async
-await session.invalidateAsync()
+await session.invalidate()
 ```
 
 The [CSRF token](/docs/{{version}}/csrf) belongs to the session. To issue a new one, call `regenerateToken`:
@@ -471,7 +471,7 @@ async def checkout(request):
 
 When the action is async, the `StartSession` middleware loads and saves the session without blocking the event loop. The `redis` driver talks to Redis through `redis.asyncio`, the `array` and `cookie` drivers answer in place, and the `file` and `database` drivers read and write on a worker thread.
 
-Methods that touch the store have `Async` twins for async code: `await session.regenerateAsync()`, `await session.invalidateAsync()`, `await session.saveAsync()`. A custom driver may add `readAsync`, `writeAsync`, `destroyAsync` and `gcAsync`; without them, its sync methods run on a worker thread.
+In async code, the methods that touch the store are awaited: `await session.regenerate()`, `await session.invalidate()`, `await session.save()`. A custom driver may write `read`, `write`, `destroy` and `gc` as `async def`; sync ones run on a worker thread.
 
 > [!NOTE]
 > The Redis driver needs the `redis` package for async requests, which `venom install:async` installs. See [Async](/docs/{{version}}/async).

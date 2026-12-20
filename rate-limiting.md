@@ -59,6 +59,19 @@ if not executed:
     return 'Too many messages sent!'
 ```
 
+```python async
+from venom import RateLimiter
+
+executed = await RateLimiter.attempt(
+    'send-message:' + str(user.id),
+    5,
+    lambda: sendMessage(user),
+)
+
+if not executed:
+    return 'Too many messages sent!'
+```
+
 The second argument is the number of attempts allowed. If necessary, you may provide a fourth argument to the `attempt` method, which is the "decay rate", or the number of seconds until the available attempts are reset. For example, we can modify the example above to allow five attempts every two minutes:
 
 ```python
@@ -87,6 +100,17 @@ if RateLimiter.tooManyAttempts('send-message:' + str(user.id), 5):
     return 'Too many attempts!'
 
 RateLimiter.increment('send-message:' + str(user.id))
+
+# Send message...
+```
+
+```python async
+from venom import RateLimiter
+
+if await RateLimiter.tooManyAttempts('send-message:' + str(user.id), 5):
+    return 'Too many attempts!'
+
+await RateLimiter.increment('send-message:' + str(user.id))
 
 # Send message...
 ```
@@ -140,6 +164,19 @@ RateLimiter.increment('send-message:' + str(user.id))
 # Send message...
 ```
 
+```python async
+from venom import RateLimiter
+
+if await RateLimiter.tooManyAttempts('send-message:' + str(user.id), 5):
+    seconds = await RateLimiter.availableIn('send-message:' + str(user.id))
+
+    return f'You may try again in {seconds} seconds.'
+
+await RateLimiter.increment('send-message:' + str(user.id))
+
+# Send message...
+```
+
 `availableAt` returns the same moment as a Unix timestamp:
 
 ```python
@@ -159,6 +196,18 @@ def read(this, message: Message):
     message.markAsRead()
 
     RateLimiter.clear('send-message:' + str(message.user_id))
+
+    return message
+```
+
+```python async
+from venom import RateLimiter
+
+
+async def read(this, message: Message):
+    message.markAsRead()
+
+    await RateLimiter.clear('send-message:' + str(message.user_id))
 
     return message
 ```

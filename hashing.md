@@ -115,6 +115,22 @@ class PasswordController(Controller):
         return redirect('/profile')
 ```
 
+```python async
+from venom import Hash, ctx, redirect
+from app.Http.Controllers.Controller import Controller
+
+
+class PasswordController(Controller):
+    async def update(this, request: ctx.Request):
+        # Validate the new password length...
+
+        await request.user().forceFill({
+            'password': await Hash.make(request.input('newPassword')),
+        }).save()
+
+        return redirect('/profile')
+```
+
 Every call makes a new, random salt, so hashing the same password twice gives two different
 strings. Both still check against the original password.
 
@@ -157,6 +173,12 @@ if Hash.check('plain-text', hashedPassword):
     pass
 ```
 
+```python async
+if await Hash.check('plain-text', hashedPassword):
+    # The passwords match...
+    pass
+```
+
 It returns `False` for a wrong password, an empty hash or `None`, and never raises for a hash
 it cannot read. The comparison runs in constant time.
 
@@ -182,6 +204,12 @@ fresh hash when it says so:
 if Hash.needsRehash(user.password):
     user.password = Hash.make(plainPassword)
     user.save()
+```
+
+```python async
+if await Hash.needsRehash(user.password):
+    user.password = await Hash.make(plainPassword)
+    await user.save()
 ```
 
 You rarely need to write this. `Auth.attempt` does it for you: when the credentials are right and

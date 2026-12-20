@@ -233,7 +233,7 @@ def posts(request: ctx.Request):
 ```python async
 @Route.get('/posts')
 async def posts(request: ctx.Request):
-    posts = await Post.latest().getAsync()
+    posts = await Post.latest().get()
     if request.expectsJson():
         return posts
     return view('posts.index', {'posts': posts})
@@ -597,12 +597,24 @@ path = request.file('avatar').store('avatars')
 path = request.file('avatar').store('avatars', 's3')
 ```
 
+```python async
+path = await request.file('avatar').store('avatars')
+
+path = await request.file('avatar').store('avatars', 's3')
+```
+
 If you do not want a filename to be automatically generated, you may use the `storeAs` method, which accepts the path, filename, and disk name as its arguments:
 
 ```python
 path = request.file('avatar').storeAs('avatars', 'avatar.jpg')
 
 path = request.file('avatar').storeAs('avatars', 'avatar.jpg', 's3')
+```
+
+```python async
+path = await request.file('avatar').storeAs('avatars', 'avatar.jpg')
+
+path = await request.file('avatar').storeAs('avatars', 'avatar.jpg', 's3')
 ```
 
 `storePublicly` and `storePubliclyAs` work the same way and give the stored file public visibility. A complete action:
@@ -622,9 +634,9 @@ from venom import Storage
 
 @public
 async def updateAvatar(this, request: ctx.Request):
-    await request.validateAsync({'avatar': 'required|image|max:2048'})
-    path = await Storage.disk('public').putFileAsync('avatars', request.file('avatar'))
-    await request.user().updateAsync({'avatar_path': path})
+    await request.validate({'avatar': 'required|image|max:2048'})
+    path = await Storage.disk('public').putFile('avatars', request.file('avatar'))
+    await request.user().update({'avatar_path': path})
     return back().with_('status', 'Avatar updated.')
 ```
 
@@ -654,7 +666,7 @@ validated = request.validate({
 ```
 
 ```python async
-validated = await request.validateAsync({
+validated = await request.validate({
     'title': 'required|string|max:255',
     'body': 'required',
 })

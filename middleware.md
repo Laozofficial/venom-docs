@@ -195,7 +195,7 @@ from app.Models import Team
 class ResolveTeam(Middleware):
     @public
     async def handle(this, request, next):
-        team = await Team.where('domain', request.header('host')).firstOrFailAsync()
+        team = await Team.where('domain', request.header('host')).firstOrFail()
         context().set('team', team)
         return await next(request)
 ```

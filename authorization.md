@@ -102,6 +102,18 @@ def update(this, request: ctx.Request, post: Post):
     # Update the post...
 ```
 
+```python async
+from venom import Gate, abort, ctx
+from app.Models import Post
+
+
+async def update(this, request: ctx.Request, post: Post):
+    if not await Gate.allows('update-post', post):
+        abort(403)
+
+    # Update the post...
+```
+
 To check a different user, use `forUser`:
 
 ```python
@@ -130,6 +142,20 @@ if Gate.none(['update-post', 'delete-post'], post):
     pass
 ```
 
+```python async
+# True only when every ability is allowed
+if await Gate.check(['update-post', 'delete-post'], post):
+    pass
+
+# True when at least one is allowed
+if await Gate.any(['update-post', 'delete-post'], post):
+    pass
+
+# True when none is allowed
+if await Gate.none(['update-post', 'delete-post'], post):
+    pass
+```
+
 `Gate.has('update-post')` tells you whether an ability is defined, and `Gate.abilitiesList()`
 returns every defined name.
 
@@ -152,6 +178,12 @@ Gate.authorize('update-post', post)
 # The action is authorized...
 ```
 
+```python async
+await Gate.authorize('update-post', post)
+
+# The action is authorized...
+```
+
 <a name="gate-responses"></a>
 ### Gate Responses
 
@@ -168,6 +200,16 @@ Gate.define('edit-settings', lambda user: Response.allow() if user.is_admin
 
 ```python
 response = Gate.inspect('edit-settings')
+
+if response.allowed():
+    # The action is authorized...
+    pass
+else:
+    print(response.message())
+```
+
+```python async
+response = await Gate.inspect('edit-settings')
 
 if response.allowed():
     # The action is authorized...
@@ -489,6 +531,22 @@ from app.Models import Post
 class PostController(Controller):
     def update(this, request: ctx.Request, auth: ctx.Auth, post: Post):
         if auth.user().cannot('update', post):
+            abort(403)
+
+        # Update the post...
+```
+
+```python async
+from venom import abort, ctx
+from app.Http.Controllers.Controller import Controller
+from app.Models import Post
+
+
+class PostController(Controller):
+    async def update(this, request: ctx.Request, auth: ctx.Auth, post: Post):
+        user = await auth.user()
+
+        if await user.cannot('update', post):
             abort(403)
 
         # Update the post...

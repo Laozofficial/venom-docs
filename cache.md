@@ -32,7 +32,7 @@ value = Cache.remember('users:count', 600, lambda: User.query().count())
 ```python async
 from venom import Cache
 
-value = await Cache.rememberAsync('users:count', 600, lambda: User.query().count())
+value = await Cache.remember('users:count', 600, lambda: User.query().count())
 ```
 
 <a name="configuration"></a>
@@ -168,9 +168,9 @@ Cache.store('redis').put('bar', 'baz', 600)
 ```
 
 ```python async
-value = await Cache.store('file').getAsync('foo')
+value = await Cache.store('file').get('foo')
 
-await Cache.store('redis').putAsync('bar', 'baz', 600)
+await Cache.store('redis').put('bar', 'baz', 600)
 ```
 
 `Cache.build` creates a store from a dict of options, for one that is not in the configuration:
@@ -195,9 +195,9 @@ value = Cache.get('key', lambda: DB.table('settings').value('theme'))
 ```
 
 ```python async
-value = await Cache.getAsync('key')
+value = await Cache.get('key')
 
-value = await Cache.getAsync('key', 'default')
+value = await Cache.get('key', 'default')
 ```
 
 Given a list of keys, `get` (or `many`) returns a dict:
@@ -238,7 +238,7 @@ users = Cache.remember('users', 600, lambda: DB.table('users').get())
 ```
 
 ```python async
-users = await Cache.rememberAsync('users', 600, lambda: DB.table('users').get())
+users = await Cache.remember('users', 600, lambda: DB.table('users').get())
 ```
 
 `rememberForever` stores the value without an expiry. `sear` is a synonym:
@@ -278,11 +278,11 @@ Cache.put('key', 'value', now().addMinutes(10))
 import datetime as dt
 from venom import now
 
-await Cache.putAsync('key', 'value', 10)
+await Cache.put('key', 'value', 10)
 
-await Cache.putAsync('key', 'value', dt.timedelta(minutes=10))
+await Cache.put('key', 'value', dt.timedelta(minutes=10))
 
-await Cache.putAsync('key', 'value', now().addMinutes(10))
+await Cache.put('key', 'value', now().addMinutes(10))
 ```
 
 > [!WARNING]
@@ -416,10 +416,10 @@ from venom import Cache
 
 lock = Cache.lock('foo', 10)
 
-if await lock.getAsync():
+if await lock.get():
     # Lock acquired for 10 seconds...
 
-    await lock.releaseAsync()
+    await lock.release()
 ```
 
 The second argument is how many seconds the lock lasts at most, in case the holder dies without releasing it. `0` means it lasts until released.
@@ -454,14 +454,14 @@ from venom.cache import LockTimeoutException
 lock = Cache.lock('foo', 10)
 
 try:
-    await lock.blockAsync(5)
+    await lock.block(5)
 
     # Lock acquired after waiting a maximum of 5 seconds...
 except LockTimeoutException:
     # Unable to acquire lock...
     ...
 finally:
-    await lock.releaseAsync()
+    await lock.release()
 ```
 
 `block` takes a function too, run while the lock is held:
@@ -594,30 +594,30 @@ Cache.listen(lambda kind, store, key, value, seconds: Log.debug(f'cache {kind}: 
 <a name="async"></a>
 ## Async
 
-Every cache method that reads or writes the store has an `Async` twin for `async def` code: `getAsync`, `manyAsync`, `hasAsync`, `missingAsync`, `pullAsync`, `putAsync`, `putManyAsync`, `addAsync`, `foreverAsync`, `rememberAsync`, `rememberForeverAsync`, `incrementAsync`, `decrementAsync`, `forgetAsync` and `flushAsync`. They take the same arguments, fire the same events and work with tags:
+In `async def` code, every cache method that reads or writes the store is awaited: `get`, `many`, `has`, `missing`, `pull`, `put`, `putMany`, `add`, `forever`, `remember`, `rememberForever`, `increment`, `decrement`, `forget` and `flush`. They take the same arguments, fire the same events and work with tags:
 
 ```python
 from venom import Cache
 
-count = await Cache.getAsync('users:count', 0)
-await Cache.store('redis').putAsync('report', report, 600)
-await Cache.tags(['people']).putAsync('ada', ada, 60)
+count = await Cache.get('users:count', 0)
+await Cache.store('redis').put('report', report, 600)
+await Cache.tags(['people']).put('ada', ada, 60)
 ```
 
-The `rememberAsync` callback may be a plain function or an `async def` one. A plain function runs on a worker thread, so a query inside it does not hold up the event loop:
+The `remember` callback may be a plain function or an `async def` one. A plain function runs on a worker thread, so a query inside it does not hold up the event loop:
 
 ```python
 async def loadRates():
-    return (await Http.getAsync('https://rates.example.com/latest')).json()
+    return (await Http.get('https://rates.example.com/latest')).json()
 
-rates = await Cache.rememberAsync('rates', 3600, loadRates)
-count = await Cache.rememberAsync('users:count', 600, lambda: User.query().count())
+rates = await Cache.remember('rates', 3600, loadRates)
+count = await Cache.remember('users:count', 600, lambda: User.query().count())
 ```
 
-Locks have `getAsync`, `blockAsync`, `releaseAsync` and `forceReleaseAsync`, and work with `async with`. `blockAsync` waits with `asyncio.sleep`:
+Locks have `get`, `block`, `release` and `forceRelease`, and work with `async with`. `block` waits with `asyncio.sleep`:
 
 ```python
-await Cache.lock('reports', 10).blockAsync(5, buildReport)
+await Cache.lock('reports', 10).block(5, buildReport)
 
 async with Cache.lock('invoice:7', 10):
     ...

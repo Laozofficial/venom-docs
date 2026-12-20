@@ -432,6 +432,14 @@ broadcast(OrderShipmentStatusUpdated(order))
 OrderShipmentStatusUpdated.broadcast(order)
 ```
 
+```python async
+from venom import broadcast
+
+await broadcast(OrderShipmentStatusUpdated(order))
+
+await OrderShipmentStatusUpdated.broadcast(order)
+```
+
 <a name="only-to-others"></a>
 ### Only to Others
 
@@ -440,6 +448,10 @@ page, the task would show twice. `toOthers()` leaves out the browser that made t
 
 ```python
 broadcast(TaskCreated(task)).toOthers()
+```
+
+```python async
+await broadcast(TaskCreated(task)).toOthers()
 ```
 
 Echo sends its socket id in an `X-Socket-ID` header with every request made through axios, and
@@ -451,6 +463,10 @@ event uses the `InteractsWithSockets` mixin.
 
 ```python
 broadcast(OrderShipmentStatusUpdated(order)).via('pusher')
+```
+
+```python async
+await broadcast(OrderShipmentStatusUpdated(order)).via('pusher')
 ```
 
 Or set `broadcastConnection = 'pusher'` on the event class.
