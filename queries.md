@@ -1709,8 +1709,6 @@ with DB.transaction():
 ```
 
 ```python async
-from venomorm import DB
-
 async with DB.transactionAsync():
     sender = await DB.table('users').lockForUpdate().findAsync(1)
     receiver = await DB.table('users').lockForUpdate().findAsync(2)

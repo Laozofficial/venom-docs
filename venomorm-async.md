@@ -413,6 +413,8 @@ Venom, or set the [paginator resolvers](/docs/{{version}}/venomorm-standalone#pa
 <a name="raw-queries"></a>
 ## Raw Queries
 
+In a Venom application, `from venom import DB` has these methods too, and runs them on the same connection.
+
 ```python
 users = await DB.selectAsync("select * from users where active = ?", [1])
 user = await DB.selectOneAsync("select * from users where id = ?", [1])
