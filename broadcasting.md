@@ -433,11 +433,11 @@ OrderShipmentStatusUpdated.broadcast(order)
 ```
 
 ```python async
-from venom import broadcastAsync
+from venom import broadcast
 
-await broadcastAsync(OrderShipmentStatusUpdated(order))
+await broadcast(OrderShipmentStatusUpdated(order))
 
-await OrderShipmentStatusUpdated.broadcastAsync(order)
+await OrderShipmentStatusUpdated.broadcast(order)
 ```
 
 <a name="only-to-others"></a>
@@ -451,7 +451,7 @@ broadcast(TaskCreated(task)).toOthers()
 ```
 
 ```python async
-await broadcastAsync(TaskCreated(task)).toOthers()
+await broadcast(TaskCreated(task)).toOthers()
 ```
 
 Echo sends its socket id in an `X-Socket-ID` header with every request made through axios, and
@@ -466,7 +466,7 @@ broadcast(OrderShipmentStatusUpdated(order)).via('pusher')
 ```
 
 ```python async
-await broadcastAsync(OrderShipmentStatusUpdated(order)).via('pusher')
+await broadcast(OrderShipmentStatusUpdated(order)).via('pusher')
 ```
 
 Or set `broadcastConnection = 'pusher'` on the event class.

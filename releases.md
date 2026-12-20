@@ -10,6 +10,7 @@
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
 - [Venom 0.0.23](#venom-0-0-23)
+    - [Upgrading to 0.0.23](#upgrading-to-0-0-23)
 - [Venom 0.0.22](#venom-0-0-22)
 - [Venom 0.0.21](#venom-0-0-21)
 - [Venom 0.0.20](#venom-0-0-20)
@@ -236,32 +237,68 @@ the line the app was made with.
 <a name="venom-0-0-23"></a>
 ## Venom 0.0.23
 
-Venom 0.0.23 and VenomORM 0.0.12 were released on December 20, 2026. Nothing in your code has to change.
-Every call that waits on something now has an awaited version, shown in the **Async** tab of the code
-samples across the documentation.
+Venom 0.0.23 and VenomORM 0.0.12 were released on December 20, 2026. Async now works the way AdonisJS
+does it: **one name for each call**. Inside async code you await the call you already know, and
+everywhere else the same call runs sync, as it always has:
 
-- **[Queues](/docs/{{version}}/queues):** `dispatchIfAsync`, `dispatchUnlessAsync` and `dispatchSyncAsync`
-  on jobs, `await Bus.chain([...]).dispatchAsync()`, `await Bus.batch([...]).dispatchAsync()`,
-  `Bus.findBatchAsync`, and `Queue.sizeAsync` and `clearAsync`.
-- **[Events](/docs/{{version}}/events) and [broadcasting](/docs/{{version}}/broadcasting):**
-  `dispatchIfAsync`, `dispatchUnlessAsync`, and `await broadcastAsync(event).toOthers()`.
-- **[Mail](/docs/{{version}}/mail):** `queueAsync` and `laterAsync`.
-- **[Uploads](/docs/{{version}}/requests#files):** `storeAsync`, `storeAsAsync`, `storePubliclyAsync`
-  and `storePubliclyAsAsync`.
-- **[Validation](/docs/{{version}}/validation):** `validateAsync`, `failsAsync`, `passesAsync` and
-  `validatedAsync` on a validator you run yourself.
-- **[Authentication](/docs/{{version}}/authentication), [authorization](/docs/{{version}}/authorization),
-  [hashing](/docs/{{version}}/hashing) and [password reset](/docs/{{version}}/passwords):**
-  `Auth.attemptAsync`, `loginAsync`, `logoutAsync`, `userAsync`, `Gate.allowsAsync`, `authorizeAsync`,
-  `user.canAsync`, `Hash.makeAsync`, `Hash.checkAsync`, `Password.sendResetLinkAsync`, `resetAsync`,
-  and the two-factor calls.
-- **[Rate limiting](/docs/{{version}}/rate-limiting):** `RateLimiter.attemptAsync` (an async callback is
-  awaited), `hitAsync`, `tooManyAttemptsAsync`, `clearAsync` and the rest.
-- **[VenomORM](/docs/{{version}}/venomorm-async):** the quiet writes (`updateQuietlyAsync` and the rest),
-  `loadSumAsync`, `loadExistsAsync` and the other aggregate loaders, `loadMorphAsync`, `freshAsync` on
-  collections, `syncWithPivotValuesAsync`, `implodeAsync`, `explainAsync`, `updateFromAsync`,
-  `chunkByIdDescAsync`, `DB.unpreparedAsync` and `DB.affectingStatementAsync`, and `markAsReadAsync` on
-  database notifications. `morphMany().saveAsync()` now sets the type column as well as the id.
+```python
+user = await User.find(1)                      # in an async def
+user = User.find(1)                            # anywhere else
+
+await Storage.put("report.csv", contents)
+await Mail.to(user).send(Welcome(user))
+data = await request.validate({"title": "required"})
+await ProcessPodcast.dispatch(podcast).onQueue("audio")
+```
+
+The `...Async` names from 0.0.21 and 0.0.22 (`findAsync`, `paginateAsync`, `validateAsync`,
+`dispatchAsync` and the rest) are gone. See [upgrading to 0.0.23](#upgrading-to-0-0-23).
+
+- **Every call that waits on something can be awaited:** queries and models, queues, chains and
+  batches, events and broadcasting, mail and notifications, cache, rate limiting and sessions,
+  storage and uploads, the HTTP client, validation, auth, gates, hashing, password resets and
+  two-factor, and raw SQL. The **Async** tab of the code samples shows each one.
+- **A forgotten await is an error, never a silent bug.** Using what came back from a call you did not
+  await raises `MissingAwait`, naming the call; a call whose result is dropped raises it at the next
+  await, and an async action that leaves one behind fails its request. See
+  [forgetting an await](/docs/{{version}}/async#forgetting-an-await).
+- **`venom check:async`** reads your `async def` functions and lists every call that does I/O without
+  `await`, with its file and line, before the code runs.
+- Sync code keeps getting plain results wherever no event loop runs: sync controllers, middleware and
+  listeners (they run on worker threads), commands and tests. Templates and error pages are rendered
+  as sync code, so `auth().user()` in a template keeps working inside an async action.
+- A mail transport, notification channel, cache store, session store or queue connection of your own
+  can be written as `async def send(...)`: async code awaits it, sync code runs it to the end.
+- New calls: VenomORM's quiet writes (`updateQuietly` and the rest), `loadSum`, `loadExists` and the
+  other aggregate loaders, `loadMorph` and `fresh` on collections, `syncWithPivotValues`,
+  `implode`, `explain`, `updateFrom`, `chunkByIdDesc`, `DB.unprepared` and `DB.affectingStatement`
+  all work awaited. `morphMany().save()` in async code now sets the type column as well as the id.
+
+<a name="upgrading-to-0-0-23"></a>
+### Upgrading to 0.0.23
+
+Update both packages together; Venom 0.0.23 needs VenomORM 0.0.12:
+
+```shell
+pip install -U "venom-framework[async]>=0.0.23" "venom-orm>=0.0.12"
+```
+
+Then drop `Async` from the names you call and keep the `await`:
+
+```python
+# Before
+post = await Post.where("slug", slug).firstAsync()
+await post.saveAsync()
+await dispatchAsync(ProcessPodcast(podcast))
+
+# After
+post = await Post.where("slug", slug).first()
+await post.save()
+await dispatch(ProcessPodcast(podcast))
+```
+
+Run `venom check:async` afterwards to find any call in async code that is still missing its `await`.
+Sync code needs no change.
 
 <a name="venom-0-0-22"></a>
 ## Venom 0.0.22

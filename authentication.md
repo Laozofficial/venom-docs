@@ -224,10 +224,10 @@ userId = Auth.id()
 from venom import Auth
 
 # The currently authenticated user...
-user = await Auth.userAsync()
+user = await Auth.user()
 
 # The currently authenticated user's id...
-userId = await Auth.idAsync()
+userId = await Auth.id()
 ```
 
 Inside a controller you can also ask the request. `request.user()` returns the same user:
@@ -559,12 +559,12 @@ from app.Http.Controllers.Controller import Controller
 
 class LoginController(Controller):
     async def authenticate(this, request: ctx.Request):
-        credentials = await request.validateAsync({
+        credentials = await request.validate({
             'email': 'required|email',
             'password': 'required',
         })
 
-        if await Auth.attemptAsync(credentials):
+        if await Auth.attempt(credentials):
             return redirect().intended('/dashboard')
 
         return redirect().back().withInput({'email': request.input('email')}).withErrors({
@@ -692,13 +692,13 @@ Auth.guard('admin').login(user)
 ```python async
 from venom import Auth
 
-await Auth.loginAsync(user)
+await Auth.login(user)
 
 # Log the user in and remember them...
-await Auth.loginAsync(user, remember=True)
+await Auth.login(user, remember=True)
 
 # Log the user in on a specific guard...
-await Auth.guard('admin').loginAsync(user)
+await Auth.guard('admin').login(user)
 ```
 
 The object must use the `Authenticatable` mixin. The generated `User` model already does:
@@ -727,9 +727,9 @@ Auth.loginUsingId(1, remember=True)
 ```
 
 ```python async
-await Auth.loginUsingIdAsync(1)
+await Auth.loginUsingId(1)
 
-await Auth.loginUsingIdAsync(1, remember=True)
+await Auth.loginUsingId(1, remember=True)
 ```
 
 <a name="authenticate-a-user-once"></a>
@@ -846,9 +846,9 @@ from venom import Auth, ctx, redirect
 
 
 async def logout(this, request: ctx.Request):
-    await Auth.logoutAsync()
+    await Auth.logout()
 
-    request.session().invalidate()
+    await request.session().invalidate()
 
     request.session().regenerateToken()
 
@@ -875,7 +875,7 @@ Auth.logoutOtherDevices(request.input('password'))
 ```python async
 from venom import Auth
 
-await Auth.logoutOtherDevicesAsync(request.input('password'))
+await Auth.logoutOtherDevices(request.input('password'))
 ```
 
 Venom re-hashes the password and saves it. Because every "remember me" cookie carries a
@@ -992,7 +992,7 @@ from app.Http.Controllers.Controller import Controller
 class ConfirmPasswordController(Controller):
     @public
     async def store(this, request: ctx.Request):
-        if not await Hash.checkAsync(request.string('password'), request.user().password):
+        if not await Hash.check(request.string('password'), (await request.user()).password):
             return redirect().back().withErrors({'password': 'The password is incorrect.'})
 
         markPasswordConfirmed(request)
@@ -1076,20 +1076,20 @@ user.disableTwoFactorAuthentication()
 ```
 
 ```python async
-await user.enableTwoFactorAuthenticationAsync()         # step 1: makes the secret and recovery codes
+await user.enableTwoFactorAuthentication()         # step 1: makes the secret and recovery codes
 
 user.twoFactorQrCodeSvg()                               # the QR code, as SVG markup
 user.twoFactorQrCodeUrl()                               # the otpauth:// address inside the QR code
 
-await user.confirmTwoFactorAuthenticationAsync(code)    # step 2: True when the code is right
+await user.confirmTwoFactorAuthentication(code)    # step 2: True when the code is right
 
 user.hasEnabledTwoFactorAuthentication()                # True once confirmed
 user.hasPendingTwoFactorAuthentication()                # True between steps 1 and 3
 
 user.recoveryCodes()                                    # the unused recovery codes
-await user.generateNewRecoveryCodesAsync()
+await user.generateNewRecoveryCodes()
 
-await user.disableTwoFactorAuthenticationAsync()
+await user.disableTwoFactorAuthentication()
 ```
 
 <a name="the-two-factor-challenge"></a>
@@ -1123,11 +1123,11 @@ from venom import Auth, TwoFactor, ctx, public, redirect
 async def login(this, request: ctx.Request):
     credentials = {'email': request.input('email'), 'password': request.input('password')}
 
-    if await TwoFactor.requiredAsync(credentials):
-        return await TwoFactor.challengeAsync(request, remember=request.boolean('remember'))
+    if await TwoFactor.required(credentials):
+        return await TwoFactor.challenge(request, remember=request.boolean('remember'))
 
-    if await Auth.attemptAsync(credentials, remember=request.boolean('remember')):
-        request.session().regenerate()
+    if await Auth.attempt(credentials, remember=request.boolean('remember')):
+        await request.session().regenerate()
         return redirect().intended('/dashboard')
 
     ...
@@ -1141,7 +1141,7 @@ if TwoFactor.attempt(request, code=request.input('code'), recoveryCode=request.i
 ```
 
 ```python async
-if await TwoFactor.attemptAsync(request, code=request.input('code'), recoveryCode=request.input('recovery_code')):
+if await TwoFactor.attempt(request, code=request.input('code'), recoveryCode=request.input('recovery_code')):
     return redirect().intended('/dashboard')
 ```
 

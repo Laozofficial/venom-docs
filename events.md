@@ -241,7 +241,7 @@ from app.Mail import OrderShippedMail
 class SendShipmentNotification:
     @public
     async def handle(this, event: OrderShipped):
-        await Mail.to(event.order.user).sendAsync(OrderShippedMail(event.order))
+        await Mail.to(event.order.user).send(OrderShippedMail(event.order))
 ```
 
 A new listener instance is created for every event it handles. Whatever `handle` returns is collected by the dispatcher and returned from `dispatch`, which is useful with [`Event.until`](#halting-dispatch).
@@ -373,11 +373,11 @@ from app.Models import Order
 
 class OrderShipmentController(Controller):
     async def store(this, request: ctx.Request):
-        order = await Order.findOrFailAsync(request.input('order_id'))
+        order = await Order.findOrFail(request.input('order_id'))
 
         # Order shipment logic...
 
-        await OrderShipped.dispatchAsync(order)
+        await OrderShipped.dispatch(order)
 
         return redirect().route('orders')
 ```
@@ -393,10 +393,10 @@ event(OrderShipped(order))
 
 ```python async
 from venom import Event
-from venom.events import eventAsync
+from venom.events import event
 
-await Event.dispatchAsync(OrderShipped(order))
-await eventAsync(OrderShipped(order))
+await Event.dispatch(OrderShipped(order))
+await event(OrderShipped(order))
 ```
 
 Every form returns the list of the listeners' return values, in the order the listeners ran.
@@ -414,7 +414,7 @@ if reason is not None:
 ```
 
 ```python async
-reason = await Event.untilAsync(PaymentRequested(order))
+reason = await Event.until(PaymentRequested(order))
 
 if reason is not None:
     abort(422, reason)
@@ -434,9 +434,9 @@ OrderShipped.dispatchUnless(order.isCancelled(), order)
 ```
 
 ```python async
-await OrderShipped.dispatchIfAsync(order.isPaid(), order)
+await OrderShipped.dispatchIf(order.isPaid(), order)
 
-await OrderShipped.dispatchUnlessAsync(order.isCancelled(), order)
+await OrderShipped.dispatchUnless(order.isCancelled(), order)
 ```
 
 On the facade, the condition comes before the event:
@@ -446,7 +446,7 @@ Event.dispatchIf(order.isPaid(), OrderShipped(order))
 ```
 
 ```python async
-await Event.dispatchIfAsync(order.isPaid(), OrderShipped(order))
+await Event.dispatchIf(order.isPaid(), OrderShipped(order))
 ```
 
 Both return `None` when the event was not dispatched.
@@ -716,7 +716,7 @@ order.update({'status': 'paid'})
 <a name="async"></a>
 ## Async
 
-A listener may be `async def`. In async code, dispatch with `dispatchAsync`: async listeners are awaited, plain ones run on a worker thread, in the order they were registered:
+A listener may be `async def`. In async code, dispatch with `dispatch`: async listeners are awaited, plain ones run on a worker thread, in the order they were registered:
 
 ```python
 from venom import Event
@@ -724,17 +724,17 @@ from venom import Event
 
 class SendShipmentNotification:
     async def handle(this, event: OrderShipped):
-        await Mail.to(event.order.email).sendAsync(Shipped(event.order))
+        await Mail.to(event.order.email).send(Shipped(event.order))
 
 
-await OrderShipped.dispatchAsync(order)
-await Event.dispatchAsync(OrderShipped(order))
-answer = await Event.untilAsync('order.checking', [order])
+await OrderShipped.dispatch(order)
+await Event.dispatch(OrderShipped(order))
+answer = await Event.until('order.checking', [order])
 ```
 
-Returning `False` from a listener stops the rest, as with `dispatch`, and `Event.fake()` records async dispatches. `dispatchIfAsync`, `dispatchUnlessAsync` and the `eventAsync` helper from `venom.events` are there too.
+Returning `False` from a listener stops the rest, as with `dispatch`, and `Event.fake()` records async dispatches. `dispatchIf`, `dispatchUnless` and the `event` helper from `venom.events` are there too.
 
-`dispatch` still works with an async listener where no event loop is running, such as a console command or a queued job: it runs the listener to the end. Inside async code, `dispatch` raises an error that points at `dispatchAsync`, because waiting there would stall the event loop.
+Where no event loop is running, such as a console command or a queued job, `dispatch` still works with an async listener: it runs the listener to the end. Inside async code, await the dispatch; one left without `await` raises `MissingAwait` at the next await, and the listeners never run.
 
 > [!NOTE]
 > See [Async](/docs/{{version}}/async) for running Venom with async controllers.

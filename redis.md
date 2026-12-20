@@ -218,4 +218,4 @@ replies = await redis.pipeline(lambda pipe: [pipe.set('a', 1), pipe.incr('a')])
 `command`, `pipeline` and `transaction` work as they do on a sync connection. Subscribing stays on the sync connection, as it blocks while it listens.
 
 > [!NOTE]
-> The async connection runs on `redis.asyncio`, from the `redis` package that `venom install:async` installs. The cache, session and queue Redis drivers use it for their async methods. See [Async](/docs/{{version}}/async).
+> The async connection runs on `redis.asyncio`, from the `redis` package that `venom install:async` installs. The cache, session and queue Redis drivers use it when their calls are awaited. See [Async](/docs/{{version}}/async).

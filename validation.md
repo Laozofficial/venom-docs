@@ -112,7 +112,7 @@ def store(this, request: ctx.Request):
 ```python async
 @public
 async def store(this, request: ctx.Request):
-    validated = await request.validateAsync({
+    validated = await request.validate({
         'title': 'required|max:255',
         'body': 'required',
     })
@@ -134,7 +134,7 @@ post = Post.create(request.validate({
 ```
 
 ```python async
-post = await Post.createAsync(await request.validateAsync({
+post = await Post.create(await request.validate({
     'title': 'required|string|max:120',
     'body': 'required|string|min:10',
 }))
@@ -150,7 +150,7 @@ validated = request.validate({
 ```
 
 ```python async
-validated = await request.validateAsync({
+validated = await request.validate({
     'title': ['required', 'unique:posts', 'max:255'],
     'body': ['required'],
 })
@@ -574,11 +574,11 @@ class PostController(Controller):
             'body': 'required',
         })
 
-        if await validator.failsAsync():
+        if await validator.fails():
             return redirect('/post/create').withErrors(validator).withInput()
 
         # Retrieve the validated input...
-        validated = await validator.validatedAsync()
+        validated = await validator.validated()
 
         # Retrieve a portion of the validated input...
         validated = validator.safe().only('title', 'body')
@@ -627,7 +627,7 @@ validated = Validator(request.all(), {
 validated = await Validator(request.all(), {
     'title': 'required|unique:posts|max:255',
     'body': 'required',
-}).validateAsync()
+}).validate()
 ```
 
 The `venom_validator` package also has a one-line function that does the same:
@@ -661,7 +661,7 @@ request.validateWithBag('login', {
 ```
 
 ```python async
-await request.validateWithBagAsync('login', {
+await request.validateWithBag('login', {
     'email': 'required|email',
     'password': 'required',
 })

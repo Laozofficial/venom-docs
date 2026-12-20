@@ -62,7 +62,7 @@ if not executed:
 ```python async
 from venom import RateLimiter
 
-executed = await RateLimiter.attemptAsync(
+executed = await RateLimiter.attempt(
     'send-message:' + str(user.id),
     5,
     lambda: sendMessage(user),
@@ -107,10 +107,10 @@ RateLimiter.increment('send-message:' + str(user.id))
 ```python async
 from venom import RateLimiter
 
-if await RateLimiter.tooManyAttemptsAsync('send-message:' + str(user.id), 5):
+if await RateLimiter.tooManyAttempts('send-message:' + str(user.id), 5):
     return 'Too many attempts!'
 
-await RateLimiter.incrementAsync('send-message:' + str(user.id))
+await RateLimiter.increment('send-message:' + str(user.id))
 
 # Send message...
 ```
@@ -167,12 +167,12 @@ RateLimiter.increment('send-message:' + str(user.id))
 ```python async
 from venom import RateLimiter
 
-if await RateLimiter.tooManyAttemptsAsync('send-message:' + str(user.id), 5):
-    seconds = await RateLimiter.availableInAsync('send-message:' + str(user.id))
+if await RateLimiter.tooManyAttempts('send-message:' + str(user.id), 5):
+    seconds = await RateLimiter.availableIn('send-message:' + str(user.id))
 
     return f'You may try again in {seconds} seconds.'
 
-await RateLimiter.incrementAsync('send-message:' + str(user.id))
+await RateLimiter.increment('send-message:' + str(user.id))
 
 # Send message...
 ```
@@ -207,7 +207,7 @@ from venom import RateLimiter
 async def read(this, message: Message):
     message.markAsRead()
 
-    await RateLimiter.clearAsync('send-message:' + str(message.user_id))
+    await RateLimiter.clear('send-message:' + str(message.user_id))
 
     return message
 ```

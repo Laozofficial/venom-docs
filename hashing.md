@@ -125,8 +125,8 @@ class PasswordController(Controller):
         # Validate the new password length...
 
         await request.user().forceFill({
-            'password': await Hash.makeAsync(request.input('newPassword')),
-        }).saveAsync()
+            'password': await Hash.make(request.input('newPassword')),
+        }).save()
 
         return redirect('/profile')
 ```
@@ -174,7 +174,7 @@ if Hash.check('plain-text', hashedPassword):
 ```
 
 ```python async
-if await Hash.checkAsync('plain-text', hashedPassword):
+if await Hash.check('plain-text', hashedPassword):
     # The passwords match...
     pass
 ```
@@ -207,9 +207,9 @@ if Hash.needsRehash(user.password):
 ```
 
 ```python async
-if await Hash.needsRehashAsync(user.password):
-    user.password = await Hash.makeAsync(plainPassword)
-    await user.saveAsync()
+if await Hash.needsRehash(user.password):
+    user.password = await Hash.make(plainPassword)
+    await user.save()
 ```
 
 You rarely need to write this. `Auth.attempt` does it for you: when the credentials are right and

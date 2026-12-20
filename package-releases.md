@@ -30,6 +30,26 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-12"></a>
+### venom-orm 0.0.12
+
+Released December 20, 2026, with Venom 0.0.23.
+
+- **One name for each call.** In async code, await the call you already know:
+  `await User.find(1)`, `await Post.where(...).paginate(15)`, `await user.save()`. Everywhere else
+  the same call runs sync. The `...Async` names from 0.0.11 are gone: drop the `Async`, keep the
+  `await`.
+- **`MissingAwait`.** Using a result that was not awaited raises it, naming the call, and so does the
+  next await after a call whose result was dropped.
+- A model or builder subclass that overrides a sync method only (`def save(this)`) keeps working in
+  async code: awaiting it runs the override on a worker thread.
+- Async versions of the calls 0.0.11 left out, under their plain names: the quiet writes,
+  `loadAggregate` and the aggregate loaders, `resolveRouteBinding`, `Model.withoutTouching`,
+  collection `loadMorph` and `fresh`, builder `explain`, `implode`, `chunkByIdDesc`,
+  `insertOrIgnoreUsing`, `updateFrom`, `DB.unprepared`, `DB.affectingStatement` (new in sync code
+  too) and `syncWithPivotValues`.
+- Fixed: saving through a morphOne or morphMany relation in async code sets the `*_type` column.
+
 <a name="venom-orm-0-0-11"></a>
 ### venom-orm 0.0.11
 

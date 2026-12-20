@@ -126,7 +126,7 @@ user.notify(InvoicePaid(invoice))
 ```python async
 from app.Notifications import InvoicePaid
 
-await user.notifyAsync(InvoicePaid(invoice))
+await user.notify(InvoicePaid(invoice))
 ```
 
 `Notifiable` works on any object, not only models. The mail channel only needs an `email` attribute, and the database channel a key.
@@ -145,7 +145,7 @@ Notification.send(users, InvoicePaid(invoice))
 ```python async
 from venom import Notification
 
-await Notification.sendAsync(users, InvoicePaid(invoice))
+await Notification.send(users, InvoicePaid(invoice))
 ```
 
 `Notification.sendNow` sends at once even when the notification is [queued](#queueing-notifications). Its third argument limits the channels:
@@ -157,9 +157,9 @@ Notification.sendNow(developers, DeploymentCompleted(deployment), ['mail'])
 ```
 
 ```python async
-await Notification.sendNowAsync(developers, DeploymentCompleted(deployment))
+await Notification.sendNow(developers, DeploymentCompleted(deployment))
 
-await Notification.sendNowAsync(developers, DeploymentCompleted(deployment), ['mail'])
+await Notification.sendNow(developers, DeploymentCompleted(deployment), ['mail'])
 ```
 
 > [!NOTE]
@@ -214,7 +214,7 @@ user.notifyNow(InvoicePaid(invoice))
 ```
 
 ```python async
-await user.notifyNowAsync(InvoicePaid(invoice))
+await user.notifyNow(InvoicePaid(invoice))
 ```
 
 <a name="delaying-notifications"></a>
@@ -281,7 +281,7 @@ Notification.route('mail', 'taylor@example.com').notify(InvoicePaid(invoice))
 ```python async
 from venom import Notification
 
-await Notification.route('mail', 'taylor@example.com').notifyAsync(InvoicePaid(invoice))
+await Notification.route('mail', 'taylor@example.com').notify(InvoicePaid(invoice))
 ```
 
 Pass a dict to give the address a name, and chain `route` for more channels:
@@ -604,8 +604,8 @@ for notification in user.unreadNotifications().get():
 ```
 
 ```python async
-for notification in await user.unreadNotifications().getAsync():
-    await notification.markAsReadAsync()
+for notification in await user.unreadNotifications().get():
+    await notification.markAsRead()
 ```
 
 To mark them all at once without loading them, update the query:
@@ -959,18 +959,18 @@ The function receives the notification, its channels and the notifiable, as with
 <a name="async"></a>
 ## Async
 
-In `async def` code, send with `notifyAsync` or `Notification.sendAsync`. The notification goes to the same channels, with the same `notification.sending` and `notification.sent` events:
+In `async def` code, send with `notify` or `Notification.send`. The notification goes to the same channels, with the same `notification.sending` and `notification.sent` events:
 
 ```python
 from venom import Notification
 
-await user.notifyAsync(InvoicePaid(invoice))
-await Notification.sendAsync(users, InvoicePaid(invoice))
-await Notification.route('mail', 'taylor@example.com').notifyAsync(InvoicePaid(invoice))
-await user.notifyNowAsync(InvoicePaid(invoice), ['mail'])
+await user.notify(InvoicePaid(invoice))
+await Notification.send(users, InvoicePaid(invoice))
+await Notification.route('mail', 'taylor@example.com').notify(InvoicePaid(invoice))
+await user.notifyNow(InvoicePaid(invoice), ['mail'])
 ```
 
-A notification that implements `ShouldQueue` is queued, as with `notify`. The mail channel sends through the mailer's `sendAsync`. A channel of your own may add `sendAsync(notifiable, notification)`; without it, its `send` runs on a worker thread, as do the database, broadcast, Slack and Vonage channels. `Notification.fake()` records async sends, so the same assertions work.
+A notification that implements `ShouldQueue` is queued, as it is in sync code. The mail channel sends through the mailer's `send`. A channel of your own may write `async def send(this, notifiable, notification)`; a sync `send` runs on a worker thread, as do the database, broadcast, Slack and Vonage channels. `Notification.fake()` records async sends, so the same assertions work.
 
 > [!NOTE]
 > See [Async](/docs/{{version}}/async) for running Venom with async controllers.

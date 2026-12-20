@@ -69,7 +69,7 @@ Mail.to(request.user()).send(OrderShipped(order))
 from venom import Mail
 from app.Mail import OrderShipped
 
-await Mail.to(request.user()).sendAsync(OrderShipped(order))
+await Mail.to(await request.user()).send(OrderShipped(order))
 ```
 
 <a name="configuration"></a>
@@ -693,11 +693,11 @@ from app.Models import Order
 
 class OrderShipmentController(Controller):
     async def store(this, request: ctx.Request):
-        order = await Order.findOrFailAsync(request.input('order_id'))
+        order = await Order.findOrFail(request.input('order_id'))
 
         # Ship the order...
 
-        await Mail.to(request.user()).sendAsync(OrderShipped(order))
+        await Mail.to(await request.user()).send(OrderShipped(order))
 
         return redirect('/orders')
 ```
@@ -730,7 +730,7 @@ Mail.mailer('postmark').to(request.user()).send(OrderShipped(order))
 ```
 
 ```python async
-await Mail.mailer('postmark').to(request.user()).sendAsync(OrderShipped(order))
+await Mail.mailer('postmark').to(await request.user()).send(OrderShipped(order))
 ```
 
 <a name="queueing-mail"></a>
@@ -743,7 +743,7 @@ Mail.to(request.user()).cc(moreUsers).bcc(evenMoreUsers).queue(OrderShipped(orde
 ```
 
 ```python async
-await Mail.to(request.user()).cc(moreUsers).bcc(evenMoreUsers).queueAsync(OrderShipped(order))
+await Mail.to(await request.user()).cc(moreUsers).bcc(evenMoreUsers).queue(OrderShipped(order))
 ```
 
 The mailable is pushed onto the queue as a `SendQueuedMailable` job and sent by a worker. Like any queued object, it must be something Python can pickle.
@@ -762,7 +762,7 @@ Mail.to(request.user()).later(now().addMinutes(10), OrderShipped(order))
 ```python async
 from venom import now
 
-await Mail.to(request.user()).laterAsync(now().addMinutes(10), OrderShipped(order))
+await Mail.to(await request.user()).later(now().addMinutes(10), OrderShipped(order))
 ```
 
 <a name="pushing-to-specific-queues"></a>
@@ -777,9 +777,9 @@ Mail.later(600, OrderShipped(order).to(user), 'emails')
 ```
 
 ```python async
-await Mail.queueAsync(OrderShipped(order).to(user), 'emails')
+await Mail.queue(OrderShipped(order).to(user), 'emails')
 
-await Mail.laterAsync(600, OrderShipped(order).to(user), 'emails')
+await Mail.later(600, OrderShipped(order).to(user), 'emails')
 ```
 
 <a name="queueing-by-default"></a>
@@ -802,7 +802,7 @@ Mail.to(user).sendNow(OrderShipped(order))
 ```
 
 ```python async
-await Mail.to(user).sendNowAsync(OrderShipped(order))
+await Mail.to(user).sendNow(OrderShipped(order))
 ```
 
 <a name="sending-without-a-mailable"></a>
@@ -815,7 +815,7 @@ Mail.send('mail.welcome', {'user': user}, lambda message: message.to(user.email)
 ```
 
 ```python async
-await Mail.sendAsync('mail.welcome', {'user': user}, lambda message: message.to(user.email).subject('Welcome!'))
+await Mail.send('mail.welcome', {'user': user}, lambda message: message.to(user.email).subject('Welcome!'))
 ```
 
 The view may be a list of an HTML and a text view, `['mail.welcome', 'mail.welcome-text']`, or a dict with `html`, `text`, `raw` or `markdown` keys.
@@ -829,9 +829,9 @@ Mail.html('<p>Hello!</p>', lambda message: message.to('ada@example.com').subject
 ```
 
 ```python async
-await Mail.rawAsync('The nightly export finished.', lambda message: message.to('ops@example.com').subject('Export done'))
+await Mail.raw('The nightly export finished.', lambda message: message.to('ops@example.com').subject('Export done'))
 
-await Mail.htmlAsync('<p>Hello!</p>', lambda message: message.to('ada@example.com').subject('Hi'))
+await Mail.html('<p>Hello!</p>', lambda message: message.to('ada@example.com').subject('Hi'))
 ```
 
 `Mail.plain(view, data, callback)` renders a view as the text body only.
@@ -1097,19 +1097,19 @@ Then add a mailer that uses it to `config/mail.py`:
 <a name="async"></a>
 ## Async
 
-In `async def` code, send with `sendAsync`. The message is built the same way, the same `sending` and `sent` listeners run, and the event loop keeps serving other requests while the message goes out:
+In `async def` code, send with `send`. The message is built the same way, the same `sending` and `sent` listeners run, and the event loop keeps serving other requests while the message goes out:
 
 ```python
 from venom import Mail
 
-await Mail.to(request.user()).sendAsync(OrderShipped(order))
-await Mail.mailer('postmark').to(user).sendAsync(Invoice(order))
-await OrderShipped(order).to(user).sendAsync()
+await Mail.to(request.user()).send(OrderShipped(order))
+await Mail.mailer('postmark').to(user).send(Invoice(order))
+await OrderShipped(order).to(user).send()
 ```
 
-`Mail.sendAsync`, `Mail.rawAsync`, `Mail.htmlAsync` and `Mail.plainAsync` are there too. A mailable that implements `ShouldQueue` is queued, as with `send`. To queue a message from async code, use `queueAsync` and `laterAsync`, on `Mail`, on `Mail.to(...)` or on the mailable itself: the job is pushed without blocking the event loop, and the worker sends it.
+`Mail.send`, `Mail.raw`, `Mail.html` and `Mail.plain` are there too. A mailable that implements `ShouldQueue` is queued, as it is in sync code. To queue a message from async code, await `queue` or `later`, on `Mail`, on `Mail.to(...)` or on the mailable itself: the job is pushed without blocking the event loop, and the worker sends it.
 
-The `smtp` transport talks to the server through `aiosmtplib` when it is installed. Every other transport (`ses`, `postmark`, `resend`, `mailgun`, `sendmail`, `log`, failover, round robin and transports of your own) runs its `send` on a worker thread. A custom transport may add `sendAsync(message)` to send natively. `Mail.fake()` records async sends, so the same assertions work.
+The `smtp` transport talks to the server through `aiosmtplib` when it is installed. Every other transport (`ses`, `postmark`, `resend`, `mailgun`, `sendmail`, `log`, failover, round robin and transports of your own) runs its `send` on a worker thread. A custom transport may write `async def send(this, message)` to send natively. `Mail.fake()` records async sends, so the same assertions work.
 
 > [!NOTE]
 > `venom install:async` installs `aiosmtplib`. Without it, SMTP still works from async code, on a worker thread. See [Async](/docs/{{version}}/async).

@@ -45,8 +45,8 @@ Storage.get('reports/q4.txt')        # b'Revenue went up.'
 ```python async
 from venom import Storage
 
-await Storage.putAsync('reports/q4.txt', 'Revenue went up.')
-await Storage.getAsync('reports/q4.txt')        # b'Revenue went up.'
+await Storage.put('reports/q4.txt', 'Revenue went up.')
+await Storage.get('reports/q4.txt')        # b'Revenue went up.'
 ```
 
 The S3 driver speaks the S3 HTTP API directly and signs its own requests, so it needs no SDK, and it works with any S3 compatible service.
@@ -310,7 +310,7 @@ contents = Storage.get('file.jpg')
 ```
 
 ```python async
-contents = await Storage.getAsync('file.jpg')
+contents = await Storage.get('file.jpg')
 ```
 
 `getString` decodes the contents as text (UTF-8 unless you name another encoding), and `json` parses a JSON file:
@@ -328,7 +328,7 @@ stream = Storage.readStream('export.csv')
 ```
 
 ```python async
-stream = await Storage.readStreamAsync('export.csv')
+stream = await Storage.readStream('export.csv')
 ```
 
 `exists` tells you whether a file or folder is there, and `missing` whether it is not:
@@ -342,10 +342,10 @@ if Storage.disk('s3').missing('file.jpg'):
 ```
 
 ```python async
-if await Storage.disk('s3').existsAsync('file.jpg'):
+if await Storage.disk('s3').exists('file.jpg'):
     ...
 
-if await Storage.disk('s3').missingAsync('file.jpg'):
+if await Storage.disk('s3').missing('file.jpg'):
     ...
 ```
 
@@ -476,14 +476,14 @@ with open('/tmp/big.csv', 'rb') as handle:
 from pathlib import Path
 from venom import Storage
 
-await Storage.putAsync('file.jpg', contents)
+await Storage.put('file.jpg', contents)
 
-await Storage.putAsync('notes.txt', 'Remember the milk')
+await Storage.put('notes.txt', 'Remember the milk')
 
-await Storage.putAsync('copy.pdf', Path('/tmp/upload.pdf'))
+await Storage.put('copy.pdf', Path('/tmp/upload.pdf'))
 
 with open('/tmp/big.csv', 'rb') as handle:
-    await Storage.putAsync('imports/big.csv', handle)
+    await Storage.put('imports/big.csv', handle)
 ```
 
 Missing folders are created for you. `writeStream` is a synonym that reads from a file object.
@@ -502,11 +502,11 @@ Storage.append('data.csv', '7,Ada,ada@example.com', separator='\r\n')
 ```
 
 ```python async
-await Storage.prependAsync('file.log', 'Prepended Text')
+await Storage.prepend('file.log', 'Prepended Text')
 
-await Storage.appendAsync('file.log', 'Appended Text')
+await Storage.append('file.log', 'Appended Text')
 
-await Storage.appendAsync('data.csv', '7,Ada,ada@example.com', separator='\r\n')
+await Storage.append('data.csv', '7,Ada,ada@example.com', separator='\r\n')
 ```
 
 <a name="copying-moving-files"></a>
@@ -541,10 +541,10 @@ path = Storage.putFileAs('photos', Path('/tmp/photo.jpg'), 'photo.jpg')
 from pathlib import Path
 
 # A unique name, like photos/3f2c...9a.jpg
-path = await Storage.putFileAsync('photos', Path('/tmp/photo.jpg'))
+path = await Storage.putFile('photos', Path('/tmp/photo.jpg'))
 
 # The name you choose
-path = await Storage.putFileAsAsync('photos', Path('/tmp/photo.jpg'), 'photo.jpg')
+path = await Storage.putFileAs('photos', Path('/tmp/photo.jpg'), 'photo.jpg')
 ```
 
 Both accept visibility as a last argument:
@@ -575,7 +575,7 @@ from venom import Controller, ctx
 
 class UserAvatarController(Controller):
     async def update(this, request: ctx.Request):
-        path = await request.file('avatar').storeAsync('avatars')
+        path = await request.file('avatar').store('avatars')
 
         return {'path': path}
 ```
@@ -609,9 +609,9 @@ path = request.file('avatar').storePubliclyAs('avatars', 'me.png', 's3')
 ```
 
 ```python async
-path = await request.file('avatar').storePubliclyAsync('avatars', 's3')
+path = await request.file('avatar').storePublicly('avatars', 's3')
 
-path = await request.file('avatar').storePubliclyAsAsync('avatars', 'me.png', 's3')
+path = await request.file('avatar').storePubliclyAs('avatars', 'me.png', 's3')
 ```
 
 Since a disk's `put` recognises an uploaded file, these are equivalent ways to store one:
@@ -625,11 +625,11 @@ path = Storage.disk('public').put('avatars', request.file('avatar'))   # a folde
 ```
 
 ```python async
-path = await Storage.disk('public').putFileAsync('avatars', request.file('avatar'))
+path = await Storage.disk('public').putFile('avatars', request.file('avatar'))
 
-path = await Storage.disk('public').putFileAsAsync('avatars', request.file('avatar'), 'me.png')
+path = await Storage.disk('public').putFileAs('avatars', request.file('avatar'), 'me.png')
 
-path = await Storage.disk('public').putAsync('avatars', request.file('avatar'))   # a folder and an upload: a unique name
+path = await Storage.disk('public').put('avatars', request.file('avatar'))   # a folder and an upload: a unique name
 ```
 
 The uploaded file can tell you about itself before you store it:
@@ -697,11 +697,11 @@ Storage.disk('s3').delete('path/file.jpg')
 ```
 
 ```python async
-await Storage.deleteAsync('file.jpg')
+await Storage.delete('file.jpg')
 
-await Storage.deleteAsync(['file.jpg', 'file2.jpg'])
+await Storage.delete(['file.jpg', 'file2.jpg'])
 
-await Storage.disk('s3').deleteAsync('path/file.jpg')
+await Storage.disk('s3').delete('path/file.jpg')
 ```
 
 <a name="directories"></a>
@@ -753,7 +753,7 @@ from venom import Storage
 from venom.storage import FileNotFoundException
 
 try:
-    report = await Storage.disk('reports').getAsync('2024/q4.pdf')
+    report = await Storage.disk('reports').get('2024/q4.pdf')
 except FileNotFoundException:
     abort(404)
 ```
@@ -881,21 +881,21 @@ Override `url`, `temporaryUrl` and `providesTemporaryUrls`, or `getVisibility` a
 <a name="async"></a>
 ## Async
 
-Every disk method that touches storage has an `Async` twin for `async def` code: `putAsync`, `getAsync`, `getStringAsync`, `jsonAsync`, `existsAsync`, `missingAsync`, `sizeAsync`, `lastModifiedAsync`, `checksumAsync`, `putFileAsync`, `putFileAsAsync`, `prependAsync`, `appendAsync`, `deleteAsync`, `copyAsync`, `moveAsync`, `filesAsync`, `allFilesAsync`, `directoriesAsync`, `makeDirectoryAsync`, `deleteDirectoryAsync` and more. They take the same arguments and return the same values:
+In `async def` code, every disk method that touches storage is awaited: `put`, `get`, `getString`, `json`, `exists`, `missing`, `size`, `lastModified`, `checksum`, `putFile`, `putFileAs`, `prepend`, `append`, `delete`, `copy`, `move`, `files`, `allFiles`, `directories`, `makeDirectory`, `deleteDirectory` and more. They take the same arguments and return the same values:
 
 ```python
 from venom import Storage
 
-await Storage.putAsync('reports/q4.txt', report)
-contents = await Storage.getAsync('reports/q4.txt')
-await Storage.disk('s3').putAsync('avatars/1.png', avatar, 'public')
-files = await Storage.disk('s3').filesAsync('avatars')
+await Storage.put('reports/q4.txt', report)
+contents = await Storage.get('reports/q4.txt')
+await Storage.disk('s3').put('avatars/1.png', avatar, 'public')
+files = await Storage.disk('s3').files('avatars')
 ```
 
-An uploaded file is stored the same way, with `storeAsync`, `storeAsAsync`, `storePubliclyAsync` and `storePubliclyAsAsync`:
+An uploaded file is stored the same way, with `store`, `storeAs`, `storePublicly` and `storePubliclyAs`:
 
 ```python
-path = await request.file('avatar').storeAsync('avatars', 's3')
+path = await request.file('avatar').store('avatars', 's3')
 ```
 
 A `local` disk reads and writes file contents through `aiofiles`. The `s3`, `ftp`, `sftp` and `scoped` disks, and disks of your own, run the sync method on a worker thread, so the event loop keeps serving other requests. `Storage.fake()` gives a local disk, so async code under test works the same way.

@@ -107,10 +107,10 @@ ProcessPodcast.dispatch(podcast).onQueue('emails')
 from app.Jobs import ProcessPodcast
 
 # This job is sent to the default connection's default queue...
-await ProcessPodcast.dispatchAsync(podcast)
+await ProcessPodcast.dispatch(podcast)
 
 # This job is sent to the default connection's "emails" queue...
-await ProcessPodcast.dispatchAsync(podcast).onQueue('emails')
+await ProcessPodcast.dispatch(podcast).onQueue('emails')
 ```
 
 Applications use several queues to prioritise work. A worker can be told to drain the `high` queue before it touches `default`:
@@ -455,11 +455,11 @@ from app.Models import Podcast
 
 class PodcastController(Controller):
     async def store(this, request: ctx.Request):
-        podcast = await Podcast.createAsync(request.only('title'))
+        podcast = await Podcast.create(request.only('title'))
 
         # ...
 
-        await ProcessPodcast.dispatchAsync(podcast)
+        await ProcessPodcast.dispatch(podcast)
 
         return redirect('/podcasts')
 ```
@@ -473,9 +473,9 @@ ProcessPodcast.dispatchUnless(accountSuspended, podcast)
 ```
 
 ```python async
-await ProcessPodcast.dispatchIfAsync(accountActive, podcast)
+await ProcessPodcast.dispatchIf(accountActive, podcast)
 
-await ProcessPodcast.dispatchUnlessAsync(accountSuspended, podcast)
+await ProcessPodcast.dispatchUnless(accountSuspended, podcast)
 ```
 
 The `dispatch` function and the `Bus` facade dispatch a job you built yourself:
@@ -490,11 +490,11 @@ Bus.dispatch(ProcessPodcast(podcast))
 
 ```python async
 from venom import Bus
-from venom.queue import dispatchAsync
+from venom.queue import dispatch
 
-await dispatchAsync(ProcessPodcast(podcast))
+await dispatch(ProcessPodcast(podcast))
 
-await Bus.dispatchAsync(ProcessPodcast(podcast))
+await Bus.dispatch(ProcessPodcast(podcast))
 ```
 
 > [!NOTE]
@@ -514,7 +514,7 @@ ProcessPodcast.dispatch(podcast).delay(now().addMinutes(10))
 ```python async
 from venom import now
 
-await ProcessPodcast.dispatchAsync(podcast).delay(now().addMinutes(10))
+await ProcessPodcast.dispatch(podcast).delay(now().addMinutes(10))
 ```
 
 `withoutDelay` clears a delay set earlier.
@@ -529,7 +529,7 @@ ProcessPodcast.dispatchSync(podcast)
 ```
 
 ```python async
-await ProcessPodcast.dispatchSyncAsync(podcast)
+await ProcessPodcast.dispatchSync(podcast)
 ```
 
 Pass `--sync` to `make:job` to generate a class that extends `Queueable` instead of `Job`, for work you mean to run synchronously with the `dispatchSync` function:
@@ -541,9 +541,9 @@ dispatchSync(ProcessPodcast(podcast))
 ```
 
 ```python async
-from venom import dispatchSyncAsync
+from venom import dispatchSync
 
-await dispatchSyncAsync(ProcessPodcast(podcast))
+await dispatchSync(ProcessPodcast(podcast))
 ```
 
 <a name="dispatching-after-the-response"></a>
@@ -587,7 +587,7 @@ await Bus.chain([
     ProcessPodcast(podcast),
     OptimizePodcast(podcast),
     ReleasePodcast(podcast),
-]).dispatchAsync()
+]).dispatch()
 ```
 
 Or start from a job class with `withChain`. The arguments to `dispatch` build the first job:
@@ -603,7 +603,7 @@ ProcessPodcast.withChain([
 await ProcessPodcast.withChain([
     OptimizePodcast(podcast),
     ReleasePodcast(podcast),
-]).dispatchAsync(podcast)
+]).dispatch(podcast)
 ```
 
 <a name="chain-connection-queue"></a>
@@ -665,9 +665,9 @@ ProcessPodcast.dispatch(podcast).onConnection('redis').onQueue('processing')
 ```
 
 ```python async
-await ProcessPodcast.dispatchAsync(podcast).onConnection('redis')
+await ProcessPodcast.dispatch(podcast).onConnection('redis')
 
-await ProcessPodcast.dispatchAsync(podcast).onConnection('redis').onQueue('processing')
+await ProcessPodcast.dispatch(podcast).onConnection('redis').onQueue('processing')
 ```
 
 `allOnConnection` and `allOnQueue` set the connection or queue for the job and every job chained after it.
@@ -917,7 +917,7 @@ batch = await (Bus.batch([
     .then(importFinished)
     .catch(importFailed)
     .finally_(importDone)
-    .dispatchAsync())
+    .dispatch())
 
 return batch.id
 ```
@@ -999,12 +999,12 @@ from venom import Batchable, Bus, Job
 
 class LoadImportBatch(Job, Batchable):
     async def handle(this):
-        batch = await Bus.findBatchAsync(this.batchId)
+        batch = await Bus.findBatch(this.batchId)
 
         if batch.cancelled():
             return
 
-        await batch.addAsync([ImportContacts(this.file, chunk) for chunk in range(1, 1001)])
+        await batch.add([ImportContacts(this.file, chunk) for chunk in range(1, 1001)])
 ```
 
 <a name="inspecting-batches"></a>
@@ -1062,7 +1062,7 @@ from venom import Bus, Route
 
 @Route.get('/batch/{batchId}')
 async def showBatch(batchId):
-    batch = await Bus.findBatchAsync(batchId)
+    batch = await Bus.findBatch(batchId)
 
     return batch.toArray()
 ```
@@ -1088,10 +1088,10 @@ class ImportCsv(Job, Batchable):
 ```python async
 class ImportCsv(Job, Batchable):
     async def handle(this):
-        batch = await Bus.findBatchAsync(this.batchId)
+        batch = await Bus.findBatch(this.batchId)
 
         if this.user.exceedsImportLimit():
-            await batch.cancelAsync()
+            await batch.cancel()
             return
 
         if batch.cancelled():
@@ -1153,12 +1153,12 @@ dispatch(publishPodcast)
 ```
 
 ```python async
-from venom.queue import dispatchAsync
+from venom.queue import dispatch
 
 def publishPodcast():
     ...
 
-await dispatchAsync(publishPodcast)
+await dispatch(publishPodcast)
 ```
 
 > [!WARNING]
@@ -1608,29 +1608,29 @@ class AppServiceProvider(ServiceProvider):
 <a name="async"></a>
 ## Async
 
-In `async def` code, dispatch with `dispatchAsync`. The job is pushed without blocking the event loop. Options may be chained before the `await`:
+In `async def` code, dispatch with `dispatch`. The job is pushed without blocking the event loop. Options may be chained before the `await`:
 
 ```python
-from venom.queue import Bus, Queue, dispatchAsync
+from venom.queue import Bus, Queue, dispatch
 
-await ProcessPodcast.dispatchAsync(podcast)
-await ProcessPodcast.dispatchAsync(podcast).onQueue('audio').delay(60)
-await ProcessPodcast.dispatch(podcast).onQueue('audio').dispatchAsync()
-await dispatchAsync(ProcessPodcast(podcast))
+await ProcessPodcast.dispatch(podcast)
+await ProcessPodcast.dispatch(podcast).onQueue('audio').delay(60)
+await ProcessPodcast.dispatch(podcast).onQueue('audio').dispatch()
+await dispatch(ProcessPodcast(podcast))
 
-await Bus.dispatchAsync(ProcessPodcast(podcast))
-await Queue.pushAsync(ProcessPodcast(podcast))
-await Queue.laterAsync(60, ProcessPodcast(podcast))
+await Bus.dispatch(ProcessPodcast(podcast))
+await Queue.push(ProcessPodcast(podcast))
+await Queue.later(60, ProcessPodcast(podcast))
 ```
 
-Every other way of sending a job has an awaited version too: `dispatchIfAsync` and `dispatchUnlessAsync`, `dispatchSyncAsync` (an async `handle` is awaited), `Bus.dispatchNowAsync`, chains with `await Bus.chain([...]).dispatchAsync()`, and batches with `await Bus.batch([...]).dispatchAsync()`. A stored batch has `addAsync`, `freshAsync`, `cancelAsync` and `deleteAsync`, `Bus.findBatchAsync` finds one, and `Queue.sizeAsync` and `Queue.clearAsync` read and empty a queue:
+Every other way of sending a job is awaited too: `dispatchIf` and `dispatchUnless`, `dispatchSync` (an async `handle` is awaited), `Bus.dispatchNow`, chains with `await Bus.chain([...]).dispatch()`, and batches with `await Bus.batch([...]).dispatch()`. A stored batch has `add`, `fresh`, `cancel` and `delete`, `Bus.findBatch` finds one, and `Queue.size` and `Queue.clear` read and empty a queue:
 
 ```python
-batch = await Bus.findBatchAsync(batchId)
-await batch.cancelAsync()
+batch = await Bus.findBatch(batchId)
+await batch.cancel()
 
-waiting = await Queue.sizeAsync('emails')
-await Queue.clearAsync('emails')
+waiting = await Queue.size('emails')
+await Queue.clear('emails')
 ```
 
 The same rules apply as for `dispatch`: unique jobs, `afterCommit`, `Bus.fake()` and `Queue.fake()`. The `redis` connection pushes through `redis.asyncio`. The `database`, `sqs` and `sync` connections, and connections of your own, push on a worker thread; on `sync` the job itself runs there.
@@ -1643,8 +1643,8 @@ from venom import Cache, Http, Job
 
 class RefreshRates(Job):
     async def handle(this):
-        rates = await Http.getAsync('https://rates.example.com/latest')
-        await Cache.putAsync('rates', rates.json(), 3600)
+        rates = await Http.get('https://rates.example.com/latest')
+        await Cache.put('rates', rates.json(), 3600)
 ```
 
 > [!NOTE]

@@ -108,7 +108,7 @@ from app.Models import Post
 
 
 async def update(this, request: ctx.Request, post: Post):
-    if not await Gate.allowsAsync('update-post', post):
+    if not await Gate.allows('update-post', post):
         abort(403)
 
     # Update the post...
@@ -144,15 +144,15 @@ if Gate.none(['update-post', 'delete-post'], post):
 
 ```python async
 # True only when every ability is allowed
-if await Gate.checkAsync(['update-post', 'delete-post'], post):
+if await Gate.check(['update-post', 'delete-post'], post):
     pass
 
 # True when at least one is allowed
-if await Gate.anyAsync(['update-post', 'delete-post'], post):
+if await Gate.any(['update-post', 'delete-post'], post):
     pass
 
 # True when none is allowed
-if await Gate.noneAsync(['update-post', 'delete-post'], post):
+if await Gate.none(['update-post', 'delete-post'], post):
     pass
 ```
 
@@ -179,7 +179,7 @@ Gate.authorize('update-post', post)
 ```
 
 ```python async
-await Gate.authorizeAsync('update-post', post)
+await Gate.authorize('update-post', post)
 
 # The action is authorized...
 ```
@@ -209,7 +209,7 @@ else:
 ```
 
 ```python async
-response = await Gate.inspectAsync('edit-settings')
+response = await Gate.inspect('edit-settings')
 
 if response.allowed():
     # The action is authorized...
@@ -544,9 +544,9 @@ from app.Models import Post
 
 class PostController(Controller):
     async def update(this, request: ctx.Request, auth: ctx.Auth, post: Post):
-        user = await auth.userAsync()
+        user = await auth.user()
 
-        if await user.cannotAsync('update', post):
+        if await user.cannot('update', post):
             abort(403)
 
         # Update the post...

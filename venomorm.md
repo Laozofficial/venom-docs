@@ -432,7 +432,7 @@ for flight in Flight.all():
 ```python async
 from app.Models import Flight
 
-for flight in await Flight.allAsync():
+for flight in await Flight.all():
     print(flight.name)
 ```
 
@@ -451,7 +451,7 @@ flights = Flight.where('active', 1) \
 flights = await Flight.where('active', 1) \
     .orderBy('name') \
     .take(10) \
-    .getAsync()
+    .get()
 ```
 
 > [!NOTE]
@@ -485,11 +485,11 @@ flight.number   # "FR 900"
 ```
 
 ```python async
-flight = await Flight.where('number', 'FR 900').firstAsync()
+flight = await Flight.where('number', 'FR 900').first()
 
 flight.number = 'FR 456'
 
-await flight.refreshAsync()
+await flight.refresh()
 
 flight.number   # "FR 900"
 ```
@@ -545,7 +545,7 @@ async def handle(flights, page):
     for flight in flights:
         ...
 
-await Flight.orderBy('id').chunkAsync(200, handle)
+await Flight.orderBy('id').chunk(200, handle)
 ```
 
 Return `False` from the callback to stop. `each` hands the callback one model at a time, with its position, and loads them in chunks of 1000 unless you pass a size:
@@ -570,9 +570,9 @@ Flight.where('departed', True).chunkById(200, lambda flights: flights.each(
 ```python async
 async def markLanded(flights):
     for flight in flights:
-        await flight.updateAsync({'departed': False})
+        await flight.update({'departed': False})
 
-await Flight.where('departed', True).chunkByIdAsync(200, markLanded)
+await Flight.where('departed', True).chunkById(200, markLanded)
 ```
 
 `chunkById` orders the query by the key itself, so leave out your own `orderBy`. It pages by the model's primary key unless you name another column with the `column` argument; `alias` names the key in the results when you selected it under another name. `chunkByIdDesc` walks the table from the highest key down, and `eachById` hands the callback one model at a time:
@@ -600,7 +600,7 @@ for flight in Flight.orderBy('id').lazy():
 ```python async
 from app.Models import Flight
 
-async for flight in Flight.orderBy('id').lazyAsync():
+async for flight in Flight.orderBy('id').lazy():
     ...
 ```
 
@@ -631,7 +631,7 @@ for flight in Flight.where('destination', 'Zurich').cursor():
 ```
 
 ```python async
-async for flight in Flight.where('destination', 'Zurich').cursorAsync():
+async for flight in Flight.where('destination', 'Zurich').cursor():
     ...
 ```
 
@@ -662,13 +662,13 @@ flight = Flight.firstWhere('active', 1)
 from app.Models import Flight
 
 # Retrieve a model by its primary key...
-flight = await Flight.findAsync(1)
+flight = await Flight.find(1)
 
 # Retrieve the first model matching the query constraints...
-flight = await Flight.where('active', 1).firstAsync()
+flight = await Flight.where('active', 1).first()
 
 # Alternative to retrieving the first model matching the query constraints...
-flight = await Flight.firstWhereAsync('active', 1)
+flight = await Flight.firstWhere('active', 1)
 ```
 
 Each returns `None` when nothing matched. `find` also takes a list of keys and then returns a collection; `findMany` does the same:
@@ -699,9 +699,9 @@ flight = Flight.where('legs', '>', 3).firstOrFail()
 ```
 
 ```python async
-flight = await Flight.findOrFailAsync(1)
+flight = await Flight.findOrFail(1)
 
-flight = await Flight.where('legs', '>', 3).firstOrFailAsync()
+flight = await Flight.where('legs', '>', 3).firstOrFail()
 ```
 
 If the exception is not caught, Venom answers it with a 404 response, as HTML or JSON depending on the request:
@@ -748,19 +748,19 @@ flight = Flight.firstOrNew(
 from app.Models import Flight
 
 # Retrieve flight by name or create it if it doesn't exist...
-flight = await Flight.firstOrCreateAsync({'name': 'London to Paris'})
+flight = await Flight.firstOrCreate({'name': 'London to Paris'})
 
 # Retrieve flight by name or create it with the name, delayed, and arrival_time attributes...
-flight = await Flight.firstOrCreateAsync(
+flight = await Flight.firstOrCreate(
     {'name': 'London to Paris'},
     {'delayed': 1, 'arrival_time': '11:30'},
 )
 
 # Retrieve flight by name or instantiate a new Flight instance...
-flight = await Flight.firstOrNewAsync({'name': 'London to Paris'})
+flight = await Flight.firstOrNew({'name': 'London to Paris'})
 
 # Retrieve flight by name or instantiate with the name, delayed, and arrival_time attributes...
-flight = await Flight.firstOrNewAsync(
+flight = await Flight.firstOrNew(
     {'name': 'Tokyo to Sydney'},
     {'delayed': 1, 'arrival_time': '11:30'},
 )
@@ -778,9 +778,9 @@ maximum = Flight.where('active', 1).max('price')
 ```
 
 ```python async
-count = await Flight.where('active', 1).countAsync()
+count = await Flight.where('active', 1).count()
 
-maximum = await Flight.where('active', 1).maxAsync('price')
+maximum = await Flight.where('active', 1).max('price')
 ```
 
 `exists` and `doesntExist`, `value` and `pluck` work too, and all of them leave soft deleted models out, as the rest of a model query does.
@@ -798,10 +798,10 @@ post.comments_sum_votes   # 40
 ```
 
 ```python async
-post = await Post.findAsync(1)
+post = await Post.find(1)
 
-await post.loadCountAsync('comments')
-await post.loadSumAsync('comments', 'votes')
+await post.loadCount('comments')
+await post.loadSum('comments', 'votes')
 
 post.comments_count       # 12
 post.comments_sum_votes   # 40
@@ -844,7 +844,7 @@ class FlightController(Controller):
 
         flight = Flight()
         flight.name = request.input('name')
-        await flight.saveAsync()
+        await flight.save()
 
         return redirect('/flights')
 ```
@@ -864,7 +864,7 @@ flight = Flight.create({
 ```
 
 ```python async
-flight = await Flight.createAsync({
+flight = await Flight.create({
     'name': 'London to Paris',
 })
 ```
@@ -899,11 +899,11 @@ flight.save()
 ```python async
 from app.Models import Flight
 
-flight = await Flight.findAsync(1)
+flight = await Flight.find(1)
 
 flight.name = 'Paris to London'
 
-await flight.saveAsync()
+await flight.save()
 ```
 
 Only the attributes that changed are written. If nothing changed, `save` runs no query.
@@ -927,7 +927,7 @@ Flight.where('active', 1) \
 ```python async
 await Flight.where('active', 1) \
     .where('destination', 'San Diego') \
-    .updateAsync({'delayed': 1})
+    .update({'delayed': 1})
 ```
 
 `update` returns the number of rows affected. It sets `updated_at` for you and applies the model's casts to the values.
@@ -947,7 +947,7 @@ flight = Flight.updateOrCreate(
 ```
 
 ```python async
-flight = await Flight.updateOrCreateAsync(
+flight = await Flight.updateOrCreate(
     {'departure': 'Oakland', 'destination': 'San Diego'},
     {'price': 99, 'discounted': 1},
 )
@@ -966,11 +966,11 @@ account.decrement('balance', 100, {'last_debit_reason': 'subscription'})
 ```
 
 ```python async
-await post.incrementAsync('views')
+await post.increment('views')
 
-await post.incrementAsync('views', 5)
+await post.increment('views', 5)
 
-await account.decrementAsync('balance', 100, {'last_debit_reason': 'subscription'})
+await account.decrement('balance', 100, {'last_debit_reason': 'subscription'})
 ```
 
 #### Examining Attribute Changes
@@ -1208,7 +1208,7 @@ Flight.upsert(
 ```
 
 ```python async
-await Flight.upsertAsync(
+await Flight.upsert(
     [
         {'departure': 'Oakland', 'destination': 'San Diego', 'price': 99},
         {'departure': 'Chicago', 'destination': 'New York', 'price': 150},
@@ -1256,9 +1256,9 @@ Model.withoutTouchingOn([Post], lambda: comment.update({'body': 'Edited'}))
 ```python async
 from venomorm import Model
 
-await Model.withoutTouchingAsync(lambda: comment.updateAsync({'body': 'Edited'}))
+await Model.withoutTouching(lambda: comment.update({'body': 'Edited'}))
 
-await Model.withoutTouchingOnAsync([Post], lambda: comment.updateAsync({'body': 'Edited'}))
+await Model.withoutTouchingOn([Post], lambda: comment.update({'body': 'Edited'}))
 ```
 
 Both apply to the current thread or task only.
@@ -1279,9 +1279,9 @@ flight.delete()
 ```python async
 from app.Models import Flight
 
-flight = await Flight.findAsync(1)
+flight = await Flight.find(1)
 
-await flight.deleteAsync()
+await flight.delete()
 ```
 
 `delete` returns `True` once the model is deleted, `False` when a `deleting` listener cancelled it, and `None` for a model that was never saved.
@@ -1297,9 +1297,9 @@ Flight.destroy([1, 2, 3])
 ```
 
 ```python async
-await Flight.destroyAsync(1)
+await Flight.destroy(1)
 
-await Flight.destroyAsync([1, 2, 3])
+await Flight.destroy([1, 2, 3])
 ```
 
 `destroy` loads each model and calls its `delete`, so the `deleting` and `deleted` events fire for every one, and soft deleting models are soft deleted.
@@ -1313,7 +1313,7 @@ deleted = Flight.where('active', 0).delete()
 ```
 
 ```python async
-deleted = await Flight.where('active', 0).deleteAsync()
+deleted = await Flight.where('active', 0).delete()
 ```
 
 > [!WARNING]
@@ -1369,7 +1369,7 @@ flight.restore()
 ```
 
 ```python async
-await flight.restoreAsync()
+await flight.restore()
 ```
 
 You may also restore every model matching a query. Trashed models are included in that query on their own:
@@ -1391,9 +1391,9 @@ Flight.onlyTrashed().where('deleted_at', '<', cutoff).forceDelete()
 ```
 
 ```python async
-await flight.forceDeleteAsync()
+await flight.forceDelete()
 
-await Flight.onlyTrashed().where('deleted_at', '<', cutoff).forceDeleteAsync()
+await Flight.onlyTrashed().where('deleted_at', '<', cutoff).forceDelete()
 ```
 
 <a name="querying-soft-deleted-models"></a>
@@ -1909,13 +1909,13 @@ from venomorm import Model
 
 
 async def cleanUp():
-    retired = await User.findOrFailAsync(1)
-    await retired.deleteAsync()
+    retired = await User.findOrFail(1)
+    await retired.delete()
 
-    return await User.findAsync(2)
+    return await User.find(2)
 
 
-user = await Model.withoutEventsAsync(cleanUp)
+user = await Model.withoutEvents(cleanUp)
 ```
 
 Events are muted for the current thread or task only, so other requests are not affected.
@@ -1933,11 +1933,11 @@ user.saveQuietly()
 ```
 
 ```python async
-user = await User.findOrFailAsync(1)
+user = await User.findOrFail(1)
 
 user.name = 'Victoria Faith'
 
-await user.saveQuietlyAsync()
+await user.saveQuietly()
 ```
 
 You may also update, delete, soft delete, force delete, restore, touch, increment, decrement or replicate a model without firing events:
@@ -1954,13 +1954,13 @@ copy = user.replicateQuietly()
 ```
 
 ```python async
-await user.updateQuietlyAsync({'name': 'Victoria Faith'})
-await user.deleteQuietlyAsync()
-await user.forceDeleteQuietlyAsync()
-await user.restoreQuietlyAsync()
-await user.touchQuietlyAsync()
-await user.incrementQuietlyAsync('logins')
-await user.decrementQuietlyAsync('credits', 5)
+await user.updateQuietly({'name': 'Victoria Faith'})
+await user.deleteQuietly()
+await user.forceDeleteQuietly()
+await user.restoreQuietly()
+await user.touchQuietly()
+await user.incrementQuietly('logins')
+await user.decrementQuietly('credits', 5)
 copy = user.replicateQuietly()
 ```
 

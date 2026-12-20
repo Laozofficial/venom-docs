@@ -339,7 +339,7 @@ from venom import DB
 
 `DB` works with no ORM installed. It opens the connections in `config/database.py` itself, over the DB-API driver for each database.
 
-Every method has an awaited version for [async code](/docs/{{version}}/async): `selectAsync`, `insertAsync`, `transactionAsync` and the rest, shown in the **Async** tab of each example below. With VenomORM they run on its async drivers. On the built-in connections the query runs on a worker thread, so the event loop never waits for it. Async transactions and `cursorAsync` need VenomORM, because an async transaction has to stay on one connection.
+In [async code](/docs/{{version}}/async) every method is awaited: `select`, `insert`, `transaction` and the rest, shown in the **Async** tab of each example below. With VenomORM they run on its async drivers. On the built-in connections the query runs on a worker thread, so the event loop never waits for it. Async transactions and `cursor` need VenomORM, because an async transaction has to stay on one connection.
 
 <a name="running-a-select-query"></a>
 ### Running a Select Query
@@ -365,7 +365,7 @@ from venom import Controller, DB, view
 class UserController(Controller):
     async def index(this):
         """Show a list of all of the application's users."""
-        users = await DB.selectAsync('select * from users where active = ?', [1])
+        users = await DB.select('select * from users where active = ?', [1])
 
         return view('user.index', {'users': users})
 ```
@@ -400,7 +400,7 @@ if user is None:
 ```python async
 from venom import DB, abort
 
-user = await DB.selectOneAsync('select * from users where id = ?', [7])
+user = await DB.selectOne('select * from users where id = ?', [7])
 
 if user is None:
     abort(404)
@@ -418,9 +418,9 @@ total = DB.scalar('select count(*) from users where active = ?', [1])
 ```
 
 ```python async
-burgers = await DB.scalarAsync("select count(case when food = 'burger' then 1 end) as burgers from menu")
+burgers = await DB.scalar("select count(case when food = 'burger' then 1 end) as burgers from menu")
 
-total = await DB.scalarAsync('select count(*) from users where active = ?', [1])
+total = await DB.scalar('select count(*) from users where active = ?', [1])
 ```
 
 <a name="running-an-insert-statement"></a>
@@ -433,7 +433,7 @@ DB.insert('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.
 ```
 
 ```python async
-await DB.insertAsync('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
+await DB.insert('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
 ```
 
 When you need the auto-incrementing id of the row you inserted, use `insertGetId`:
@@ -461,7 +461,7 @@ affected = DB.update('update users set votes = 100 where name = ?', ['Anita'])
 ```
 
 ```python async
-affected = await DB.updateAsync('update users set votes = 100 where name = ?', ['Anita'])
+affected = await DB.update('update users set votes = 100 where name = ?', ['Anita'])
 ```
 
 <a name="running-a-delete-statement"></a>
@@ -474,7 +474,7 @@ deleted = DB.delete('delete from sessions where last_activity < ?', [cutoff])
 ```
 
 ```python async
-deleted = await DB.deleteAsync('delete from sessions where last_activity < ?', [cutoff])
+deleted = await DB.delete('delete from sessions where last_activity < ?', [cutoff])
 ```
 
 <a name="running-a-general-statement"></a>
@@ -501,7 +501,7 @@ DB.unprepared('''
 ```
 
 ```python async
-await DB.unpreparedAsync('''
+await DB.unprepared('''
     create table notes (id integer primary key autoincrement, body text not null);
     create index notes_body on notes (body);
 ''')
@@ -556,9 +556,9 @@ with DB.transaction():
 ```
 
 ```python async
-async with DB.transactionAsync():
-    await DB.updateAsync('update users set votes = votes + 1 where id = ?', [1])
-    await DB.deleteAsync('delete from posts where user_id = ?', [1])
+async with DB.transaction():
+    await DB.update('update users set votes = votes + 1 where id = ?', [1])
+    await DB.delete('delete from posts where user_id = ?', [1])
 ```
 
 You may also pass a callable, as in Laravel. The callback runs inside the transaction, and `transaction` returns whatever the callback returns:
@@ -568,8 +568,8 @@ orderId = DB.transaction(lambda: DB.insertGetId('insert into orders (total) valu
 ```
 
 ```python async
-orderId = await DB.transactionAsync(
-    lambda connection: connection.insertGetIdAsync('insert into orders (total) values (?)', [4500])
+orderId = await DB.transaction(
+    lambda connection: connection.insertGetId('insert into orders (total) values (?)', [4500])
 )
 ```
 
@@ -600,14 +600,14 @@ except Exception:
 ```
 
 ```python async
-await DB.beginTransactionAsync()
+await DB.beginTransaction()
 
 try:
-    await DB.insertAsync('insert into ledger (account_id, amount) values (?, ?)', [1, -5000])
-    await DB.insertAsync('insert into ledger (account_id, amount) values (?, ?)', [2, 5000])
-    await DB.commitAsync()
+    await DB.insert('insert into ledger (account_id, amount) values (?, ?)', [1, -5000])
+    await DB.insert('insert into ledger (account_id, amount) values (?, ?)', [2, 5000])
+    await DB.commit()
 except Exception:
-    await DB.rollBackAsync()
+    await DB.rollBack()
     raise
 ```
 
@@ -653,8 +653,8 @@ with DB.transaction():
 ```python async
 from venomorm import DB
 
-async with DB.transactionAsync():
-    order = await Order.createAsync({'total': 4500})
+async with DB.transaction():
+    order = await Order.create({'total': 4500})
 
     DB.afterCommit(lambda: sendReceipt(order))
 

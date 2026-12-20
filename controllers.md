@@ -69,7 +69,7 @@ class UserController(Controller):
     async def show(this, id):
         """Show the profile for a given user."""
         return view('user.profile', {
-            'user': await User.findOrFailAsync(id),
+            'user': await User.findOrFail(id),
         })
 ```
 
@@ -157,7 +157,7 @@ class AboutController(Controller):
 
     @public
     async def __call__(this):
-        return view('about', {'postCount': await Post.countAsync()})
+        return view('about', {'postCount': await Post.count()})
 ```
 
 When registering routes for single action controllers, you do not need to specify a controller method. Instead, you may simply pass the name of the controller to the router:
@@ -357,7 +357,7 @@ class PostController(Controller):
 
     @public
     async def index(this, request: ctx.Request):
-        posts = await Post.with_('author').withCount('comments').latest().paginateAsync(5)
+        posts = await Post.with_('author').withCount('comments').latest().paginate(5)
         return view('posts.index', {'posts': posts})
 
     @public
@@ -366,12 +366,12 @@ class PostController(Controller):
 
     @public
     async def store(this, request: StorePostRequest):
-        post = await Post.createAsync(request.validated())
+        post = await Post.create(request.validated())
         return redirect().route('posts.show', {'post': post.id}).with_('status', 'Post created.')
 
     @public
     async def show(this, post: Post):
-        await post.loadAsync('author', 'tags', 'comments.author')
+        await post.load('author', 'tags', 'comments.author')
         return view('posts.show', {'post': post})
 
     @public
@@ -380,12 +380,12 @@ class PostController(Controller):
 
     @public
     async def update(this, request: UpdatePostRequest, post: Post):
-        await post.updateAsync(request.validated())
+        await post.update(request.validated())
         return redirect().route('posts.show', {'post': post.id}).with_('status', 'Post updated.')
 
     @public
     async def destroy(this, post: Post):
-        await post.deleteAsync()
+        await post.delete()
         return redirect().route('posts.index').with_('status', 'Post deleted.')
 ```
 

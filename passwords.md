@@ -163,9 +163,9 @@ from venom import Password, Route, ctx, redirect
 
 @Route.post('/forgot-password').middleware('guest').name('password.email')
 async def sendResetLink(request: ctx.Request):
-    await request.validateAsync({'email': 'required|email'})
+    await request.validate({'email': 'required|email'})
 
-    status = await Password.sendResetLinkAsync(request.only('email'), deliverResetLink)
+    status = await Password.sendResetLink(request.only('email'), deliverResetLink)
 
     if status == Password.RESET_LINK_SENT:
         return redirect().back().with_('status', Password.message(status))
@@ -243,7 +243,7 @@ from venom import Auth, Hash, Password, Route, ctx, redirect
 
 @Route.post('/reset-password').middleware('guest').name('password.update')
 async def resetPassword(request: ctx.Request):
-    await request.validateAsync({
+    await request.validate({
         'token': 'required',
         'email': 'required|email',
         'password': 'required|min:8|confirmed',
@@ -256,7 +256,7 @@ async def resetPassword(request: ctx.Request):
         user.save()
         Auth.login(user)
 
-    status = await Password.resetAsync(request.only('email', 'password', 'token'), saveNewPassword)
+    status = await Password.reset(request.only('email', 'password', 'token'), saveNewPassword)
 
     if status == Password.PASSWORD_RESET:
         return redirect('/login').with_('status', Password.message(status))

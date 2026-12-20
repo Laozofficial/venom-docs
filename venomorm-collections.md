@@ -1013,9 +1013,9 @@ users = users.fresh('comments')
 ```
 
 ```python async
-users = await users.freshAsync()
+users = await users.fresh()
 
-users = await users.freshAsync('comments')
+users = await users.fresh('comments')
 ```
 
 <a name="method-intersect"></a>
@@ -1054,12 +1054,12 @@ posts.loadMax('comments', 'created_at').loadExists('comments')
 ```
 
 ```python async
-await posts.loadSumAsync('comments', 'votes')
+await posts.loadSum('comments', 'votes')
 
 posts[0].comments_sum_votes
 
-await posts.loadMaxAsync('comments', 'created_at')
-await posts.loadExistsAsync('comments')
+await posts.loadMax('comments', 'created_at')
+await posts.loadExists('comments')
 ```
 
 The attribute names follow the same rules as the query's [`withSum` and friends](/docs/{{version}}/venomorm-relationships#other-aggregate-functions), including `'comments as total_votes'` aliases and `dict` constraints. A single model has the same methods.
@@ -1104,9 +1104,9 @@ activities.loadMorph('parentable', {
 ```
 
 ```python async
-activities = await ActivityFeed.with_('parentable').getAsync()
+activities = await ActivityFeed.with_('parentable').get()
 
-await activities.loadMorphAsync('parentable', {
+await activities.loadMorph('parentable', {
     Event: ['calendar'],
     Photo: ['tags'],
     Post: ['author'],
