@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.23](#venom-0-0-23)
 - [Venom 0.0.22](#venom-0-0-22)
 - [Venom 0.0.21](#venom-0-0-21)
 - [Venom 0.0.20](#venom-0-0-20)
@@ -231,6 +232,36 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-23"></a>
+## Venom 0.0.23
+
+Venom 0.0.23 and VenomORM 0.0.12 were released on December 20, 2026. Nothing in your code has to change.
+Every call that waits on something now has an awaited version, shown in the **Async** tab of the code
+samples across the documentation.
+
+- **[Queues](/docs/{{version}}/queues):** `dispatchIfAsync`, `dispatchUnlessAsync` and `dispatchSyncAsync`
+  on jobs, `await Bus.chain([...]).dispatchAsync()`, `await Bus.batch([...]).dispatchAsync()`,
+  `Bus.findBatchAsync`, and `Queue.sizeAsync` and `clearAsync`.
+- **[Events](/docs/{{version}}/events) and [broadcasting](/docs/{{version}}/broadcasting):**
+  `dispatchIfAsync`, `dispatchUnlessAsync`, and `await broadcastAsync(event).toOthers()`.
+- **[Mail](/docs/{{version}}/mail):** `queueAsync` and `laterAsync`.
+- **[Uploads](/docs/{{version}}/requests#files):** `storeAsync`, `storeAsAsync`, `storePubliclyAsync`
+  and `storePubliclyAsAsync`.
+- **[Validation](/docs/{{version}}/validation):** `validateAsync`, `failsAsync`, `passesAsync` and
+  `validatedAsync` on a validator you run yourself.
+- **[Authentication](/docs/{{version}}/authentication), [authorization](/docs/{{version}}/authorization),
+  [hashing](/docs/{{version}}/hashing) and [password reset](/docs/{{version}}/passwords):**
+  `Auth.attemptAsync`, `loginAsync`, `logoutAsync`, `userAsync`, `Gate.allowsAsync`, `authorizeAsync`,
+  `user.canAsync`, `Hash.makeAsync`, `Hash.checkAsync`, `Password.sendResetLinkAsync`, `resetAsync`,
+  and the two-factor calls.
+- **[Rate limiting](/docs/{{version}}/rate-limiting):** `RateLimiter.attemptAsync` (an async callback is
+  awaited), `hitAsync`, `tooManyAttemptsAsync`, `clearAsync` and the rest.
+- **[VenomORM](/docs/{{version}}/venomorm-async):** the quiet writes (`updateQuietlyAsync` and the rest),
+  `loadSumAsync`, `loadExistsAsync` and the other aggregate loaders, `loadMorphAsync`, `freshAsync` on
+  collections, `syncWithPivotValuesAsync`, `implodeAsync`, `explainAsync`, `updateFromAsync`,
+  `chunkByIdDescAsync`, `DB.unpreparedAsync` and `DB.affectingStatementAsync`, and `markAsReadAsync` on
+  database notifications. `morphMany().saveAsync()` now sets the type column as well as the id.
 
 <a name="venom-0-0-22"></a>
 ## Venom 0.0.22
