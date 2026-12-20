@@ -93,7 +93,7 @@ The command reads the default database connection from `DB_CONNECTION` (in the e
 
 SQL Server has no async driver. The Async database methods still work there: they run on worker threads, so they never block the event loop.
 
-When your `pyproject.toml` already lists a package, the extra is added to that entry and its version is kept, so `"venom-framework>=0.0.20"` becomes `"venom-framework[async]>=0.0.20"`. A `requirements.txt`, if the project has one, is updated the same way.
+When your `pyproject.toml` already lists a package, the extra is added to that entry and its versions are kept. The one exception is a minimum older than the first release with async in it, Venom 0.0.21 and venom-orm 0.0.11: that minimum is raised, because pip would otherwise keep the older release installed. So `"venom-orm>=0.0.7,<0.1"` becomes `"venom-orm[async-sqlite]>=0.0.11,<0.1"`, and `"venom-framework>=0.0.21"` becomes `"venom-framework[async]>=0.0.21"`. A `requirements.txt`, if the project has one, is updated the same way.
 
 From then on, the `make:controller`, `make:middleware`, `make:listener` and `make:job` commands write async classes. Add `--sync` to write a sync one anyway:
 
