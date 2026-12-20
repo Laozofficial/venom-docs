@@ -12,6 +12,7 @@
 - [Adding Custom Session Drivers](#adding-custom-session-drivers)
     - [Implementing the Driver](#implementing-the-driver)
     - [Registering the Driver](#registering-the-driver)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -443,3 +444,22 @@ Once the session driver has been registered, you may specify the `redis` driver 
 ```ini
 SESSION_DRIVER=redis
 ```
+
+<a name="async"></a>
+## Async
+
+An `async def` controller reads and writes the session as any other: the session is loaded before the action runs, so `get`, `put` and `flash` work on memory and never wait.
+
+```python
+async def checkout(request):
+    cart = request.session().get('cart', [])
+    request.session().flash('status', 'Order placed!')
+    ...
+```
+
+When the action is async, the `StartSession` middleware loads and saves the session without blocking the event loop. The `redis` driver talks to Redis through `redis.asyncio`, the `array` and `cookie` drivers answer in place, and the `file` and `database` drivers read and write on a worker thread.
+
+Methods that touch the store have `Async` twins for async code: `await session.regenerateAsync()`, `await session.invalidateAsync()`, `await session.saveAsync()`. A custom driver may add `readAsync`, `writeAsync`, `destroyAsync` and `gcAsync`; without them, its sync methods run on a worker thread.
+
+> [!NOTE]
+> The Redis driver needs the `redis` package for async requests, which `venom install:async` installs. See [Async](/docs/{{version}}/async).

@@ -8,6 +8,7 @@
     - [Pipelining Commands](#pipelining-commands)
 - [Pub / Sub](#pubsub)
     - [Wildcard Subscriptions](#wildcard-subscriptions)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -164,3 +165,24 @@ Redis.psubscribe(['*'], lambda message, channel: print(channel, message))
 
 Redis.psubscribe(['users.*'], lambda message, channel: print(channel, message))
 ```
+
+<a name="async"></a>
+## Async
+
+`Redis.async_()` gives a connection for `async def` code. Every Redis command is a method you await, and the answers are text, as with the sync facade:
+
+```python
+from venom import Redis
+
+redis = Redis.async_()
+await redis.set('name', 'Ada')
+name = await redis.get('name')
+
+visits = await Redis.connection('cache').async_().incr('visits')
+replies = await redis.pipeline(lambda pipe: [pipe.set('a', 1), pipe.incr('a')])
+```
+
+`command`, `pipeline` and `transaction` work as they do on a sync connection. Subscribing stays on the sync connection, as it blocks while it listens.
+
+> [!NOTE]
+> The async connection runs on `redis.asyncio`, from the `redis` package that `venom install:async` installs. The cache, session and queue Redis drivers use it for their async methods. See [Async](/docs/{{version}}/async).

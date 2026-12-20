@@ -28,6 +28,7 @@
 - [Errors](#errors)
 - [Testing](#testing)
 - [Custom Filesystems](#custom-filesystems)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -778,3 +779,22 @@ Then use the driver in `config/filesystems.py`:
 ```
 
 Override `url`, `temporaryUrl` and `providesTemporaryUrls`, or `getVisibility` and `setVisibility`, when your service supports them. `Storage.set(name, disk)` registers a disk instance you built yourself under a name.
+
+<a name="async"></a>
+## Async
+
+Every disk method that touches storage has an `Async` twin for `async def` code: `putAsync`, `getAsync`, `getStringAsync`, `jsonAsync`, `existsAsync`, `missingAsync`, `sizeAsync`, `lastModifiedAsync`, `checksumAsync`, `putFileAsync`, `putFileAsAsync`, `prependAsync`, `appendAsync`, `deleteAsync`, `copyAsync`, `moveAsync`, `filesAsync`, `allFilesAsync`, `directoriesAsync`, `makeDirectoryAsync`, `deleteDirectoryAsync` and more. They take the same arguments and return the same values:
+
+```python
+from venom import Storage
+
+await Storage.putAsync('reports/q4.txt', report)
+contents = await Storage.getAsync('reports/q4.txt')
+await Storage.disk('s3').putAsync('avatars/1.png', avatar, 'public')
+files = await Storage.disk('s3').filesAsync('avatars')
+```
+
+A `local` disk reads and writes file contents through `aiofiles`. The `s3`, `ftp`, `sftp` and `scoped` disks, and disks of your own, run the sync method on a worker thread, so the event loop keeps serving other requests. `Storage.fake()` gives a local disk, so async code under test works the same way.
+
+> [!NOTE]
+> A local disk needs the `aiofiles` package for async calls, which `venom install:async` installs. Without it, an async call on a local disk raises `AsyncNotInstalled`, naming the package. See [Async](/docs/{{version}}/async).

@@ -49,6 +49,7 @@
     - [Array Driver](#array-driver)
     - [Mailpit and Mailtrap](#mailpit-mailtrap)
 - [Custom Transports](#custom-transports)
+- [Async](#async)
 
 <a name="introduction"></a>
 ## Introduction
@@ -1034,3 +1035,23 @@ Then add a mailer that uses it to `config/mail.py`:
     'key': env('MAILCHIMP_API_KEY'),
 },
 ```
+
+<a name="async"></a>
+## Async
+
+In `async def` code, send with `sendAsync`. The message is built the same way, the same `sending` and `sent` listeners run, and the event loop keeps serving other requests while the message goes out:
+
+```python
+from venom import Mail
+
+await Mail.to(request.user()).sendAsync(OrderShipped(order))
+await Mail.mailer('postmark').to(user).sendAsync(Invoice(order))
+await OrderShipped(order).to(user).sendAsync()
+```
+
+`Mail.sendAsync`, `Mail.rawAsync`, `Mail.htmlAsync` and `Mail.plainAsync` are there too. A mailable that implements `ShouldQueue` is queued, as with `send`. `queue` and `later` are unchanged: pushing a job is quick, and the worker sends it.
+
+The `smtp` transport talks to the server through `aiosmtplib` when it is installed. Every other transport (`ses`, `postmark`, `resend`, `mailgun`, `sendmail`, `log`, failover, round robin and transports of your own) runs its `send` on a worker thread. A custom transport may add `sendAsync(message)` to send natively. `Mail.fake()` records async sends, so the same assertions work.
+
+> [!NOTE]
+> `venom install:async` installs `aiosmtplib`. Without it, SMTP still works from async code, on a worker thread. See [Async](/docs/{{version}}/async).
