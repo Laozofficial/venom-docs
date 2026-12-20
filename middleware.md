@@ -50,6 +50,17 @@ class EnsureTokenIsValid(Middleware):
         return next(request)
 ```
 
+```python async
+from venom import Middleware, ctx, public
+
+
+class EnsureTokenIsValid(Middleware):
+    @public
+    async def handle(this, request: ctx.Request, next):
+        """Run before the request reaches the route. Return await next(request) to continue."""
+        return await next(request)
+```
+
 In this middleware, we will only allow access to the route if the supplied `token` input matches a specified value. Otherwise, we will redirect the users back to the `/home` URI:
 
 ```python
@@ -140,6 +151,24 @@ class AddResponseTime(Middleware):
         return response
 ```
 
+```python async
+import time
+
+from venom import Middleware, ctx, public
+
+
+class AddResponseTime(Middleware):
+    """Adds an X-Response-Time header saying how long the app took to answer."""
+
+    @public
+    async def handle(this, request: ctx.Request, next):
+        started = time.perf_counter()
+        response = await next(request)
+        elapsed = (time.perf_counter() - started) * 1000
+        response.headers['X-Response-Time'] = f'{elapsed:.1f}ms'
+        return response
+```
+
 <a name="handing-data-to-the-action"></a>
 ### Handing Data to the Action
 
@@ -156,6 +185,19 @@ class ResolveTeam(Middleware):
         team = Team.where('domain', request.header('host')).firstOrFail()
         context().set('team', team)
         return next(request)
+```
+
+```python async
+from venom import Middleware, context, public
+from app.Models import Team
+
+
+class ResolveTeam(Middleware):
+    @public
+    async def handle(this, request, next):
+        team = await Team.where('domain', request.header('host')).firstOrFailAsync()
+        context().set('team', team)
+        return await next(request)
 ```
 
 ```python

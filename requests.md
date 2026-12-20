@@ -230,6 +230,15 @@ def posts(request: ctx.Request):
     return view('posts.index', {'posts': posts})
 ```
 
+```python async
+@Route.get('/posts')
+async def posts(request: ctx.Request):
+    posts = await Post.latest().getAsync()
+    if request.expectsJson():
+        return posts
+    return view('posts.index', {'posts': posts})
+```
+
 <a name="input"></a>
 ## Input
 
@@ -607,6 +616,18 @@ def updateAvatar(this, request: ctx.Request):
     return back().with_('status', 'Avatar updated.')
 ```
 
+```python async
+from venom import Storage
+
+
+@public
+async def updateAvatar(this, request: ctx.Request):
+    await request.validateAsync({'avatar': 'required|image|max:2048'})
+    path = await Storage.disk('public').putFileAsync('avatars', request.file('avatar'))
+    await request.user().updateAsync({'avatar_path': path})
+    return back().with_('status', 'Avatar updated.')
+```
+
 <a name="the-session-and-the-user"></a>
 ## The Session and the User
 
@@ -627,6 +648,13 @@ And it validates itself, returning only the validated fields; see [validation](/
 
 ```python
 validated = request.validate({
+    'title': 'required|string|max:255',
+    'body': 'required',
+})
+```
+
+```python async
+validated = await request.validateAsync({
     'title': 'required|string|max:255',
     'body': 'required',
 })

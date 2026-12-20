@@ -232,6 +232,18 @@ class SendShipmentNotification:
         Mail.to(event.order.user).send(OrderShippedMail(event.order))
 ```
 
+```python async
+from venom import Mail, public
+from app.Events import OrderShipped
+from app.Mail import OrderShippedMail
+
+
+class SendShipmentNotification:
+    @public
+    async def handle(this, event: OrderShipped):
+        await Mail.to(event.order.user).sendAsync(OrderShippedMail(event.order))
+```
+
 A new listener instance is created for every event it handles. Whatever `handle` returns is collected by the dispatcher and returned from `dispatch`, which is useful with [`Event.until`](#halting-dispatch).
 
 <a name="stopping-the-propagation-of-an-event"></a>
@@ -353,6 +365,23 @@ class OrderShipmentController(Controller):
         return redirect().route('orders')
 ```
 
+```python async
+from venom import Controller, ctx
+from app.Events import OrderShipped
+from app.Models import Order
+
+
+class OrderShipmentController(Controller):
+    async def store(this, request: ctx.Request):
+        order = await Order.findOrFailAsync(request.input('order_id'))
+
+        # Order shipment logic...
+
+        await OrderShipped.dispatchAsync(order)
+
+        return redirect().route('orders')
+```
+
 `Event.dispatch` and the `event()` helper do the same with an event you built yourself:
 
 ```python
@@ -360,6 +389,14 @@ from venom import Event, event
 
 Event.dispatch(OrderShipped(order))
 event(OrderShipped(order))
+```
+
+```python async
+from venom import Event
+from venom.events import eventAsync
+
+await Event.dispatchAsync(OrderShipped(order))
+await eventAsync(OrderShipped(order))
 ```
 
 Every form returns the list of the listeners' return values, in the order the listeners ran.
@@ -371,6 +408,13 @@ Every form returns the list of the listeners' return values, in the order the li
 
 ```python
 reason = Event.until(PaymentRequested(order))
+
+if reason is not None:
+    abort(422, reason)
+```
+
+```python async
+reason = await Event.untilAsync(PaymentRequested(order))
 
 if reason is not None:
     abort(422, reason)
@@ -393,6 +437,10 @@ On the facade, the condition comes before the event:
 
 ```python
 Event.dispatchIf(order.isPaid(), OrderShipped(order))
+```
+
+```python async
+await Event.dispatchIfAsync(order.isPaid(), OrderShipped(order))
 ```
 
 Both return `None` when the event was not dispatched.

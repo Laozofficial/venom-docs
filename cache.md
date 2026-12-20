@@ -29,6 +29,12 @@ from venom import Cache
 value = Cache.remember('users:count', 600, lambda: User.query().count())
 ```
 
+```python async
+from venom import Cache
+
+value = await Cache.rememberAsync('users:count', 600, lambda: User.query().count())
+```
+
 <a name="configuration"></a>
 ## Configuration
 
@@ -161,6 +167,12 @@ value = Cache.store('file').get('foo')
 Cache.store('redis').put('bar', 'baz', 600)
 ```
 
+```python async
+value = await Cache.store('file').getAsync('foo')
+
+await Cache.store('redis').putAsync('bar', 'baz', 600)
+```
+
 `Cache.build` creates a store from a dict of options, for one that is not in the configuration:
 
 ```python
@@ -180,6 +192,12 @@ value = Cache.get('key')
 value = Cache.get('key', 'default')
 
 value = Cache.get('key', lambda: DB.table('settings').value('theme'))
+```
+
+```python async
+value = await Cache.getAsync('key')
+
+value = await Cache.getAsync('key', 'default')
 ```
 
 Given a list of keys, `get` (or `many`) returns a dict:
@@ -219,6 +237,10 @@ Often you want to fetch an item, or compute and store it when it is missing. `re
 users = Cache.remember('users', 600, lambda: DB.table('users').get())
 ```
 
+```python async
+users = await Cache.rememberAsync('users', 600, lambda: DB.table('users').get())
+```
+
 `rememberForever` stores the value without an expiry. `sear` is a synonym:
 
 ```python
@@ -250,6 +272,17 @@ Cache.put('key', 'value', 10)
 Cache.put('key', 'value', dt.timedelta(minutes=10))
 
 Cache.put('key', 'value', now().addMinutes(10))
+```
+
+```python async
+import datetime as dt
+from venom import now
+
+await Cache.putAsync('key', 'value', 10)
+
+await Cache.putAsync('key', 'value', dt.timedelta(minutes=10))
+
+await Cache.putAsync('key', 'value', now().addMinutes(10))
 ```
 
 > [!WARNING]
@@ -378,6 +411,17 @@ if lock.get():
     lock.release()
 ```
 
+```python async
+from venom import Cache
+
+lock = Cache.lock('foo', 10)
+
+if await lock.getAsync():
+    # Lock acquired for 10 seconds...
+
+    await lock.releaseAsync()
+```
+
 The second argument is how many seconds the lock lasts at most, in case the holder dies without releasing it. `0` means it lasts until released.
 
 `get` also takes a function. It is run when the lock was acquired, and the lock is released when it returns:
@@ -404,6 +448,22 @@ finally:
     lock.release()
 ```
 
+```python async
+from venom.cache import LockTimeoutException
+
+lock = Cache.lock('foo', 10)
+
+try:
+    await lock.blockAsync(5)
+
+    # Lock acquired after waiting a maximum of 5 seconds...
+except LockTimeoutException:
+    # Unable to acquire lock...
+    ...
+finally:
+    await lock.releaseAsync()
+```
+
 `block` takes a function too, run while the lock is held:
 
 ```python
@@ -416,6 +476,11 @@ A lock is also a context manager. It is released when the block ends, and raises
 
 ```python
 with Cache.lock('reports', 60):
+    buildReport()
+```
+
+```python async
+async with Cache.lock('reports', 60):
     buildReport()
 ```
 

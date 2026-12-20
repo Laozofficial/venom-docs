@@ -363,16 +363,28 @@ Venom's authentication regenerates the session ID when a user logs in; however, 
 session.regenerate()
 ```
 
+```python async
+await session.regenerateAsync()
+```
+
 Pass `True` to also delete the old session from the store:
 
 ```python
 session.regenerate(True)
 ```
 
+```python async
+await session.regenerateAsync(True)
+```
+
 If you need to regenerate the session ID and remove all data from the session in a single statement, you may use the `invalidate` method:
 
 ```python
 session.invalidate()
+```
+
+```python async
+await session.invalidateAsync()
 ```
 
 The [CSRF token](/docs/{{version}}/csrf) belongs to the session. To issue a new one, call `regenerateToken`:

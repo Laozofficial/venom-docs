@@ -33,6 +33,9 @@ Async lets a request wait without holding a thread. An action written with `asyn
 
 Async is opt-in, route by route. Nothing changes for code you have already written: a `def` controller keeps running on a worker thread exactly as before, and sync and async code mix freely in one application, even in one request.
 
+> [!TIP]
+> Across the documentation, code that waits on something (a query, a cache read, an HTTP call, a mail send, a dispatched job) has an **Async** tab at the top of its code card, showing the same code with `await`. Choose it once and every page shows the async version.
+
 <a name="when-to-use-async"></a>
 ### When to Use Async
 

@@ -109,6 +109,19 @@ def store(this, request: ctx.Request):
     return redirect('/posts')
 ```
 
+```python async
+@public
+async def store(this, request: ctx.Request):
+    validated = await request.validateAsync({
+        'title': 'required|max:255',
+        'body': 'required',
+    })
+
+    # The blog post is valid...
+
+    return redirect('/posts')
+```
+
 As you can see, the validation rules are passed into the `validate` method. Don't worry, all available validation rules are [documented](#available-validation-rules). Again, if the validation fails, the proper response will automatically be generated. If the validation passes, our controller will continue executing normally.
 
 `validate` returns only the fields that had rules, so you can hand the result straight to a model:
@@ -120,10 +133,24 @@ post = Post.create(request.validate({
 }))
 ```
 
+```python async
+post = await Post.createAsync(await request.validateAsync({
+    'title': 'required|string|max:120',
+    'body': 'required|string|min:10',
+}))
+```
+
 Alternatively, validation rules may be specified as lists of rules instead of a single `|` delimited string:
 
 ```python
 validated = request.validate({
+    'title': ['required', 'unique:posts', 'max:255'],
+    'body': ['required'],
+})
+```
+
+```python async
+validated = await request.validateAsync({
     'title': ['required', 'unique:posts', 'max:255'],
     'body': ['required'],
 })
@@ -594,6 +621,13 @@ raise ValidationException.withMessages({
 
 ```python
 request.validateWithBag('login', {
+    'email': 'required|email',
+    'password': 'required',
+})
+```
+
+```python async
+await request.validateWithBagAsync('login', {
     'email': 'required|email',
     'password': 'required',
 })

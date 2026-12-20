@@ -43,6 +43,12 @@ from venom import Http
 response = Http.get('http://example.com')
 ```
 
+```python async
+from venom import Http
+
+response = await Http.getAsync('http://example.com')
+```
+
 The `get` method returns an instance of `venom.http.client.Response`, which provides a variety of methods that may be used to inspect the response. The [next section](#the-response-object) lists them.
 
 Every option method (`withHeaders`, `withToken`, `timeout` and the rest) may be called directly on the `Http` facade. Each call starts a fresh pending request, so the options you chain apply only to the request that chain sends:
@@ -156,6 +162,13 @@ Of course, it is common when making `POST`, `PUT` and `PATCH` requests to send a
 
 ```python
 response = Http.post('http://example.com/users', {
+    'name': 'Steve',
+    'role': 'Network Administrator',
+})
+```
+
+```python async
+response = await Http.postAsync('http://example.com/users', {
     'name': 'Steve',
     'role': 'Network Administrator',
 })
@@ -338,6 +351,10 @@ If you would like the HTTP client to automatically retry the request if a client
 response = Http.retry(3, 100).post(...)
 ```
 
+```python async
+response = await Http.retry(3, 100).postAsync(...)
+```
+
 A request is retried when the server answers with a status of 400 or above, and when the server cannot be reached (a `ConnectionException`).
 
 If you would like to manually calculate the number of milliseconds to sleep between attempts, you may pass a function as the second argument to the `retry` method. It receives the attempt number and the exception:
@@ -451,6 +468,10 @@ The `throw` method returns the response instance if no error occurred, allowing 
 return Http.post(...).throw().json()
 ```
 
+```python async
+return (await Http.postAsync(...)).throw().json()
+```
+
 If you would like to perform some additional logic before the exception is raised, you may pass a function to the `throw` method. The exception will be raised automatically after the function is invoked, so you do not need to re-raise the exception from within it:
 
 ```python
@@ -478,6 +499,15 @@ from venom.http.client import ConnectionException
 
 try:
     response = Http.timeout(5).get('https://api.example.com/rates')
+except ConnectionException:
+    response = None
+```
+
+```python async
+from venom.http.client import ConnectionException
+
+try:
+    response = await Http.timeout(5).getAsync('https://api.example.com/rates')
 except ConnectionException:
     response = None
 ```
@@ -622,6 +652,18 @@ Thankfully, you may accomplish this using the `pool` method. The `pool` method a
 from venom import Http
 
 responses = Http.pool(lambda pool: [
+    pool.get('http://localhost/first'),
+    pool.get('http://localhost/second'),
+    pool.get('http://localhost/third'),
+])
+
+return responses[0].ok() and responses[1].ok() and responses[2].ok()
+```
+
+```python async
+from venom import Http
+
+responses = await Http.poolAsync(lambda pool: [
     pool.get('http://localhost/first'),
     pool.get('http://localhost/second'),
     pool.get('http://localhost/third'),

@@ -123,6 +123,12 @@ from app.Notifications import InvoicePaid
 user.notify(InvoicePaid(invoice))
 ```
 
+```python async
+from app.Notifications import InvoicePaid
+
+await user.notifyAsync(InvoicePaid(invoice))
+```
+
 `Notifiable` works on any object, not only models. The mail channel only needs an `email` attribute, and the database channel a key.
 
 <a name="using-the-notification-facade"></a>
@@ -136,12 +142,24 @@ from venom import Notification
 Notification.send(users, InvoicePaid(invoice))
 ```
 
+```python async
+from venom import Notification
+
+await Notification.sendAsync(users, InvoicePaid(invoice))
+```
+
 `Notification.sendNow` sends at once even when the notification is [queued](#queueing-notifications). Its third argument limits the channels:
 
 ```python
 Notification.sendNow(developers, DeploymentCompleted(deployment))
 
 Notification.sendNow(developers, DeploymentCompleted(deployment), ['mail'])
+```
+
+```python async
+await Notification.sendNowAsync(developers, DeploymentCompleted(deployment))
+
+await Notification.sendNowAsync(developers, DeploymentCompleted(deployment), ['mail'])
 ```
 
 > [!NOTE]
@@ -193,6 +211,10 @@ user.notify(InvoicePaid(invoice))
 
 ```python
 user.notifyNow(InvoicePaid(invoice))
+```
+
+```python async
+await user.notifyNowAsync(InvoicePaid(invoice))
 ```
 
 <a name="delaying-notifications"></a>
@@ -254,6 +276,12 @@ Sometimes you need to notify someone who is not a user of your application. `Not
 from venom import Notification
 
 Notification.route('mail', 'taylor@example.com').notify(InvoicePaid(invoice))
+```
+
+```python async
+from venom import Notification
+
+await Notification.route('mail', 'taylor@example.com').notifyAsync(InvoicePaid(invoice))
 ```
 
 Pass a dict to give the address a name, and chain `route` for more channels:

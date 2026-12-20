@@ -356,6 +356,19 @@ class UserController(Controller):
         return view('user.index', {'users': users})
 ```
 
+```python async
+from venom import Controller, view
+from venomorm import DB
+
+
+class UserController(Controller):
+    async def index(this):
+        """Show a list of all of the application's users."""
+        users = await DB.selectAsync('select * from users where active = ?', [1])
+
+        return view('user.index', {'users': users})
+```
+
 The first argument passed to `select` is the SQL query. The second is a list of values to bind to the query. Typically these are the values of the `where` clause constraints. Binding protects your queries against SQL injection, so never format a value into the SQL string yourself.
 
 `select` always returns a list. Each row in the list is a plain `dict` with the selected columns as its keys:
@@ -383,6 +396,16 @@ if user is None:
     abort(404)
 ```
 
+```python async
+from venom import abort
+from venomorm import DB
+
+user = await DB.selectOneAsync('select * from users where id = ?', [7])
+
+if user is None:
+    abort(404)
+```
+
 <a name="selecting-scalar-values"></a>
 ### Selecting Scalar Values
 
@@ -394,6 +417,14 @@ burgers = DB.scalar("select count(case when food = 'burger' then 1 end) as burge
 total = DB.scalar('select count(*) from users where active = ?', [1])
 ```
 
+```python async
+from venomorm import DB
+
+burgers = await DB.scalarAsync("select count(case when food = 'burger' then 1 end) as burgers from menu")
+
+total = await DB.scalarAsync('select count(*) from users where active = ?', [1])
+```
+
 <a name="running-an-insert-statement"></a>
 ### Running an Insert Statement
 
@@ -401,6 +432,12 @@ To run an `insert` statement, use the `insert` method. Like `select`, it takes t
 
 ```python
 DB.insert('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
+```
+
+```python async
+from venomorm import DB
+
+await DB.insertAsync('insert into users (name, email) values (?, ?)', ['Ada', 'ada@example.com'])
 ```
 
 When you need the auto-incrementing id of the row you inserted, use `insertGetId`:
@@ -427,6 +464,12 @@ The `update` method updates existing rows. It returns the number of rows the sta
 affected = DB.update('update users set votes = 100 where name = ?', ['Anita'])
 ```
 
+```python async
+from venomorm import DB
+
+affected = await DB.updateAsync('update users set votes = 100 where name = ?', ['Anita'])
+```
+
 <a name="running-a-delete-statement"></a>
 ### Running a Delete Statement
 
@@ -434,6 +477,12 @@ The `delete` method deletes rows. Like `update`, it returns the number of rows a
 
 ```python
 deleted = DB.delete('delete from sessions where last_activity < ?', [cutoff])
+```
+
+```python async
+from venomorm import DB
+
+deleted = await DB.deleteAsync('delete from sessions where last_activity < ?', [cutoff])
 ```
 
 <a name="running-a-general-statement"></a>
@@ -507,10 +556,26 @@ with DB.transaction():
     DB.delete('delete from posts where user_id = ?', [1])
 ```
 
+```python async
+from venomorm import DB
+
+async with DB.transactionAsync():
+    await DB.updateAsync('update users set votes = votes + 1 where id = ?', [1])
+    await DB.deleteAsync('delete from posts where user_id = ?', [1])
+```
+
 You may also pass a callable, as in Laravel. The callback runs inside the transaction, and `transaction` returns whatever the callback returns:
 
 ```python
 orderId = DB.transaction(lambda: DB.insertGetId('insert into orders (total) values (?)', [4500]))
+```
+
+```python async
+from venomorm import DB
+
+orderId = await DB.transactionAsync(
+    lambda connection: connection.insertGetIdAsync('insert into orders (total) values (?)', [4500])
+)
 ```
 
 > [!NOTE]
@@ -536,6 +601,20 @@ try:
     DB.commit()
 except Exception:
     DB.rollBack()
+    raise
+```
+
+```python async
+from venomorm import DB
+
+await DB.beginTransactionAsync()
+
+try:
+    await DB.insertAsync('insert into ledger (account_id, amount) values (?, ?)', [1, -5000])
+    await DB.insertAsync('insert into ledger (account_id, amount) values (?, ?)', [2, 5000])
+    await DB.commitAsync()
+except Exception:
+    await DB.rollBackAsync()
     raise
 ```
 
@@ -572,6 +651,17 @@ from venomorm import DB
 
 with DB.transaction():
     order = Order.create({'total': 4500})
+
+    DB.afterCommit(lambda: sendReceipt(order))
+
+# The receipt is sent here, after the commit
+```
+
+```python async
+from venomorm import DB
+
+async with DB.transactionAsync():
+    order = await Order.createAsync({'total': 4500})
 
     DB.afterCommit(lambda: sendReceipt(order))
 

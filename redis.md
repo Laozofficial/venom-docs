@@ -65,6 +65,20 @@ class UserController(Controller):
         })
 ```
 
+```python async
+from venom import Redis, public, view
+from app.Http.Controllers.Controller import Controller
+
+
+class UserController(Controller):
+    @public
+    async def show(this, id):
+        """Show the given user's profile."""
+        return view('user.profile', {
+            'user': await Redis.async_().get(f'user:profile:{id}'),
+        })
+```
+
 Every command works this way, in any letter case:
 
 ```python
@@ -75,6 +89,18 @@ names = Redis.lrange('names', 5, 10)
 Redis.hset('user:1', 'email', 'taylor@example.com')
 
 Redis.expire('name', 60)
+```
+
+```python async
+redis = Redis.async_()
+
+await redis.set('name', 'Taylor')
+
+names = await redis.lrange('names', 5, 10)
+
+await redis.hset('user:1', 'email', 'taylor@example.com')
+
+await redis.expire('name', 60)
 ```
 
 Text comes back as a Python `str`, numbers as `int`, a missing key as `None`, and a list reply as a list.
@@ -108,6 +134,13 @@ The `transaction` method wraps Redis's `MULTI` and `EXEC`. Your function receive
 
 ```python
 visits, votes = Redis.transaction(lambda redis: [
+    redis.incr('user_visits', 1),
+    redis.incr('total_visits', 1),
+])
+```
+
+```python async
+visits, votes = await Redis.async_().transaction(lambda redis: [
     redis.incr('user_visits', 1),
     redis.incr('total_visits', 1),
 ])

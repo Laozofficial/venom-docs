@@ -65,6 +65,13 @@ from app.Mail import OrderShipped
 Mail.to(request.user()).send(OrderShipped(order))
 ```
 
+```python async
+from venom import Mail
+from app.Mail import OrderShipped
+
+await Mail.to(request.user()).sendAsync(OrderShipped(order))
+```
+
 <a name="configuration"></a>
 ### Configuration
 
@@ -678,6 +685,23 @@ class OrderShipmentController(Controller):
         return redirect('/orders')
 ```
 
+```python async
+from venom import Controller, Mail, ctx, redirect
+from app.Mail import OrderShipped
+from app.Models import Order
+
+
+class OrderShipmentController(Controller):
+    async def store(this, request: ctx.Request):
+        order = await Order.findOrFailAsync(request.input('order_id'))
+
+        # Ship the order...
+
+        await Mail.to(request.user()).sendAsync(OrderShipped(order))
+
+        return redirect('/orders')
+```
+
 You are not limited to "to" recipients. Chain `cc` and `bcc` as well:
 
 ```python
@@ -703,6 +727,10 @@ for recipient in ['taylor@example.com', 'dries@example.com']:
 
 ```python
 Mail.mailer('postmark').to(request.user()).send(OrderShipped(order))
+```
+
+```python async
+await Mail.mailer('postmark').to(request.user()).sendAsync(OrderShipped(order))
 ```
 
 <a name="queueing-mail"></a>
@@ -757,6 +785,10 @@ class OrderShipped(Mailable, ShouldQueue):
 Mail.to(user).sendNow(OrderShipped(order))
 ```
 
+```python async
+await Mail.to(user).sendNowAsync(OrderShipped(order))
+```
+
 <a name="sending-without-a-mailable"></a>
 ### Sending Without a Mailable
 
@@ -764,6 +796,10 @@ For a quick message that doesn't deserve a class, `Mail.send` also takes a view,
 
 ```python
 Mail.send('mail.welcome', {'user': user}, lambda message: message.to(user.email).subject('Welcome!'))
+```
+
+```python async
+await Mail.sendAsync('mail.welcome', {'user': user}, lambda message: message.to(user.email).subject('Welcome!'))
 ```
 
 The view may be a list of an HTML and a text view, `['mail.welcome', 'mail.welcome-text']`, or a dict with `html`, `text`, `raw` or `markdown` keys.
@@ -774,6 +810,12 @@ The view may be a list of an HTML and a text view, `['mail.welcome', 'mail.welco
 Mail.raw('The nightly export finished.', lambda message: message.to('ops@example.com').subject('Export done'))
 
 Mail.html('<p>Hello!</p>', lambda message: message.to('ada@example.com').subject('Hi'))
+```
+
+```python async
+await Mail.rawAsync('The nightly export finished.', lambda message: message.to('ops@example.com').subject('Export done'))
+
+await Mail.htmlAsync('<p>Hello!</p>', lambda message: message.to('ada@example.com').subject('Hi'))
 ```
 
 `Mail.plain(view, data, callback)` renders a view as the text body only.
