@@ -7,6 +7,7 @@
 - [venom-console](#venom-console)
 - [venom-validator](#venom-validator)
 - [venom-ai](#venom-ai)
+- [venom-upgrade](#venom-upgrade)
 
 <a name="introduction"></a>
 ## Introduction
@@ -484,3 +485,34 @@ The first release.
 - [Claude and OpenAI drivers](/docs/{{version}}/ai#providers), retries, and failover to another provider.
 - [`Ai.fake()`](/docs/{{version}}/ai#testing) for tests, and `Ai.preventStrayRequests()`.
 - `venom ai:install`, `venom make:agent`, `venom make:tool`, and `agent.queue()`.
+
+<a name="venom-upgrade"></a>
+## venom-upgrade
+
+Moves an application to a newer Venom release in one run, on your machine or as a pull request.
+See [upgrading automatically](/docs/{{version}}/upgrade#upgrading-automatically).
+
+```shell
+pip install "venom-upgrade>=0.0.1,<0.1"
+```
+
+<a name="venom-upgrade-0-0-1"></a>
+### venom-upgrade 0.0.1
+
+Released December 21, 2026.
+
+- **`venom upgrade`.** One command raises the Venom packages a project asks for, rewrites code and
+  templates for the changes releases made, and keeps the files `venom new` wrote in step with today's
+  skeleton, merging your edits with Venom's. `--dry-run` shows the change without making it.
+- **Checks.** After every run: every Python file still compiles, `pyproject.toml` is valid, and no
+  merge conflict was left behind. `--test` also runs your tests.
+- **Venom 0.0.23 async.** Code written for 0.0.21 and 0.0.22 is moved to one name per method:
+  `await User.findAsync(1)` becomes `await User.find(1)`, `dispatchAsync` becomes `dispatch`, and
+  `runAsync(Order.countAsync())` becomes `runAsync(lambda: Order.count())`. An `...Async` method your
+  application defines itself is listed in the report for you to rename.
+- **Pull requests.** `venom-upgrade --repository=owner/name` clones a GitHub repository, upgrades it
+  and opens the pull request, with the report as its description.
+- **Without installing.** Upload a project as a zip at [venom.twelveai.app/upgrade](https://venom.twelveai.app/upgrade)
+  and download it upgraded.
+- **Rules.** `Rule` and `PythonSource` for writing the rule that carries applications across a
+  breaking change.
