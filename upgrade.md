@@ -29,7 +29,7 @@ depended on the old behaviour, so an application can be carried across it.
 Install the package in your project's virtual environment, look at what would change, then change it:
 
 ```shell
-pip install venom-upgrade
+pip install "venom-upgrade>=0.0.1,<0.1"
 venom upgrade --dry-run
 venom upgrade
 ```
@@ -79,11 +79,11 @@ and a file you deleted is never brought back. Your `.env` is never read or chang
 The command prints every file it changed and why, then the checks it ran:
 
 ```text
-Shop: 0.0.4 -> Venom 0.0.19
+Shop: 0.0.4 -> Venom 0.0.23
 
 Venom packages are updated to the newest release
   changed  pyproject.toml
-           venom-framework>=0.0.4,<0.1 is now venom-framework>=0.0.19,<0.1
+           venom-framework>=0.0.4,<0.1 is now venom-framework>=0.0.23,<0.1
 
 Templates are named .fang.html [breaking change]
   renamed  resources/views/about.fang.php -> resources/views/about.fang.html
@@ -105,7 +105,7 @@ yourself. The command exits with `1` when a check fails, so it can stop a script
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Show what would change. Nothing is written. |
-| `--to=0.0.19` | Stop at an earlier framework release. |
+| `--to=0.0.22` | Stop at an earlier framework release. |
 | `--only=dependencies` | Run only some kinds, or single rules by id, separated by commas. |
 | `--skip=standards` | Leave out some kinds, or single rules by id. |
 | `--diff` | Print the change to every file. |
@@ -118,13 +118,14 @@ yourself. The command exits with `1` when a check fails, so it can stop a script
 <a name="as-a-pull-request"></a>
 ### As a Pull Request
 
-To get the upgrade as a pull request on GitHub, connect the repository at
-[venom.twelveai.app/upgrade](https://venom.twelveai.app/upgrade). Venom pushes one branch,
-`venom-upgrade/<release>`, and opens a pull request whose description is the report, with a checklist
-of anything left for a person. Your own tests run on it in your CI before you merge. Your code is read
-and edited as text; it is never run on Venom's servers.
+You can also upgrade without installing anything: upload your project as a zip at
+[venom.twelveai.app/upgrade](https://venom.twelveai.app/upgrade) and download the upgraded project with
+its report. Your code is read and edited as text; it is never run on Venom's servers, and the upload is
+deleted after 24 hours.
 
-The same from your own machine or CI, with a token that may write to the repository:
+To get the upgrade as a pull request on GitHub, run it from your own machine or CI with a token that
+may write to the repository. It pushes one branch, `venom-upgrade/<release>`, and opens a pull request
+whose description is the report, with a checklist of anything left for a person:
 
 ```shell
 GITHUB_TOKEN=... venom-upgrade --repository=acme/shop
