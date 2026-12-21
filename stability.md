@@ -25,10 +25,9 @@ the contract Venom 1.0 will keep: from 1.0 on, nothing listed here breaks until 
 <a name="the-road-to-1-0"></a>
 ## The Road to 1.0
 
-Venom is below 1.0 today. The plan to get there, its five phases and the gates that close each one,
-is on the [Road to 1.0](https://venom.twelveai.app/roadmap) page, which is kept up to date as each
-phase moves on. In short, 1.0 ships when the public API below has gone six weeks without a breaking
-change while real apps run on it in production.
+Venom is below 1.0 today. 1.0 ships when the public API below has gone six weeks without a breaking
+change while real apps run on it in production, and after a security review of sessions, CSRF,
+cookies, uploads, raw SQL and the auth drivers.
 
 <a name="what-counts-as-the-public-api"></a>
 ## What Counts as the Public API

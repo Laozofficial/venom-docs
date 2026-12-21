@@ -83,7 +83,7 @@ guide, and moving to 0.1 is a deliberate step.
 
 The next release with a breaking change ships as 0.1.0. Which names count as the public API, and
 how a name is deprecated before it goes, is on the [API Stability](/docs/{{version}}/stability)
-page, and the plan for 1.0 is on the [Road to 1.0](https://venom.twelveai.app/roadmap) page.
+page.
 
 <a name="after-1-0"></a>
 ### After 1.0
@@ -244,7 +244,7 @@ the line the app was made with.
 ## Venom 0.0.25
 
 Venom 0.0.25 was released on December 21, 2026. It is the first release on the
-[road to 1.0](https://venom.twelveai.app/roadmap), and it adds how a public name leaves Venom from now
+road to 1.0, and it adds how a public name leaves Venom from now
 on: deprecated first, removed later. A name that is going away keeps working for at least one minor
 release, and every call to it warns with a `VenomDeprecationWarning` that says what to use instead:
 
