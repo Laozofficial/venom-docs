@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.25](#venom-0-0-25)
 - [Venom 0.0.24](#venom-0-0-24)
 - [Venom 0.0.23](#venom-0-0-23)
     - [Upgrading to 0.0.23](#upgrading-to-0-0-23)
@@ -238,6 +239,27 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-25"></a>
+## Venom 0.0.25
+
+Venom 0.0.25 was released on December 21, 2026. It is the first release on the
+[road to 1.0](https://venom.twelveai.app/roadmap), and it adds how a public name leaves Venom from now
+on: deprecated first, removed later. A name that is going away keeps working for at least one minor
+release, and every call to it warns with a `VenomDeprecationWarning` that says what to use instead:
+
+```text
+slugify() is deprecated since Blog 2.1.0 and will be removed in 3.0.0. Use Str.slug() instead.
+```
+
+- **Deprecation helpers.** `venom.support.deprecation` has `@deprecated` for functions, methods,
+  coroutines and classes, `deprecatedAlias` for a renamed name, and `warnDeprecated` for an option or
+  argument. Packages built on Venom can use them too.
+- **The public API, written down.** The new [API Stability](/docs/{{version}}/stability) page says which
+  names are public, lists every one of them, and explains how to make deprecation warnings fail your
+  tests before an upgrade.
+
+Nothing changes for your app: 0.0.25 only adds, so upgrading from 0.0.24 is safe.
 
 <a name="venom-0-0-24"></a>
 ## Venom 0.0.24
