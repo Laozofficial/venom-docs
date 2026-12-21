@@ -82,8 +82,8 @@ Each deprecation is listed in the release notes of the release that made it, and
 rule that rewrites the old name the same day.
 
 > [!NOTE]
-> The deprecation helpers below arrive in venom-framework 0.0.25. Until then no Venom name is deprecated,
-> because none has been removed with a warning yet: the 0.0 line changed names in place.
+> The deprecation helpers below arrived in venom-framework 0.0.25. No Venom name is deprecated yet: before
+> 0.0.25, the 0.0 line changed names in place.
 
 <a name="seeing-deprecation-warnings"></a>
 ### Seeing Deprecation Warnings
