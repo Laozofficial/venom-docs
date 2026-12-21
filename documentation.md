@@ -2,6 +2,7 @@
     - [Release Notes](/docs/{{version}}/releases)
     - [Package Releases](/docs/{{version}}/package-releases)
     - [Upgrade Guide](/docs/{{version}}/upgrade)
+    - [API Stability](/docs/{{version}}/stability)
     - [Contribution Guide](/docs/{{version}}/contributions)
 - ## Getting Started
     - [Installation](/docs/{{version}}/installation)

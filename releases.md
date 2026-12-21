@@ -80,6 +80,10 @@ While Venom is below 1.0, the second number is the one that breaks things:
 So a Venom 0.0.x application can always take the newest 0.0.x release without reading an upgrade
 guide, and moving to 0.1 is a deliberate step.
 
+The next release with a breaking change ships as 0.1.0. Which names count as the public API, and
+how a name is deprecated before it goes, is on the [API Stability](/docs/{{version}}/stability)
+page, and the plan for 1.0 is on the [Road to 1.0](https://venom.twelveai.app/roadmap) page.
+
 <a name="after-1-0"></a>
 ### After 1.0
 
