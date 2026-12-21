@@ -496,6 +496,14 @@ See [upgrading automatically](/docs/{{version}}/upgrade#upgrading-automatically)
 pip install "venom-upgrade>=0.0.1,<0.1"
 ```
 
+<a name="venom-upgrade-0-0-2"></a>
+### venom-upgrade 0.0.2
+
+Released December 21, 2026.
+
+- Knows [Venom 0.0.24](/docs/{{version}}/releases#venom-0-0-24), so `venom upgrade --offline` raises
+  an application to it. Without `--offline` the newest releases come from PyPI, as before.
+
 <a name="venom-upgrade-0-0-1"></a>
 ### venom-upgrade 0.0.1
 
