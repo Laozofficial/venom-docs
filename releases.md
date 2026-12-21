@@ -9,6 +9,7 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.24](#venom-0-0-24)
 - [Venom 0.0.23](#venom-0-0-23)
     - [Upgrading to 0.0.23](#upgrading-to-0-0-23)
 - [Venom 0.0.22](#venom-0-0-22)
@@ -233,6 +234,32 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-24"></a>
+## Venom 0.0.24
+
+Venom 0.0.24 was released on December 21, 2026. A forgotten `await` now shows in your editor while
+you type. Installing Venom registers the `check:async` check with [flake8](https://flake8.pycqa.org)
+as `VEN001`, so editors that run flake8 (the VS Code Flake8 extension, PyCharm, Neovim) underline the
+call on the line where you wrote it:
+
+```
+app/Http/Controllers/ReportController.py:14:16: VEN001 User.find() is not awaited
+```
+
+- **Nothing to configure.** Install flake8 in your project's virtual environment and the check runs.
+  If your flake8 configuration lists its codes with `select`, add `extend-select = VEN`. See
+  [missing awaits in your editor](/docs/{{version}}/async#missing-awaits-in-your-editor).
+- **The same rules as `venom check:async`.** Names that plain Python objects also have, such as `get`
+  or `count`, are only reported on a class, a facade or a query, so `data.get("key")` is left alone.
+
+Ruff does not load plugins; a project that lints only with Ruff keeps `venom check:async` in CI.
+
+Nothing changes in your application, and no other package needs a new release:
+
+```shell
+pip install -U "venom-framework>=0.0.24,<0.1"
+```
 
 <a name="venom-0-0-23"></a>
 ## Venom 0.0.23

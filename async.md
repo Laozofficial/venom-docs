@@ -5,6 +5,7 @@
 - [Awaiting Calls](#awaiting-calls)
     - [Forgetting an Await](#forgetting-an-await)
     - [Finding Missing Awaits](#finding-missing-awaits)
+    - [Missing Awaits in Your Editor](#missing-awaits-in-your-editor)
 - [Installation](#installation)
     - [What install:async Changes](#what-install-async-changes)
     - [The Configuration File](#the-configuration-file)
@@ -132,6 +133,29 @@ app/Http/Controllers/ReportController.py:21  Cache.put() is not awaited
 ```
 
 It reads `app` and `routes` by default; name other folders or files to read those instead. It exits with `1` when it finds a missing await, so it fits in CI next to your tests. Names that plain Python objects also have, such as `get` or `count`, are only reported when they are called on a class, a facade or a query (`Cache.get(...)`, `User.where(...).count()`), so `data.get('key')` on a dict is left alone.
+
+<a name="missing-awaits-in-your-editor"></a>
+### Missing Awaits in Your Editor
+
+The same check runs in your editor as you type, through [flake8](https://flake8.pycqa.org). Installing Venom 0.0.24 or later registers it with flake8 as `VEN001`, so there is nothing to configure: install flake8 in your project's virtual environment, and editors that run it underline a missing await on the line where you wrote it.
+
+```shell
+pip install flake8
+flake8 app routes
+```
+
+```
+app/Http/Controllers/ReportController.py:14:16: VEN001 User.find() is not awaited
+```
+
+In VS Code, install the Flake8 extension and select your project's interpreter. PyCharm and Neovim run flake8 through their usual linter settings. If your flake8 configuration lists the codes it checks with `select`, add Venom's:
+
+```ini
+[flake8]
+extend-select = VEN
+```
+
+Ruff does not load plugins, so a project that lints only with Ruff does not see `VEN001`. Run flake8 with `--select VEN` beside it, or rely on `venom check:async` in CI.
 
 <a name="installation"></a>
 ## Installation
