@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.26](#venom-0-0-26)
+    - [Upgrading to 0.0.26](#upgrading-to-0-0-26)
 - [Venom 0.0.25](#venom-0-0-25)
 - [Venom 0.0.24](#venom-0-0-24)
 - [Venom 0.0.23](#venom-0-0-23)
@@ -239,6 +241,54 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-26"></a>
+## Venom 0.0.26
+
+Venom 0.0.26 was released on December 22, 2026. It is a security release: the fixes from the
+security review on the way to 1.0, across the framework and four of its packages. Every app should
+upgrade.
+
+- **Sessions need an `APP_KEY`.** Without one, session cookies were signed with an empty key, and with
+  the `cookie` session driver a visitor could write their own session, logged-in user included.
+  Sessions now refuse to start without a key; `venom key:generate` writes one.
+- **CSRF.** The check was skipped whenever `APP_ENV` was `testing`, so a server started that way had
+  no CSRF protection. It is now skipped only while a test runner is running. A request with no
+  session fails the check instead of passing it.
+- **Trusted proxies.** `X-Forwarded-For`, `-Host` and `-Proto` are believed only from a
+  [trusted proxy](/docs/{{version}}/requests#configuring-trusted-proxies). Before, any visitor could
+  choose their own `request.ip()`, getting around IP rate limits, or the host in `url().current()`.
+  Loopback and private networks are trusted by default, so apps behind nginx, Caddy or Docker keep
+  working. New: `request.scheme()` and `request.secure()`.
+- **Secure cookies on HTTPS.** Session and XSRF cookies get the Secure flag on HTTPS requests when
+  `secure` is not set in `config/session.py`.
+- **SQL operators** (venom-orm 0.0.13). An operator passed to `where()`, `having()`, `whereColumn()`,
+  the date wheres or a join is checked against the operators the query builder knows. It used to be
+  written into the SQL as given, so `where('price', request.input('op'), 5)` could carry SQL.
+- **Upload paths** (venom-validator 0.0.4). `storeAs()` refuses a file name that would put the file
+  outside its folder, such as `../../app/routes.py` from `getClientOriginalName()`.
+- **Passport** (venom-auth 0.0.6). An authorization code issued for a redirect URI is exchanged only
+  with that same `redirect_uri`.
+
+<a name="upgrading-to-0-0-26"></a>
+### Upgrading to 0.0.26
+
+```shell
+pip install --upgrade "venom-framework>=0.0.26,<0.1"
+```
+
+venom-framework 0.0.26 requires the fixed packages, so this one command brings them all. Then check
+three things:
+
+- **`APP_KEY` is set** in every environment. An app without one now stops at its first session.
+- **Your proxy is trusted.** If the proxy in front of your app connects from a public address, list it
+  in `TRUSTED_PROXIES`; otherwise `request.ip()` returns the proxy's address.
+- **Secure cookies.** Apps made before 0.0.26 have `'secure': env('SESSION_SECURE_COOKIE', False)` in
+  `config/session.py`. Change it to `env('SESSION_SECURE_COOKIE')` to get Secure cookies on HTTPS.
+
+If a query now raises "is not a SQL operator the query builder accepts", the operator was never one
+the builder supports: use one of `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `ilike` or
+the others the [query builder](/docs/{{version}}/queries) lists.
 
 <a name="venom-0-0-25"></a>
 ## Venom 0.0.25
