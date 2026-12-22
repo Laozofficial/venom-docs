@@ -6,6 +6,7 @@
     - [Request Path, Host, and Method](#request-path-and-method)
     - [Request Headers](#request-headers)
     - [Request IP Address](#request-ip-address)
+    - [Configuring Trusted Proxies](#configuring-trusted-proxies)
     - [Content Negotiation](#content-negotiation)
 - [Input](#input)
     - [Retrieving Input](#retrieving-input)
@@ -136,7 +137,7 @@ url = request.url()            # '/posts'
 urlWithQueryString = request.fullUrl()   # '/posts?page=2'
 ```
 
-The scheme and host are returned by `root`. Behind a proxy, the `X-Forwarded-Proto` and `X-Forwarded-Host` headers win:
+The scheme and host are returned by `root`. Behind a [trusted proxy](#configuring-trusted-proxies), the `X-Forwarded-Proto` and `X-Forwarded-Host` headers win. The `secure` method tells you whether the visitor is on HTTPS:
 
 ```python
 request.root()                 # 'https://example.com'
@@ -202,7 +203,25 @@ The `ip` method may be used to retrieve the IP address of the client that made t
 ipAddress = request.ip()
 ```
 
-When the request carries an `X-Forwarded-For` header, as it does behind a load balancer or proxy, the first address in that header is returned.
+Behind a [trusted proxy](#configuring-trusted-proxies), the address comes from the `X-Forwarded-For` header: Venom reads it from the right and returns the first address that is not a trusted proxy. A proxy appends the address it saw, so anything further left was written by the visitor and is not believed.
+
+<a name="configuring-trusted-proxies"></a>
+### Configuring Trusted Proxies
+
+`X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto` are ordinary headers, and anyone can send them. Venom believes them only when the connection comes from a trusted proxy. Otherwise a visitor could pick their own IP address, getting around rate limits, or make `root` and `url().current()` point at another host.
+
+By default, a proxy on the same machine or on a private network is trusted: `127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`. That covers nginx, Caddy, Docker and most load balancers in front of an app. Set `TRUSTED_PROXIES` in your `.env` file, or `trusted_proxies` in `config/app.py`, to change it:
+
+```ini
+# Only these addresses and ranges, instead of the private ones
+TRUSTED_PROXIES=203.0.113.0/24,10.0.0.7
+
+# Every proxy: only when nothing can reach the application except through the proxy
+TRUSTED_PROXIES=*
+
+# No proxy: forwarded headers are always ignored
+TRUSTED_PROXIES=none
+```
 
 <a name="content-negotiation"></a>
 ### Content Negotiation
