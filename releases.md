@@ -260,6 +260,8 @@ bugs on Windows, fixed in this release.
   the framework and the ORM already did, so mypy and Pyright read their type hints.
 - **Starlette.** Venom asks for `starlette>=0.40,<2`, so a future Starlette 2 cannot break your app
   before Venom has been tested with it. The whole test suite passes on Starlette 0.40.
+- **Password confirmation.** The `password.confirm` window no longer ends up to a second early when
+  the password was confirmed late in a second.
 - **`Password`.** `from venom import Password` is the password reset broker, as before and as the
   [docs](/docs/{{version}}/passwords) say. The `Password` validation rule is
   `from venom_validator import Password`; `venom` no longer imports it only to hide it.
