@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.27](#venom-0-0-27)
+    - [Upgrading to 0.0.27](#upgrading-to-0-0-27)
 - [Venom 0.0.26](#venom-0-0-26)
     - [Upgrading to 0.0.26](#upgrading-to-0-0-26)
 - [Venom 0.0.25](#venom-0-0-25)
@@ -241,6 +243,35 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-27"></a>
+## Venom 0.0.27
+
+Venom 0.0.27 was released on December 22, 2026. It gets the framework and its packages ready for 1.0
+on every platform: the tests now run on Linux, Windows and macOS, and running them there found two
+bugs on Windows, fixed in this release.
+
+- **Templates on Windows** (venom-fang 0.0.7). A template saved twice within one tick of the file
+  system's clock kept showing the old version. Fang now looks at the file's size as well as its time.
+- **Time zones on Windows.** Carbon, scheduled tasks in a time zone and the `timezone` validation rule
+  failed with `ZoneInfoNotFoundError`, because Windows has no time zone database of its own. The
+  `tzdata` package is now installed on Windows.
+- **Type hints.** venom-fang, venom-console, venom-auth and venom-validator ship a `py.typed` marker, as
+  the framework and the ORM already did, so mypy and Pyright read their type hints.
+- **Starlette.** Venom asks for `starlette>=0.40,<2`, so a future Starlette 2 cannot break your app
+  before Venom has been tested with it. The whole test suite passes on Starlette 0.40.
+- **`Password`.** `from venom import Password` is the password reset broker, as before and as the
+  [docs](/docs/{{version}}/passwords) say. The `Password` validation rule is
+  `from venom_validator import Password`; `venom` no longer imports it only to hide it.
+
+<a name="upgrading-to-0-0-27"></a>
+### Upgrading to 0.0.27
+
+```shell
+pip install --upgrade "venom-framework>=0.0.27,<0.1"
+```
+
+Nothing in your app needs to change.
 
 <a name="venom-0-0-26"></a>
 ## Venom 0.0.26
