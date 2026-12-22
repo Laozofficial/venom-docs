@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.31](#venom-0-0-31)
+    - [Upgrading to 0.0.31](#upgrading-to-0-0-31)
 - [Venom 0.0.30](#venom-0-0-30)
     - [Upgrading to 0.0.30](#upgrading-to-0-0-30)
 - [Venom 0.0.29](#venom-0-0-29)
@@ -249,6 +251,53 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-31"></a>
+## Venom 0.0.31
+
+Venom 0.0.31 was released on December 22, 2026. It fixes what went wrong when two requests did the same thing at the
+same moment.
+
+- The `file` cache works under simultaneous requests on Windows. They could fail with "Access is denied", which turned
+  rate-limited routes into a 500.
+- `increment()`, `add()` and locks on the `file`, `array` and `database` caches, and `increment()` on the `redis` cache,
+  never lose a count or let two callers win.
+- The [rate limiter](/docs/{{version}}/rate-limiting) counts every request that arrives together with others.
+- A two-factor code sent twice at the same moment is accepted once.
+- A `file` session can be read while it is being saved. The reader could find it empty, which logged the user out.
+- Two requests can save the same new `database` session at once.
+
+<a name="upgrading-to-0-0-31"></a>
+### Upgrading to 0.0.31
+
+```shell
+pip install --upgrade "venom-framework>=0.0.31,<0.1"
+```
+
+**If you use the `database` cache**, the tables `cache:table` created before this release have no primary key. They keep
+working, but `add()` and `Cache.lock()` can still have two winners until you add it:
+
+```python
+from venomorm import DB, Migration, Schema
+
+
+class AddCachePrimaryKeys(Migration):
+    def up(this):
+        for name in ('cache', 'cache_locks'):
+            DB.table(name).delete()
+            with Schema.table(name) as table:
+                table.primary('key')
+
+    def down(this):
+        for name in ('cache', 'cache_locks'):
+            with Schema.table(name) as table:
+                table.dropPrimary()
+```
+
+This empties the cache. Run it while nothing holds a lock.
+
+**If several servers share one Redis cache**, update them together. Whole numbers are now stored as plain text, which
+earlier versions cannot read.
 
 <a name="venom-0-0-30"></a>
 ## Venom 0.0.30

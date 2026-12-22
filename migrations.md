@@ -952,7 +952,7 @@ with Schema.create('category_post') as table:
     table.primary(['category_id', 'post_id'])
 ```
 
-To make a single non-incrementing column the primary key, such as a string code, use `table.primary('code')` after defining the column.
+To make a single non-incrementing column the primary key, such as a string code, chain `primary` onto it, `table.string('code').primary()`, or use `table.primary('code')` after defining the column. Before venom-orm 0.0.14 only the second form worked.
 
 <a name="dropping-indexes"></a>
 ### Dropping Indexes
