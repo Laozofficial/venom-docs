@@ -529,6 +529,17 @@ See [upgrading automatically](/docs/{{version}}/upgrade#upgrading-automatically)
 pip install "venom-upgrade>=0.0.1,<0.1"
 ```
 
+<a name="venom-upgrade-0-0-4"></a>
+### venom-upgrade 0.0.4
+
+Released December 22, 2026.
+
+- Knows [Venom 0.0.26](/docs/{{version}}/releases#venom-0-0-26), the security release, so
+  `venom upgrade --offline` raises an application to it.
+- Brings the secure-cookie default to `config/session.py` and the `trusted_proxies` setting to
+  `config/app.py`, merged into the file when you have edited it. That is the third step of
+  [upgrading to 0.0.26](/docs/{{version}}/releases#upgrading-to-0-0-26), done for you.
+
 <a name="venom-upgrade-0-0-3"></a>
 ### venom-upgrade 0.0.3
 
