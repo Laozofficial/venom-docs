@@ -544,7 +544,7 @@ Before each test, `TestCase.setUp` does the following, in order:
 3. Boots the application, which loads your configuration, providers and routes.
 4. Creates the test client that the request methods (`get`, `post`, `getJson` and the rest) use.
 5. If the class uses `RefreshDatabase` (or `DatabaseMigrations`), drops every table, runs every
-   migration, and runs your `DatabaseSeeder` when the class sets `seed = True`. If it uses
+   migration, and runs your `DatabaseSeeder` when the class sets `shouldSeed = True`. If it uses
    `DatabaseTransactions`, begins the transaction the test runs in.
 
 Because the application boots in `setUp`, anything you configure inside a test method (a call to
@@ -652,7 +652,7 @@ class ReportTest(TestCase, DatabaseTransactions):
 > connection to every thread. In-memory SQLite does not, so use `RefreshDatabase` with it.
 
 The [Database Testing](/docs/{{version}}/database-testing) page covers factories and the
-`seed = True` attribute in more detail.
+`shouldSeed = True` attribute in more detail.
 
 <a name="running-seeders"></a>
 ### Running Seeders

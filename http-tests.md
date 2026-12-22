@@ -292,9 +292,10 @@ this.actingAs(user, 'web')
 ```
 
 > [!NOTE]
-> `actingAs` logs the user in through the session, so it works with guards that use the `session`
-> driver. For routes behind a token guard (Sanctum's `auth:api` for example), create a real token
-> and send it with `withToken`.
+> With a guard that uses the `session` driver, `actingAs` logs the user in through the session. With
+> a guard that keeps no session, such as Sanctum's `api`, each request that follows is given the user
+> directly: `this.actingAs(user, 'api')`. No token is checked, so to test the token itself, create a
+> real one and send it with `withToken`.
 
 ```python
 from venom.testing import RefreshDatabase, TestCase

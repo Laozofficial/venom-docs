@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.30](#venom-0-0-30)
+    - [Upgrading to 0.0.30](#upgrading-to-0-0-30)
 - [Venom 0.0.29](#venom-0-0-29)
     - [Upgrading to 0.0.29](#upgrading-to-0-0-29)
 - [Venom 0.0.28](#venom-0-0-28)
@@ -247,6 +249,30 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-30"></a>
+## Venom 0.0.30
+
+Venom 0.0.30 was released on December 22, 2026. It fixes two problems in the test helpers.
+
+- **`actingAs` with API guards.** `this.actingAs(user, 'api')` crashed with "'SanctumGuard' object has no
+  attribute 'login'", and with a `jwt` guard the requests that followed were refused with a 401. A guard
+  that keeps no session is now given the user in each request. See
+  [session and authentication](/docs/{{version}}/http-tests#session-and-authentication).
+- **`shouldSeed` replaces `seed`** as the attribute that runs `DatabaseSeeder` with `RefreshDatabase`. The
+  old name was also the `seed()` method, so type checkers rejected every class that used both `TestCase`
+  and `RefreshDatabase`. See
+  [seeding before every test](/docs/{{version}}/database-testing#seeding-before-every-test).
+
+<a name="upgrading-to-0-0-30"></a>
+### Upgrading to 0.0.30
+
+```shell
+pip install --upgrade "venom-framework>=0.0.30,<0.1"
+```
+
+Nothing in your app needs to change. `seed = True` on a test class still works, but a type checker
+flags it, so rename it to `shouldSeed = True`.
 
 <a name="venom-0-0-29"></a>
 ## Venom 0.0.29

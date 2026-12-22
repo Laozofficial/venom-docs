@@ -277,7 +277,7 @@ See the [factories documentation](/docs/{{version}}/venomorm-factories) for the 
 ### Seeding Before Every Test
 
 If you would like to use [database seeders](/docs/{{version}}/seeding) to populate your database
-during a feature test, set `seed = True` on the test class. After migrating, `RefreshDatabase` runs
+during a feature test, set `shouldSeed = True` on the test class. After migrating, `RefreshDatabase` runs
 your `database/seeders/DatabaseSeeder.py` before every test:
 
 ```python
@@ -286,7 +286,7 @@ from app.Models import Post, User
 
 
 class RelationshipTest(TestCase, RefreshDatabase):
-    seed = True
+    shouldSeed = True
 
     def test_every_user_has_a_profile(this):
         user = User.first()
@@ -298,6 +298,10 @@ class RelationshipTest(TestCase, RefreshDatabase):
 
         this.get(f'/posts/{post.id}').assertOk().assertSee(post.author.name)
 ```
+
+> [!NOTE]
+> This attribute was called `seed` before. `seed = True` still works, but type checkers reject it,
+> because `seed` is also the method that [runs a seeder](#running-a-specific-seeder).
 
 Each test still starts from the freshly seeded state. A row one test adds is gone by the next.
 
@@ -441,7 +445,7 @@ from app.Models import Post
 
 
 class RawSqlTest(TestCase, RefreshDatabase):
-    seed = True
+    shouldSeed = True
 
     def test_raw_sql_and_models_agree(this):
         this.assertEqual(DB.scalar('select count(*) from posts'), Post.count())
