@@ -1147,6 +1147,22 @@ if await TwoFactor.attempt(request, code=request.input('code'), recoveryCode=req
 
 A code works once. Venom remembers the last code each user spent, so a code read over someone's shoulder cannot be used a second time, and the form is rate limited to five tries a minute.
 
+This catches honest users too: someone who logs in and goes straight on to a page that asks for a code again, such as one that turns two-factor authentication off, types the code still on their screen and is refused. The code is right, so do not tell them it is wrong. `twoFactorCodeWasUsed` tells the two cases apart, and the challenge page `venom install:two-factor` writes already uses it:
+
+```python
+if not user.verifyTwoFactorCode(code):
+    if user.twoFactorCodeWasUsed(code):
+        abort(422, 'You have already used that code. Wait for the next one in your app, then try again.')
+    abort(422, 'That code is not valid.')
+```
+
+```python async
+if not await user.verifyTwoFactorCode(code):
+    if await user.twoFactorCodeWasUsed(code):
+        abort(422, 'You have already used that code. Wait for the next one in your app, then try again.')
+    abort(422, 'That code is not valid.')
+```
+
 <a name="recovery-codes"></a>
 ### Recovery Codes
 
