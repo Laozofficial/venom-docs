@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.28](#venom-0-0-28)
+    - [Upgrading to 0.0.28](#upgrading-to-0-0-28)
 - [Venom 0.0.27](#venom-0-0-27)
     - [Upgrading to 0.0.27](#upgrading-to-0-0-27)
 - [Venom 0.0.26](#venom-0-0-26)
@@ -243,6 +245,39 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-28"></a>
+## Venom 0.0.28
+
+Venom 0.0.28 was released on December 22, 2026. It corrects the type hints of the calls that never
+return, so Pyright, Pylance and mypy stop reporting errors in correct code. Nothing changes when your
+app runs.
+
+- **`abort()`** is typed `NoReturn` instead of `Any`. A type checker now knows that a guard that aborts
+  ends there:
+
+```python
+loginCode = LoginCode.where('email', email).first()
+
+if loginCode is None:
+    abort(422, 'Ask for a code first.')
+
+loginCode.update({'used': True})    # no longer: "update" is not a known attribute of "None"
+```
+
+- **`dd()` and `Benchmark.dd()`** are typed `NoReturn` too, and so is `this.fail()` in a command
+  (venom-console 0.0.10).
+- `abortIf` and `abortUnless` still return `None`, because they raise only when the condition holds.
+
+<a name="upgrading-to-0-0-28"></a>
+### Upgrading to 0.0.28
+
+```shell
+pip install --upgrade "venom-framework>=0.0.28,<0.1"
+```
+
+Nothing in your app needs to change. If you worked around the old hint with `raise abort(...)`, an
+`assert` or a `# type: ignore`, you can remove it.
 
 <a name="venom-0-0-27"></a>
 ## Venom 0.0.27

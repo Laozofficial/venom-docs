@@ -320,6 +320,14 @@ The command framework and the `venom` executable.
 pip install "venom-console>=0.0.1,<0.1"
 ```
 
+<a name="venom-console-0-0-10"></a>
+### venom-console 0.0.10
+
+Released December 22, 2026, with [Venom 0.0.28](/docs/{{version}}/releases#venom-0-0-28).
+
+- `this.fail()` is typed `NoReturn` instead of `None`, so a type checker knows a guard that fails ends
+  there. Nothing changes when the command runs.
+
 <a name="venom-console-0-0-9"></a>
 ### venom-console 0.0.9
 
@@ -434,6 +442,14 @@ any server that speaks OpenAI's API. See [AI agents](/docs/{{version}}/ai) and
 ```shell
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
+
+<a name="venom-ai-0-0-6"></a>
+### venom-ai 0.0.6
+
+Released December 22, 2026.
+
+- `flow.suspend()` is typed `NoReturn` instead of `None`, so a type checker knows the step ends there.
+  Nothing changes when the workflow runs.
 
 <a name="venom-ai-0-0-5"></a>
 ### venom-ai 0.0.5
