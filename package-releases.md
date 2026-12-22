@@ -31,6 +31,15 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-13"></a>
+### venom-orm 0.0.13
+
+Released December 22, 2026, with [Venom 0.0.26](/docs/{{version}}/releases#venom-0-0-26).
+
+- **Security.** Operators are checked against the ones the query builder knows before they are written
+  into the SQL, in every where and having clause and in joins. An unknown operator raises
+  `QueryException` instead of reaching the database as written.
+
 <a name="venom-orm-0-0-12"></a>
 ### venom-orm 0.0.12
 
@@ -192,6 +201,14 @@ Authentication, hashing, the Gate and policies.
 pip install "venom-auth>=0.0.1,<0.1"
 ```
 
+<a name="venom-auth-0-0-6"></a>
+### venom-auth 0.0.6
+
+Released December 22, 2026, with [Venom 0.0.26](/docs/{{version}}/releases#venom-0-0-26).
+
+- **Security.** Passport exchanges an authorization code issued for a redirect URI only when the token
+  request sends that same `redirect_uri` (RFC 6749 section 4.1.3). Leaving it out used to skip the check.
+
 <a name="venom-auth-0-0-5"></a>
 ### venom-auth 0.0.5
 
@@ -287,6 +304,14 @@ The command framework and the `venom` executable.
 pip install "venom-console>=0.0.1,<0.1"
 ```
 
+<a name="venom-console-0-0-8"></a>
+### venom-console 0.0.8
+
+Released December 22, 2026, with [Venom 0.0.26](/docs/{{version}}/releases#venom-0-0-26).
+
+- New apps leave the session cookie's `secure` setting unset, so cookies are Secure on HTTPS, and get a
+  `trusted_proxies` setting in `config/app.py`.
+
 <a name="venom-console-0-0-7"></a>
 ### venom-console 0.0.7
 
@@ -342,6 +367,14 @@ Validation rules and the validator.
 ```shell
 pip install "venom-validator>=0.0.1,<0.1"
 ```
+
+<a name="venom-validator-0-0-4"></a>
+### venom-validator 0.0.4
+
+Released December 22, 2026, with [Venom 0.0.26](/docs/{{version}}/releases#venom-0-0-26).
+
+- **Security.** `UploadedFile.storeAs()` refuses a name that would put the file outside the folder it
+  was given: `../`, an absolute path, a drive letter or backslashes.
 
 <a name="venom-validator-0-0-3"></a>
 ### venom-validator 0.0.3
