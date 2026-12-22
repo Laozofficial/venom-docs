@@ -519,5 +519,5 @@ user.tokenCan('orders:write')    # False
 
 > [!NOTE]
 > `Sanctum.actingAs` changes the user object you pass, not the user a later HTTP request loads.
-> For HTTP tests, send a real token with `withToken`, or log in through the session with the test
-> case's `actingAs(user)`.
+> For HTTP tests, send a real token with `withToken`, or hand the user to the guard with the test
+> case's `actingAs`: `this.actingAs(Sanctum.actingAs(user, ['orders:read']), 'api')`.

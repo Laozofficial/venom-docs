@@ -293,7 +293,7 @@ venom migrate:fresh --seed --seeder=UserSeeder
 <a name="seeding-in-tests"></a>
 ### Seeding in Tests
 
-A test class that uses Venom's `RefreshDatabase` gets a freshly migrated database for each test. Set `seed = True` on it, and `DatabaseSeeder` runs after the migrations too. You may also run a seeder yourself inside a test:
+A test class that uses Venom's `RefreshDatabase` gets a freshly migrated database for each test. Set `shouldSeed = True` on it, and `DatabaseSeeder` runs after the migrations too. You may also run a seeder yourself inside a test:
 
 ```python
 from database.seeders.LookupSeeder import LookupSeeder
