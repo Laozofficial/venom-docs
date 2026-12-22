@@ -31,6 +31,25 @@ application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone)
 pip install "venom-orm>=0.0.1,<0.1"
 ```
 
+<a name="venom-orm-0-0-14"></a>
+### venom-orm 0.0.14
+
+Released December 22, 2026. Inside Venom, upgrade to [Venom 0.0.31](/docs/{{version}}/releases#venom-0-0-31) first.
+
+- `.primary()` on a column makes it the primary key: `table.string('id').primary()`. It was ignored on every column
+  that does not count up, so the table had no key and accepted two rows with the same id.
+
+Tables created before this release stay without a key until a migration adds it. In a Venom application those are
+`sessions`, `notifications`, `job_batches`, `password_reset_tokens` (its key is `email`), the `oauth_` tables of
+Passport, the conversations table of venom-ai, and any table of your own that marks a column with `.primary()`. Remove
+duplicate rows first, or the database
+refuses the key:
+
+```python
+with Schema.table('sessions') as table:
+    table.primary('id')
+```
+
 <a name="venom-orm-0-0-13"></a>
 ### venom-orm 0.0.13
 
