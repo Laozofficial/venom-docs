@@ -233,8 +233,10 @@ The most common cause is a form left open long enough for its session to expire.
 <a name="csrf-and-tests"></a>
 ## CSRF and Tests
 
-The CSRF middleware is automatically disabled when running tests. Venom skips the check whenever `APP_ENV` is `testing`, the way Laravel skips it under PHPUnit, so your feature tests can post forms without fetching a token first:
+The CSRF middleware is automatically disabled when running tests. Venom skips the check when `APP_ENV` is `testing` and a test runner (pytest, or Venom's `TestCase`) is running, the way Laravel skips it under PHPUnit, so your feature tests can post forms without fetching a token first:
 
 ```ini
 APP_ENV=testing
 ```
+
+Both must be true. A server started with `APP_ENV=testing` by mistake still checks every token.

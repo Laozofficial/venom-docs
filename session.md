@@ -73,7 +73,7 @@ config = {
 | `cookie` | the name of the session cookie; empty means your app's name followed by `_session` |
 | `path`, `domain`, `secure`, `http_only`, `same_site` | the session cookie's attributes, also the defaults for cookies you [queue](/docs/{{version}}/responses#attaching-cookies-to-responses) |
 
-The session cookie holds only the session's ID, signed with `APP_KEY`, so a visitor cannot forge another visitor's ID. A missing `APP_KEY` makes sessions insecure; `venom key:generate` writes one.
+The session cookie holds only the session's ID, signed with `APP_KEY`, so a visitor cannot forge another visitor's ID. Without an `APP_KEY` sessions refuse to start, because a signature under an empty key is one anyone could compute; `venom key:generate` writes one.
 
 <a name="driver-prerequisites"></a>
 ### Driver Prerequisites
