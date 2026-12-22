@@ -201,6 +201,13 @@ Authentication, hashing, the Gate and policies.
 pip install "venom-auth>=0.0.1,<0.1"
 ```
 
+<a name="venom-auth-0-0-7"></a>
+### venom-auth 0.0.7
+
+Released December 22, 2026, with [Venom 0.0.27](/docs/{{version}}/releases#venom-0-0-27).
+
+- Ships a `py.typed` marker, so type checkers read its type hints.
+
 <a name="venom-auth-0-0-6"></a>
 ### venom-auth 0.0.6
 
@@ -244,6 +251,15 @@ The Fang template engine.
 ```shell
 pip install "venom-fang>=0.0.1,<0.1"
 ```
+
+<a name="venom-fang-0-0-7"></a>
+### venom-fang 0.0.7
+
+Released December 22, 2026, with [Venom 0.0.27](/docs/{{version}}/releases#venom-0-0-27).
+
+- An edited template is read again even when it was saved twice within one tick of the file system's
+  clock, which on Windows kept serving the old version.
+- Ships a `py.typed` marker, so type checkers read its type hints.
 
 <a name="venom-fang-0-0-6"></a>
 ### venom-fang 0.0.6
@@ -303,6 +319,13 @@ The command framework and the `venom` executable.
 ```shell
 pip install "venom-console>=0.0.1,<0.1"
 ```
+
+<a name="venom-console-0-0-9"></a>
+### venom-console 0.0.9
+
+Released December 22, 2026, with [Venom 0.0.27](/docs/{{version}}/releases#venom-0-0-27).
+
+- Ships a `py.typed` marker, so type checkers read its type hints.
 
 <a name="venom-console-0-0-8"></a>
 ### venom-console 0.0.8
@@ -367,6 +390,15 @@ Validation rules and the validator.
 ```shell
 pip install "venom-validator>=0.0.1,<0.1"
 ```
+
+<a name="venom-validator-0-0-5"></a>
+### venom-validator 0.0.5
+
+Released December 22, 2026, with [Venom 0.0.27](/docs/{{version}}/releases#venom-0-0-27).
+
+- Installs `tzdata` on Windows, where `zoneinfo` has no time zone database of its own, so the
+  `timezone` rule works there.
+- Ships a `py.typed` marker, so type checkers read its type hints.
 
 <a name="venom-validator-0-0-4"></a>
 ### venom-validator 0.0.4
