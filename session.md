@@ -55,7 +55,7 @@ config = {
     'cookie': env('SESSION_COOKIE'),
     'path': '/',
     'domain': env('SESSION_DOMAIN'),
-    'secure': env('SESSION_SECURE_COOKIE', False),
+    'secure': env('SESSION_SECURE_COOKIE'),
     'http_only': True,
     'same_site': 'lax',
 }
@@ -71,7 +71,7 @@ config = {
 | `table` | the table the `database` driver uses |
 | `lottery` | on `lottery[0]` out of `lottery[1]` requests, expired sessions are swept away |
 | `cookie` | the name of the session cookie; empty means your app's name followed by `_session` |
-| `path`, `domain`, `secure`, `http_only`, `same_site` | the session cookie's attributes, also the defaults for cookies you [queue](/docs/{{version}}/responses#attaching-cookies-to-responses) |
+| `path`, `domain`, `secure`, `http_only`, `same_site` | the session cookie's attributes, also the defaults for cookies you [queue](/docs/{{version}}/responses#attaching-cookies-to-responses). Left unset, `secure` sends the cookie with the Secure flag on HTTPS requests (directly or through a [trusted proxy](/docs/{{version}}/requests#configuring-trusted-proxies)) and without it on plain HTTP; `true` or `false` always wins |
 
 The session cookie holds only the session's ID, signed with `APP_KEY`, so a visitor cannot forge another visitor's ID. Without an `APP_KEY` sessions refuse to start, because a signature under an empty key is one anyone could compute; `venom key:generate` writes one.
 

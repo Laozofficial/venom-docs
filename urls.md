@@ -97,7 +97,7 @@ def posts(request: ctx.Request):
     return request.root() + request.fullUrl()
 ```
 
-`root` is built from the request itself, while `url()` is built from `APP_URL`. Behind a proxy, `root` follows the `X-Forwarded-Proto` and `X-Forwarded-Host` headers, so it gives the address the visitor typed.
+`root` is built from the request itself, while `url()` is built from `APP_URL`. Behind a [trusted proxy](/docs/{{version}}/requests#configuring-trusted-proxies), `root` follows the `X-Forwarded-Proto` and `X-Forwarded-Host` headers, so it gives the address the visitor typed.
 
 Code outside an action reaches the request through the [context](/docs/{{version}}/container#injecting-the-context):
 

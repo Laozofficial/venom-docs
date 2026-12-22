@@ -182,7 +182,7 @@ server {
 }
 ```
 
-Files that exist in `public` are sent by nginx; every other request reaches the application.
+Files that exist in `public` are sent by nginx; every other request reaches the application. nginx connects from `127.0.0.1`, which Venom [trusts by default](/docs/{{version}}/requests#configuring-trusted-proxies), so `request.ip()` and `request.secure()` see the visitor's address and scheme.
 
 <a name="keeping-the-server-running"></a>
 ### Keeping the Server Running
