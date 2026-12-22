@@ -9,6 +9,8 @@
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 0.0.29](#venom-0-0-29)
+    - [Upgrading to 0.0.29](#upgrading-to-0-0-29)
 - [Venom 0.0.28](#venom-0-0-28)
     - [Upgrading to 0.0.28](#upgrading-to-0-0-28)
 - [Venom 0.0.27](#venom-0-0-27)
@@ -245,6 +247,41 @@ dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-0-0-29"></a>
+## Venom 0.0.29
+
+Venom 0.0.29 was released on December 22, 2026. It tells people who type a two-factor code twice what to do,
+instead of calling a right code wrong.
+
+- **Used two-factor codes.** A code works once, so the code that just logged someone in is refused when
+  they type it again. The challenge page called it "not valid", which sounds like a wrong secret. It now
+  says "You have already used that code. Wait for the next one in your app, then try again." Used codes
+  are still refused.
+- **`user.twoFactorCodeWasUsed(code)`** tells the two cases apart on your own pages. See
+  [logging in](/docs/{{version}}/authentication#the-two-factor-challenge).
+
+<a name="upgrading-to-0-0-29"></a>
+### Upgrading to 0.0.29
+
+```shell
+pip install --upgrade "venom-framework>=0.0.29,<0.1"
+```
+
+Nothing in your app needs to change. If you ran `venom install:two-factor` before, your app has its own
+`TwoFactorChallengeController`: to show the new message, replace the end of its `store` method with
+
+```python
+if request.filled('recovery_code'):
+    return redirect().back().withErrors({'recovery_code': 'That code is not valid.'})
+if user.twoFactorCodeWasUsed(request.input('code')):
+    return redirect().back().withErrors({
+        'code': 'You have already used that code. Wait for the next one in your app, then try again.',
+    })
+return redirect().back().withErrors({'code': 'That code is not valid.'})
+```
+
+and keep the user the method checks first: `user = TwoFactor.challengedUser(request)`.
 
 <a name="venom-0-0-28"></a>
 ## Venom 0.0.28
