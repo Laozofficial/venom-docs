@@ -284,7 +284,8 @@ three things:
 - **Your proxy is trusted.** If the proxy in front of your app connects from a public address, list it
   in `TRUSTED_PROXIES`; otherwise `request.ip()` returns the proxy's address.
 - **Secure cookies.** Apps made before 0.0.26 have `'secure': env('SESSION_SECURE_COOKIE', False)` in
-  `config/session.py`. Change it to `env('SESSION_SECURE_COOKIE')` to get Secure cookies on HTTPS.
+  `config/session.py`. Change it to `env('SESSION_SECURE_COOKIE')` to get Secure cookies on HTTPS, or let
+  [venom-upgrade 0.0.4](/docs/{{version}}/package-releases#venom-upgrade-0-0-4) make the change.
 
 If a query now raises "is not a SQL operator the query builder accepts", the operator was never one
 the builder supports: use one of `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `ilike` or
