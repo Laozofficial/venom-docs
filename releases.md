@@ -255,6 +255,19 @@ command and config key these docs show keeps working in every 1.x release. The
 - **Six packages at 1.0 together.** `venom-framework`, `venom-orm`, `venom-auth`, `venom-console`, `venom-fang`
   and `venom-validator`, with `venom-upgrade` alongside. venom-ai stays below 1.0 while the AI providers it wraps
   keep changing, and works with Venom 1.0.
+- **Models say what a request may set.** `create`, `update` and `fill` refuse a model that declares neither `fillable`
+  nor `guarded`. See [mass assignment](/docs/{{version}}/venomorm#mass-assignment).
+- **The queue and the cache are signed.** A worker runs only what your application queued itself, and a model in a job is
+  stored as its key and [read again](/docs/{{version}}/queues#queued-models). Cookie sessions are encrypted.
+- **Closer to Laravel.** `route()`, `request.url()` and `request.fullUrl()` return absolute URLs, dates in JSON carry a
+  timezone, collections keep their keys, `Cache.put()` without a time keeps the item, and `validated()` leaves out nested
+  keys no rule names.
+- **Dates mean one thing.** A date without a timezone is in your app's timezone everywhere: in models, the cache, the
+  queue, signed URLs and Sanctum.
+- **`APP_PREVIOUS_KEYS` works everywhere.** Sessions, signed URLs, the queue and the cache accept the old keys while you
+  rotate, as encrypted values already did.
+- **Added:** `select()` on collections, `serializeDate()` on models, `deleteWhenMissingModels` on jobs, `ttl` on cache
+  stores, and `Http.withDigestAuth()` and `Http.maxRedirects()` that do what they say.
 - **Python 3.11 to 3.15.** Every package is tested on all five.
 - **Support.** 1.x gets security fixes until 12 months after 2.0. 0.x gets bug fixes until June 28, 2027, and security
   fixes until December 28, 2027.
@@ -265,7 +278,8 @@ command and config key these docs show keeps working in every 1.x release. The
 <a name="upgrading-to-1-0-0"></a>
 ### Upgrading to 1.0.0
 
-Follow the [upgrade guide](/docs/{{version}}/upgrade#upgrading-to-1-0).
+Follow the [upgrade guide](/docs/{{version}}/upgrade#upgrading-to-1-0). It lists every change that can affect your
+application, and `venom-upgrade` makes the edits that can be made for you.
 
 <a name="venom-0-0-31"></a>
 ## Venom 0.0.31

@@ -31,7 +31,7 @@ Your application's session configuration file is stored at `config/session.py`. 
 The session `driver` configuration option defines where session data will be stored for each request. Venom includes a variety of drivers:
 
 - `file` - sessions are stored in `storage/framework/sessions`.
-- `cookie` - sessions are stored in a secure cookie, signed with your `APP_KEY`.
+- `cookie` - sessions are stored in the browser, in a cookie encrypted with your `APP_KEY`.
 - `database` - sessions are stored in a relational database.
 - `redis` - sessions are stored in Redis, each under a key that expires with the session.
 - `array` - sessions are stored in a Python dict and will not be persisted.
@@ -97,7 +97,7 @@ The table has Laravel's columns: `id`, `user_id`, `ip_address`, `user_agent`, `p
 <a name="cookie"></a>
 #### Cookie
 
-The `cookie` driver keeps the whole session in the browser, signed with `APP_KEY` so it cannot be changed. It needs no storage on the server, but browsers limit a cookie to about 4 KB, so keep cookie sessions small.
+The `cookie` driver keeps the whole session in the browser, encrypted with `APP_KEY`, so the visitor can neither read nor change it. It needs no storage on the server, but browsers limit a cookie to about 4 KB, so keep cookie sessions small.
 
 <a name="redis"></a>
 #### Redis

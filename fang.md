@@ -211,7 +211,7 @@ Sometimes you pass a value to your view intending to render it as JSON for a Jav
 </script>
 ```
 
-Objects with a `toDict()` method, such as models and collections, are converted first, and values JSON cannot represent (dates, for instance) are printed as strings. Keyword arguments go to Python's `json.dumps`:
+Objects with a `toDict()` method, such as models and collections, are converted first, and values JSON cannot represent (dates, for instance) are printed as strings. The characters `<`, `>`, `&` and `'` are written as unicode escapes, so a value that contains `</script>` cannot end the tag. Keyword arguments go to Python's `json.dumps`:
 
 ```fang
 <script>
@@ -219,8 +219,8 @@ Objects with a `toDict()` method, such as models and collections, are converted 
 </script>
 ```
 
-> [!WARNING]
-> `@json` does not escape `<`, `>` or `&`. Never use it to print data a user controls inside a `<script>` tag: a value containing `</script>` would end the tag.
+> [!NOTE]
+> `@json` is for `<script>` tags. Its double quotes would end an HTML attribute, so use [`@js`](#the-js-directive) there.
 
 <a name="the-js-directive"></a>
 #### The @js Directive
@@ -236,7 +236,7 @@ Objects with a `toDict()` method, such as models and collections, are converted 
 <div x-data="{ open: @js($isOpen) }">
 ```
 
-Text becomes a quoted string, numbers and booleans their JavaScript literals, `None` becomes `null`, and dicts, lists and objects with `toDict()` become `JSON.parse('...')`. The characters that could close the tag or the attribute (`<`, `>`, `&` and both quotes) are written as unicode escapes, so prefer `@js` to `@json` for anything a user can change.
+Text becomes a quoted string, numbers and booleans their JavaScript literals, `None` becomes `null`, and dicts, lists and objects with `toDict()` become `JSON.parse('...')`. The characters that could close the tag or the attribute (`<`, `>`, `&` and both quotes) are written as unicode escapes.
 
 <a name="blade-directives"></a>
 ## Fang Directives

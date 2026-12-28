@@ -778,6 +778,8 @@ validated = validator.validated()
 
 Fields that were not sent are left out; fields sent as `None`, `False` or `0` are kept. Fields removed by an [`exclude` rule](#conditionally-adding-rules) are left out too.
 
+Inside an array, a key no rule names is left out as soon as another key of that array has a rule of its own. With rules for `user` and `user.name`, a request that also sends `user.is_admin` gives you `{'user': {'name': ...}}`. An array with only a rule for itself comes back whole. To get every key, as before Venom 1.0, call `Validator.includeUnvalidatedArrayKeys()` in a service provider.
+
 Alternatively, you may call the `safe` method on a form request or validator instance. This method returns a `ValidatedInput`. This object exposes `only`, `exclude`, `merge` and `all` methods to retrieve a subset of the validated data or the entire dict:
 
 ```python

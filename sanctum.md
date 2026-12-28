@@ -319,9 +319,9 @@ user.revokeTokens('phone')     # every token named 'phone'
 Give a single token an expiry as the third argument of `createToken`:
 
 ```python
-from datetime import datetime, timedelta
+from venom import now
 
-token = user.createToken('token-name', ['*'], datetime.now() + timedelta(weeks=1)).plainTextToken
+token = user.createToken('token-name', ['*'], now().addWeek()).plainTextToken
 ```
 
 The `expiration` key of the guard sets a lifetime, in minutes, for every token, counted from the
@@ -335,15 +335,12 @@ users when each token was last used, or prune tokens nobody uses.
 > closure:
 >
 > ```python
-> from datetime import datetime
->
-> from venom import Schedule
+> from venom import Schedule, now
 > from venom_auth import PersonalAccessToken
 >
 >
 > def pruneExpiredTokens():
->     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
->     PersonalAccessToken.query().where('expires_at', '<', now).delete()
+>     PersonalAccessToken.query().where('expires_at', '<', now()).delete()
 >
 >
 > Schedule.call(pruneExpiredTokens).daily()

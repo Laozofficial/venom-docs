@@ -76,7 +76,7 @@ url().to('posts')      # 'https://example.com/posts'
 <a name="accessing-the-current-url"></a>
 ### Accessing the Current URL
 
-The request knows where it was sent. Its `url` method returns the path without the query string, `fullUrl` includes the query string, and `root` returns the scheme and host the client used:
+The request knows where it was sent. Its `url` method returns the URL without the query string, `fullUrl` includes the query string, and `root` returns the scheme and host the client used:
 
 ```python
 from venom import Route, ctx
@@ -84,20 +84,23 @@ from venom import Route, ctx
 
 @Route.get('/posts')
 def posts(request: ctx.Request):
-    # Get the path without the query string...
-    request.url()          # '/posts'
+    # Get the current URL without the query string...
+    request.url()          # 'https://example.com/posts'
 
-    # Get the path including the query string...
-    request.fullUrl()      # '/posts?page=2'
+    # Get the current URL including the query string...
+    request.fullUrl()      # 'https://example.com/posts?page=2'
 
     # Get the scheme and host...
     request.root()         # 'https://example.com'
 
-    # The full current URL...
-    return request.root() + request.fullUrl()
+    # Get the path alone...
+    return request.path    # '/posts'
 ```
 
-`root` is built from the request itself, while `url()` is built from `APP_URL`. Behind a [trusted proxy](/docs/{{version}}/requests#configuring-trusted-proxies), `root` follows the `X-Forwarded-Proto` and `X-Forwarded-Host` headers, so it gives the address the visitor typed.
+`root` is built from the request itself, while `url()` is built from `APP_URL`. Behind a [trusted proxy](/docs/{{version}}/requests#configuring-trusted-proxies), `root` follows the `X-Forwarded-Proto` header, and `X-Forwarded-Host` when `TRUSTED_PROXIES` names the proxy, so it gives the address the visitor typed.
+
+> [!WARNING]
+> The host of a request is whatever the visitor sent. For a link you email, such as a password reset, build it from `APP_URL`: `url(route('password.reset', {'token': token}, False))`.
 
 Code outside an action reaches the request through the [context](/docs/{{version}}/container#injecting-the-context):
 
@@ -143,7 +146,7 @@ To generate a URL to this route, you may use the `route` helper like so:
 ```python
 from venom import route
 
-route('post.show', {'post': 1})   # '/post/1'
+route('post.show', {'post': 1})   # 'https://example.com/post/1'
 ```
 
 Of course, the `route` helper may also be used to generate URLs for routes with multiple parameters:
@@ -151,19 +154,16 @@ Of course, the `route` helper may also be used to generate URLs for routes with 
 ```python
 Route.get('/post/{post}/comment/{comment}', [CommentController, 'show']).name('comment.show')
 
-route('comment.show', {'post': 1, 'comment': 3})   # '/post/1/comment/3'
+route('comment.show', {'post': 1, 'comment': 3})   # 'https://example.com/post/1/comment/3'
 ```
 
-`route` returns the path. Put it behind `url()` when you need an absolute URL, for an email or an API response:
+The scheme and host are those of the current request, or of `APP_URL` outside a request, such as in a queued job. Pass `False` as the third argument to get the path alone:
 
 ```python
-url(route('post.show', {'post': 1}))   # 'https://example.com/post/1'
+route('post.show', {'post': 1}, False)   # '/post/1'
 ```
 
 If the name is not registered, `route` raises a `LookupError` that says `Route [post.show] not defined.`
-
-> [!NOTE]
-> Laravel's `route()` returns an absolute URL by default. Venom's returns the path, which a browser treats the same way in a link or a redirect.
 
 <a name="models-as-parameters"></a>
 ### Models as Parameters
@@ -171,7 +171,7 @@ If the name is not registered, `route` raises a `LookupError` that says `Route [
 You will often be generating URLs using the route key (typically the primary key) of models. For this reason, you may pass a model as the parameter value. The `route` helper will automatically extract the model's route key and use it for the route's first parameter:
 
 ```python
-route('post.show', post)   # '/post/7'
+route('post.show', post)   # 'https://example.com/post/7'
 ```
 
 The key is the model's `getRouteKey()`, which is its `id` unless the model's `getRouteKeyName()` [names another column](/docs/{{version}}/routing#customizing-the-key), such as a slug. Models may also be values inside a dict:
@@ -188,7 +188,7 @@ When the route names a binding column, such as `/posts/{post:slug}`, the model's
 Keys that do not match one of the route's parameters are added to the URL's query string, as in Laravel:
 
 ```python
-route('post.show', {'post': 1, 'search': 'rocket'})   # '/post/1?search=rocket'
+route('post.show', {'post': 1, 'search': 'rocket'})   # 'https://example.com/post/1?search=rocket'
 ```
 
 A missing [optional parameter](/docs/{{version}}/routing#parameters-optional-parameters) is left off the URL, while a missing required one raises a `ValueError` that names it:
@@ -196,8 +196,8 @@ A missing [optional parameter](/docs/{{version}}/routing#parameters-optional-par
 ```python
 Route.get('/users/{name?}', [UserController, 'show']).name('users.show')
 
-route('users.show')                                   # '/users'
-route('users.show', {'name': 'ada', 'tab': 'posts'})  # '/users/ada?tab=posts'
+route('users.show')                                   # 'https://example.com/users'
+route('users.show', {'name': 'ada', 'tab': 'posts'})  # 'https://example.com/users/ada?tab=posts'
 
 route('post.show')   # ValueError: Missing required parameter for the route: post.
 ```
@@ -360,8 +360,8 @@ from venom import URL
 
 URL.defaults({'locale': 'en'})
 
-route('post.index')                   # '/en/posts'
-route('post.index', {'locale': 'fr'})   # '/fr/posts'
+route('post.index')                   # 'https://example.com/en/posts'
+route('post.index', {'locale': 'fr'})   # 'https://example.com/fr/posts'
 ```
 
 A value you pass to `route` always wins over the default.
@@ -374,5 +374,5 @@ A single route can carry its own default with the `defaults` method. It is used 
 ```python
 Route.get('/{locale}/docs', [DocsController, 'index']).name('docs').defaults('locale', 'en')
 
-route('docs')   # '/en/docs'
+route('docs')   # 'https://example.com/en/docs'
 ```

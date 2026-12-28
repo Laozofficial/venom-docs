@@ -37,6 +37,18 @@ pip install "venom-orm>=1.0,<2"
 Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
 nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
 
+- **Breaking.** A model that declares neither `fillable` nor `guarded` refuses `create`, `update` and `fill` with
+  `MassAssignmentException`. With a `guarded` list, keys that are not columns are left out.
+- **Breaking.** Date and time attributes are serialized as UTC, `2026-05-01T12:00:00.000000Z`. Override `serializeDate()`
+  for another form.
+- **Breaking.** A collection made from a dict keeps its keys through `map`, `filter`, `sortBy`, `take` and the like, and
+  `only` picks keys from it. `select()` is new and picks fields from every item.
+- **Breaking.** `pluck` applies casts, a `json` cast stores a string as a JSON string, and `firstOrFail()` on a query
+  without a model raises `RecordsNotFoundException`.
+- Casts are taken from the column types for every model, also one that declares `fillable`.
+- A date with a timezone is converted to the app's timezone when it is stored.
+- A `union` works on SQLite.
+
 <a name="venom-orm-0-0-14"></a>
 ### venom-orm 0.0.14
 
@@ -232,6 +244,13 @@ pip install "venom-auth>=1.0,<2"
 Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
 nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
 
+- **Breaking.** A JWT names the kind of user it was issued for in its `prv` claim, and a guard for another model refuses
+  it. `sub` is a string. Tokens issued before work until they expire.
+- **Fixed.** Sanctum, Passport and password reset tokens end on time when the server and the app are in different
+  timezones.
+- **Fixed.** Sanctum stores the morph name of a user when `Relation.morphMap()` has one.
+- **Fixed.** Two password resets asked for at the same moment no longer fail.
+
 <a name="venom-auth-0-0-7"></a>
 ### venom-auth 0.0.7
 
@@ -288,6 +307,8 @@ pip install "venom-fang>=1.0,<2"
 
 Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
 nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+- `@json` escapes `<`, `>`, `&` and `'`, so a value cannot end the `<script>` tag it is in.
 
 <a name="venom-fang-0-0-7"></a>
 ### venom-fang 0.0.7
@@ -449,6 +470,9 @@ pip install "venom-validator>=1.0,<2"
 
 Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
 nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+- **Breaking.** `validated()` leaves out keys of a nested array that no rule names.
+  `Validator.includeUnvalidatedArrayKeys()` returns them as before.
 
 <a name="venom-validator-0-0-5"></a>
 ### venom-validator 0.0.5

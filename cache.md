@@ -285,10 +285,15 @@ await Cache.put('key', 'value', dt.timedelta(minutes=10))
 await Cache.put('key', 'value', now().addMinutes(10))
 ```
 
-> [!WARNING]
-> In Laravel, `put` without a time stores the item forever. In Venom it stores it for one hour. Use `forever` to keep an item until you remove it, and pass `None` as the time for the same effect.
+Without a time, or with `None`, the item stays until you remove it:
 
-Values may be any Python object that can be pickled: strings, numbers, lists, dicts, dates, models.
+```python
+Cache.put('key', 'value')
+```
+
+To give a store another default, set `ttl` in seconds on it in `config/cache.py`: `'file': {'driver': 'file', 'ttl': 3600}`.
+
+Values may be any Python object that can be pickled: strings, numbers, lists, dicts, dates, models. Venom signs them with your `APP_KEY`, and a value it did not write itself reads as missing. When you change the key, list the old one in [`APP_PREVIOUS_KEYS`](/docs/{{version}}/encryption) to keep what is cached.
 
 `put` with a dict stores several items at once, as does `putMany`:
 
@@ -533,7 +538,7 @@ venom cache:forget users:count redis
 <a name="adding-custom-cache-drivers"></a>
 ## Adding Custom Cache Drivers
 
-To cache somewhere Venom has no driver for, write a store. A store extends `Store` from `venom.cache` and implements `get`, `put`, `forget` and `flush`. `put` receives the time in seconds, or `None` for forever. The other operations (`add`, `increment`, `many`, tags, locks) have working defaults built on those four, and you may override them when your backend does better:
+To cache somewhere Venom has no driver for, write a store. A store extends `Store` from `venom.cache` and implements `get`, `put`, `forget` and `flush`. `put` receives the time in seconds, or `None` for forever. The other operations (`add`, `increment`, `many`, tags, locks) have working defaults built on those four, and you may override them when your backend does better. Override `add` with one step of your backend, such as an insert that fails when the key exists, if more than one process takes [locks](#atomic-locks):
 
 ```python
 from venom.cache import Store
