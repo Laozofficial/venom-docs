@@ -189,6 +189,8 @@ class Post(Model):
 Post.first().published   # True or False, not 1 or 0
 ```
 
+SQLite keeps JSON in a text column, so nothing tells VenomORM it is JSON. Write that cast yourself, `casts = {'meta': 'array'}`, and it works the same on every database.
+
 Casts written in `casts` win over the inferred ones.
 
 <a name="available-cast-types"></a>

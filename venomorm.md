@@ -1163,6 +1163,8 @@ with Schema.create('posts') as table:
 | `datetime`, `timestamp` | a datetime |
 | `json`, `jsonb` | a `dict` or a `list` |
 
+SQLite keeps JSON in a text column, so nothing tells VenomORM it is JSON. Write that cast yourself, `casts = {'meta': 'array'}`, and it works the same on every database.
+
 Casts you write on the model win over the inferred ones. A column the instance has not loaded, for example one left out of a `select`, reads as `None` instead of raising an error.
 
 The columns are read from the database once and remembered. Every `Schema.create`, `Schema.table` and `Schema.drop` forgets them, so a column a migration adds is seen at once, without a restart.
