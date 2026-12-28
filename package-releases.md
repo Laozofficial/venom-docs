@@ -47,7 +47,7 @@ nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
   without a model raises `RecordsNotFoundException`.
 - Casts are taken from the column types for every model, also one that declares `fillable`.
 - A date with a timezone is converted to the app's timezone when it is stored.
-- A `union` works on SQLite.
+- A `union` works on SQLite, and `replicate()` no longer encrypts an `encrypted` value a second time.
 
 <a name="venom-orm-0-0-14"></a>
 ### venom-orm 0.0.14
