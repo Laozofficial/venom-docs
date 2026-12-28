@@ -257,7 +257,7 @@ from venomorm import HasUlids, Model
 
 
 class Article(Model, HasUlids):
-    ...
+    fillable = ['title']
 
 
 article = Article.create({'title': 'Traveling to Asia'})
@@ -869,7 +869,7 @@ flight = await Flight.create({
 })
 ```
 
-`create` follows the [mass assignment](#mass-assignment) rules. A model that sets neither `fillable` nor `guarded` takes them [from its table](#columns-from-the-migration): every column the migration created may be filled, except the primary key and the timestamps, and keys that are not columns are left out.
+`create` follows the [mass assignment](#mass-assignment) rules. A model that sets neither `fillable` nor `guarded` refuses it with a `MassAssignmentException`, so set one of them first.
 
 After a model is inserted, `flight.exists` is `True` and `flight.wasRecentlyCreated` is `True`. A route that returns a model it has just created answers with status 201.
 
@@ -1055,7 +1055,7 @@ user.getChanges()   # {'name': 'Jack', 'updated_at': '2026-12-09 14:30:00'}
 
 A mass assignment vulnerability happens when a user sends an unexpected field in a request, and that field changes a column you never meant them to change. For example, a malicious user might send an `is_admin` field through a request, which your code then passes to `create`, granting themselves administrator rights.
 
-A model that declares nothing is protected by its table: only the table's columns may be filled, as described [below](#columns-from-the-migration). To choose yourself, define which attributes may be mass assigned with the `fillable` attribute. Let's make the `name` attribute of our `Flight` model mass assignable:
+So, before getting started, you should define which attributes may be mass assigned with the `fillable` attribute. Until you do, `create`, `update` and `fill` refuse every attribute. Let's make the `name` attribute of our `Flight` model mass assignable:
 
 ```python
 class Flight(Model):
@@ -1091,7 +1091,7 @@ class Flight(Model):
     guarded = []
 ```
 
-With a `guarded` list, a guarded key is quietly left out, as in Laravel.
+With a `guarded` list, a guarded key is quietly left out, as in Laravel, and so is a key that is not a column of the table, such as `_token`. If you choose to unguard a model, take care to always write the dict you pass to `create`, `update` and `fill` by hand.
 
 #### Using fillable and guarded Together
 
@@ -1119,16 +1119,16 @@ Model.unguarded(lambda: User.create({'name': 'Root', 'is_admin': True}))
 
 #### Mass Assignment Exceptions
 
-A model with neither `fillable` nor `guarded` whose table does not exist yet (the migration has not run) is totally guarded. Mass assigning any attribute to it raises `venomorm.MassAssignmentException`, whose message tells you to add the attribute to `fillable`:
+A model with neither `fillable` nor `guarded` is totally guarded. Mass assigning any attribute to it raises `venomorm.MassAssignmentException`, whose message tells you to add the attribute to `fillable`:
 
 ```python
 class Locked(Model):
     pass
 
-Locked({'name': 'nope'})   # MassAssignmentException, while the "lockeds" table does not exist
+Locked({'name': 'nope'})   # MassAssignmentException
 ```
 
-Once the table exists, the same model [takes its columns from it](#columns-from-the-migration).
+Setting the attribute itself always works: `locked.name = 'yes'`.
 
 To be told about every key that is left out, instead of having it dropped in silence, call `Model.preventSilentlyDiscardingAttributes()` once, for example in a service provider while you develop. From then on, a key that is not fillable raises `MassAssignmentException`, as Laravel's method of the same name does.
 
@@ -1143,7 +1143,7 @@ flight.forceFill({'name': 'Charter', 'is_admin_only': True}).save()
 <a name="columns-from-the-migration"></a>
 ### Columns From the Migration
 
-You already listed your columns once, in the migration. A model that sets neither `fillable` nor `guarded` (on itself or on a parent class) reads them from its table instead of making you list them again. Take this migration:
+A model reads its columns from its table, so you do not describe them twice. Take this migration:
 
 ```python
 with Schema.create('posts') as table:
@@ -1154,26 +1154,7 @@ with Schema.create('posts') as table:
     table.timestamps()
 ```
 
-The model needs no body at all, and a form's input may be passed straight to `create`:
-
-```python
-from venomorm import Model
-
-
-class Post(Model):
-    pass
-
-
-Post.create(request.all())
-```
-
-The rules are those of a `fillable` list made from the table:
-
-- Every column may be mass assigned except the primary key, `created_at`, `updated_at` and `deleted_at`.
-- Keys that are not columns, such as `_token`, `_method` or a typo, are left out silently, the way Laravel leaves out keys that are not in `$fillable`. No exception is raised.
-- `Post.columns()` lists the table's columns: `['id', 'title', 'body', 'published', 'created_at', 'updated_at']`.
-
-Such a model also gets [casts](/docs/{{version}}/venomorm-mutators#attribute-casting) from its column types, so values come back as the right Python type:
+`Post.columns()` lists them: `['id', 'title', 'body', 'published', 'created_at', 'updated_at']`. Every model also gets [casts](/docs/{{version}}/venomorm-mutators#attribute-casting) from its column types, so values come back as the right Python type:
 
 | Column type | Reads as |
 |---|---|
@@ -1182,14 +1163,23 @@ Such a model also gets [casts](/docs/{{version}}/venomorm-mutators#attribute-cas
 | `datetime`, `timestamp` | a datetime |
 | `json`, `jsonb` | a `dict` or a `list` |
 
+SQLite keeps JSON in a text column, so nothing tells VenomORM it is JSON. Write that cast yourself, `casts = {'meta': 'array'}`, and it works the same on every database.
+
 Casts you write on the model win over the inferred ones. A column the instance has not loaded, for example one left out of a `select`, reads as `None` instead of raising an error.
 
 The columns are read from the database once and remembered. Every `Schema.create`, `Schema.table` and `Schema.drop` forgets them, so a column a migration adds is seen at once, without a restart.
 
-A model that declares `fillable` or `guarded` keeps exactly the rules described above, with no casts inferred from the table. If the table does not exist yet, a model that declares nothing is [totally guarded](#mass-assignment), as before.
-
 > [!NOTE]
-> Laravel models must list `$fillable` or `$guarded` before `create` accepts any input. VenomORM reads the migration instead, which is why `venom make:model` writes `casts = {}` with `fillable` and `guarded` commented out. Uncomment them when you want to narrow what a form may set.
+> The table does not decide what a request may set. That is up to `fillable` and `guarded`, as in Laravel, and `venom make:model` writes an empty `fillable` for you to fill in.
+
+<a name="reserved-attribute-names"></a>
+### Reserved Attribute Names
+
+A model uses some names for itself, so a column with one of them cannot be read as `post.table`. Read and write such a column with `post.getAttribute('table')` and `post.setAttribute('table', value)`, or better, give the column another name:
+
+`appends`, `attributes`, `attributesDefault`, `casts`, `connection`, `dateFormat`, `exists`, `fillable`, `globalScopes`, `guarded`, `hidden`, `incrementing`, `keyType`, `original`, `perPage`, `pivot`, `primaryKey`, `relations`, `table`, `timestamps`, `touches`, `visible` and `wasRecentlyCreated`.
+
+A column that shares its name with a method, such as `delete` or `load`, has the same limit. No 1.x release adds a name to this list.
 
 <a name="upserts"></a>
 ### Upserts

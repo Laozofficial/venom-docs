@@ -86,8 +86,14 @@ prices.all()           # {'apple': 3, 'pear': 2}
 
 Iterating a keyed collection yields its values. Indexing, `get`, `in`, `keys()`, `all()` and `toDict()` use the keys.
 
-> [!WARNING]
-> Methods that build a new collection from the items, such as `map`, `filter`, `sortBy` or `take`, return a plain collection of values: the keys are not carried over. Call `all()` or `toDict()` first if you need a dict.
+Methods that keep, drop, order or change items keep each one under its key:
+
+```python
+prices.filter(lambda price: price > 2).all()   # {'apple': 3}
+prices.sortBy(lambda price: price).all()       # {'pear': 2, 'apple': 3}
+prices.map(lambda price: price * 2).all()      # {'apple': 6, 'pear': 4}
+prices.values().all()                          # [3, 2]
+```
 
 <a name="available-methods"></a>
 ## Available Methods
@@ -133,6 +139,7 @@ For the majority of the remaining collection documentation, we'll discuss each m
 [reduce](#method-reduce)
 [reject](#method-reject)
 [reverse](#method-reverse)
+[select](#method-select)
 [skip](#method-skip)
 [some](#method-some)
 [sortBy](#method-sortby)
@@ -643,7 +650,15 @@ collect([1, 2, 3, 4, 5]).min()
 <a name="method-only"></a>
 #### `only()`
 
-The `only` method returns a collection in which every item is reduced to the given keys, as a dict. A key an item does not have reads as `None`:
+The `only` method keeps the items of a keyed collection that have one of the given keys:
+
+```python
+collect({'product_id': 1, 'name': 'Desk', 'price': 100}).only(['name', 'price']).all()
+
+# {'name': 'Desk', 'price': 100}
+```
+
+On a list of rows it reduces every item to those keys, as [`select`](#method-select) does. A key an item does not have reads as `None`:
 
 ```python
 collect([
@@ -653,9 +668,6 @@ collect([
 
 # Collection([{'name': 'Desk', 'price': 100}, {'name': 'Chair', 'price': 50}])
 ```
-
-> [!NOTE]
-> Laravel's `only` keeps some keys of a keyed collection; Venom's selects fields from every item, like Laravel's `select`.
 
 <a name="method-partition"></a>
 #### `partition()`
@@ -788,6 +800,20 @@ The `reverse` method returns a new collection with the order of the items revers
 collect(['a', 'b', 'c', 'd', 'e']).reverse()
 
 # Collection(['e', 'd', 'c', 'b', 'a'])
+```
+
+<a name="method-select"></a>
+#### `select()`
+
+The `select` method reduces every item to the given keys, as a dict:
+
+```python
+collect([
+    {'name': 'Ada', 'role': 'Developer', 'status': 'active'},
+    {'name': 'Grace', 'role': 'Designer', 'status': 'away'},
+]).select(['name', 'role'])
+
+# Collection([{'name': 'Ada', 'role': 'Developer'}, {'name': 'Grace', 'role': 'Designer'}])
 ```
 
 <a name="method-skip"></a>

@@ -143,14 +143,14 @@ as `2048-game` or `my app` is refused with a message that explains why.
    current release line:
 
     ```toml
-    dependencies = ["venom-framework>=0.0.4,<0.1", "venom-orm>=0.0.2,<0.1"]
+    dependencies = ["venom-framework>=1.0,<2", "venom-orm>=1.0,<2"]
     ```
 
     For MySQL, MariaDB, PostgreSQL and SQL Server the ORM is listed with its driver extra:
     `venom-orm[mysql]`, `venom-orm[mariadb]`, `venom-orm[pgsql]` or `venom-orm[sqlsrv]`.
 4. Creates a virtual environment in `example-app/.venv` and installs those packages into it. If they
    cannot be installed from PyPI, it installs the same packages from their GitHub repositories, from
-   the `0.x` branch of the current line. If that fails too, it prints the exact `pip install` command
+   the `1.x` branch of the current line. If that fails too, it prints the exact `pip install` command
    to run later.
 5. Runs `git init` with a `main` branch, when git is installed and the folder is not a repository yet.
 

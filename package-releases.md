@@ -28,8 +28,26 @@ The ORM, the query builder, migrations and seeding. Works inside Venom and, on i
 application: see [VenomORM outside Venom](/docs/{{version}}/venomorm-standalone).
 
 ```shell
-pip install "venom-orm>=0.0.1,<0.1"
+pip install "venom-orm>=1.0,<2"
 ```
+
+<a name="venom-orm-1-0-0"></a>
+### venom-orm 1.0.0
+
+Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+- **Breaking.** A model that declares neither `fillable` nor `guarded` refuses `create`, `update` and `fill` with
+  `MassAssignmentException`. With a `guarded` list, keys that are not columns are left out.
+- **Breaking.** Date and time attributes are serialized as UTC, `2026-05-01T12:00:00.000000Z`. Override `serializeDate()`
+  for another form.
+- **Breaking.** A collection made from a dict keeps its keys through `map`, `filter`, `sortBy`, `take` and the like, and
+  `only` picks keys from it. `select()` is new and picks fields from every item.
+- **Breaking.** `pluck` applies casts, a `json` cast stores a string as a JSON string, and `firstOrFail()` on a query
+  without a model raises `RecordsNotFoundException`.
+- Casts are taken from the column types for every model, also one that declares `fillable`.
+- A date with a timezone is converted to the app's timezone when it is stored.
+- A `union` works on SQLite, and `replicate()` no longer encrypts an `encrypted` value a second time.
 
 <a name="venom-orm-0-0-14"></a>
 ### venom-orm 0.0.14
@@ -217,8 +235,21 @@ Released December 9, 2026. The first release.
 Authentication, hashing, the Gate and policies.
 
 ```shell
-pip install "venom-auth>=0.0.1,<0.1"
+pip install "venom-auth>=1.0,<2"
 ```
+
+<a name="venom-auth-1-0-0"></a>
+### venom-auth 1.0.0
+
+Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+- **Breaking.** A JWT names the kind of user it was issued for in its `prv` claim, and a guard for another model refuses
+  it. `sub` is a string. Tokens issued before work until they expire.
+- **Fixed.** Sanctum, Passport and password reset tokens end on time when the server and the app are in different
+  timezones.
+- **Fixed.** Sanctum stores the morph name of a user when `Relation.morphMap()` has one.
+- **Fixed.** Two password resets asked for at the same moment no longer fail.
 
 <a name="venom-auth-0-0-7"></a>
 ### venom-auth 0.0.7
@@ -268,8 +299,16 @@ Released December 9, 2026. The first release.
 The Fang template engine.
 
 ```shell
-pip install "venom-fang>=0.0.1,<0.1"
+pip install "venom-fang>=1.0,<2"
 ```
+
+<a name="venom-fang-1-0-0"></a>
+### venom-fang 1.0.0
+
+Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+- `@json` escapes `<`, `>`, `&` and `'`, so a value cannot end the `<script>` tag it is in.
 
 <a name="venom-fang-0-0-7"></a>
 ### venom-fang 0.0.7
@@ -336,8 +375,16 @@ Released December 9, 2026. The first release.
 The command framework and the `venom` executable.
 
 ```shell
-pip install "venom-console>=0.0.1,<0.1"
+pip install "venom-console>=1.0,<2"
 ```
+
+<a name="venom-console-1-0-0"></a>
+### venom-console 1.0.0
+
+Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+`venom new` writes an application for the 1.x line: `venom-framework>=1.0,<2` and `venom-orm>=1.0,<2`.
 
 <a name="venom-console-0-0-10"></a>
 ### venom-console 0.0.10
@@ -415,8 +462,17 @@ Released December 9, 2026. The first release.
 Validation rules and the validator.
 
 ```shell
-pip install "venom-validator>=0.0.1,<0.1"
+pip install "venom-validator>=1.0,<2"
 ```
+
+<a name="venom-validator-1-0-0"></a>
+### venom-validator 1.0.0
+
+Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+- **Breaking.** `validated()` leaves out keys of a nested array that no rule names.
+  `Validator.includeUnvalidatedArrayKeys()` returns them as before.
 
 <a name="venom-validator-0-0-5"></a>
 ### venom-validator 0.0.5
@@ -593,8 +649,17 @@ Moves an application to a newer Venom release in one run, on your machine or as 
 See [upgrading automatically](/docs/{{version}}/upgrade#upgrading-automatically).
 
 ```shell
-pip install "venom-upgrade>=0.0.1,<0.1"
+pip install "venom-upgrade>=1.0,<2"
 ```
+
+<a name="venom-upgrade-1-0-0"></a>
+### venom-upgrade 1.0.0
+
+Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
+
+Moves an application from any 0.0.x release to 1.0: the packages it asks for and the files
+`venom new` wrote. See [upgrading to 1.0](/docs/{{version}}/upgrade#upgrading-to-1-0).
 
 <a name="venom-upgrade-0-0-4"></a>
 ### venom-upgrade 0.0.4

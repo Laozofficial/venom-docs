@@ -203,10 +203,27 @@ class ProcessPodcast(Job):
         AudioProcessor().process(this.podcast)
 ```
 
-When the job is queued, Venom pickles it, so everything you store on it must be something Python can pickle. Models, dates, strings and lists are fine; open files, database connections and lambdas are not.
+When the job is queued, Venom pickles it, so everything you store on it must be something Python can pickle. Models, dates, strings and lists are fine; open files, database connections and lambdas are not. The payload is signed with your `APP_KEY`, and a worker refuses one it cannot verify, so every server needs the same key.
 
 > [!WARNING]
 > The worker imports your job class by its module path when it runs the job. Keep job classes at the top level of a module, such as in `app/Jobs`, never inside a function.
+
+<a name="queued-models"></a>
+### Queued Models
+
+A model you pass to a job is not stored with its columns. Only its class and key go into the queue, with the names of the relationships it had loaded, and the worker reads the row again before it runs the job. The payload stays small, and the job works with the row as it is by then. The same holds for a collection of models, which is read with one query.
+
+- Changes you did not save are not there when the job runs. Save first, or pass the values themselves.
+- A model that was never saved has no key, so it travels whole.
+- A soft deleted row is found too.
+- When the row is gone, the job fails at once, without further attempts. To have such a job dropped quietly instead, say so on the class:
+
+```python
+class ProcessPodcast(Job):
+    deleteWhenMissingModels = True
+```
+
+A row missing from a collection is left out of it, and the job runs. The `sync` connection runs the job at once with the very object you passed.
 
 <a name="unique-jobs"></a>
 ### Unique Jobs

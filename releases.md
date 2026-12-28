@@ -1,14 +1,15 @@
 # Release Notes
 
 - [Versioning Scheme](#versioning-scheme)
-    - [Before 1.0](#before-1-0)
-    - [After 1.0](#after-1-0)
+    - [Below 1.0](#before-1-0)
 - [Support Policy](#support-policy)
 - [Release Branches and Tags](#release-branches-and-tags)
     - [How a Release Is Published](#how-a-release-is-published)
     - [Installing a Specific Release](#installing-a-specific-release)
     - [Every Release Updates the Documentation](#every-release-updates-the-documentation)
 - [The Packages Move Together](#the-packages-move-together)
+- [Venom 1.0.0](#venom-1-0-0)
+    - [Upgrading to 1.0.0](#upgrading-to-1-0-0)
 - [Venom 0.0.31](#venom-0-0-31)
     - [Upgrading to 0.0.31](#upgrading-to-0-0-31)
 - [Venom 0.0.30](#venom-0-0-30)
@@ -77,51 +78,45 @@ of three numbers, `MAJOR.MINOR.PATCH`, and every version is tagged in git as `vM
 example `v0.0.1`.
 
 Venom follows Laravel's release policy. Releases are grouped into **lines**, and each line lives on a
-branch of its own: `0.x` today, then `1.x`, `2.x` and so on. You pick a line once, when you create your
+branch of its own: `0.x`, `1.x`, then `2.x` and so on. You pick a line once, when you create your
 application, and every release inside that line is a safe upgrade.
 
-<a name="before-1-0"></a>
-### Before 1.0
-
-While Venom is below 1.0, the second number is the one that breaks things:
+Only the first number breaks things, exactly as with Laravel:
 
 | Change | Example | May break your app? |
 |---|---|---|
-| Third number | `0.0.1` to `0.0.2` | Never |
-| Second number | `0.0.x` to `0.1.0` | Yes |
+| Third number | `1.2.0` to `1.2.1` | Never |
+| Second number | `1.2.0` to `1.3.0` | Never |
+| First number | `1.x` to `2.0` | Yes, with an upgrade guide |
 
-So a Venom 0.0.x application can always take the newest 0.0.x release without reading an upgrade
-guide, and moving to 0.1 is a deliberate step.
-
-The next release with a breaking change ships as 0.1.0. Which names count as the public API, and
-how a name is deprecated before it goes, is on the [API Stability](/docs/{{version}}/stability)
-page.
-
-<a name="after-1-0"></a>
-### After 1.0
-
-From 1.0 on, only the first number breaks things, exactly as with Laravel: `1.2.0` to `1.3.0` is safe,
-`1.x` to `2.0` is an upgrade you plan for.
+Which names this covers, and how a name is deprecated before it goes, is on the
+[API Stability](/docs/{{version}}/stability) page.
 
 > [!NOTE]
 > Laravel apps ask Composer for a line with a constraint such as `"laravel/framework": "^11.0"`. A
-> Venom app does the same in its `pyproject.toml`, with pip's syntax: `"venom-framework>=0.0.1,<0.1"`.
+> Venom app does the same in its `pyproject.toml`, with pip's syntax: `"venom-framework>=1.0,<2"`.
+
+<a name="before-1-0"></a>
+### Below 1.0
+
+A package below 1.0, such as venom-ai, may break things when its second number changes (`0.0.x` to
+`0.1.0`), never when its third does.
 
 <a name="support-policy"></a>
 ## Support Policy
 
-Each supported line gets bug fixes and security fixes. The support window for the current line is
-measured from the 1.0 release:
+Each line gets bug fixes for 6 months and security fixes for 12 months after the next line is released:
 
 | Version | Branch | Python | Bug Fixes Until | Security Fixes Until |
 |---|---|---|---|---|
-| 0.x | `0.x` | 3.11, 3.12, 3.13 | 1.0 plus 6 months | 1.0 plus 12 months |
+| 1.x | `1.x` | 3.11 to 3.15 | 2.0 plus 6 months | 2.0 plus 12 months |
+| 0.x | `0.x` | 3.11 to 3.13 | June 28, 2027 | December 28, 2027 |
 
 Fixes land on the oldest supported branch first and are merged forward, so every supported line
-receives them. The `main` branch holds the next line and is never released from directly.
+receives them.
 
 Every package requires Python 3.11 or newer (`requires-python = ">=3.11"`), and the test suite runs on
-Python 3.11, 3.12 and 3.13 for every pull request.
+Python 3.11 to 3.15 for every pull request.
 
 <a name="release-branches-and-tags"></a>
 ## Release Branches and Tags
@@ -130,16 +125,17 @@ Each repository has the same layout:
 
 | Ref | Holds |
 |---|---|
-| `main` | The next line. Never released from. |
-| `0.x` | The 0.x line. Every 0.x release is tagged from here. |
-| `v0.0.1`, `v0.0.2`, ... | One tag per release, so any version can be installed, read and patched. |
+| `main` | The newest code, where pull requests land. |
+| `1.x` | The 1.x line, as of its newest release. |
+| `0.x` | The 0.x line, for fixes until its support ends. |
+| `v1.0.0`, `v1.0.1`, ... | One tag per release, so any version can be installed, read and patched. |
 
 Because each release is a tag, you can always look at exactly the code you are running:
 
 ```shell
 git clone https://github.com/Laozofficial/venom
 cd venom
-git checkout v0.0.1
+git checkout v1.0.0
 ```
 
 <a name="how-a-release-is-published"></a>
@@ -148,13 +144,13 @@ git checkout v0.0.1
 A release is published by pushing a version tag from a release branch:
 
 ```shell
-git checkout 0.x
-git tag v0.0.2
-git push origin v0.0.2
+git checkout 1.x
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 The tag starts the repository's publish workflow. It first checks that the tag matches the `version`
-in `pyproject.toml` (a tag `v0.0.2` on a package that says `version = "0.0.1"` stops the release), then
+in `pyproject.toml` (a tag `v1.0.1` on a package that says `version = "1.0.0"` stops the release), then
 builds the package, uploads it to PyPI and creates the GitHub release with the built files attached.
 The upload uses PyPI's trusted publishing, so no PyPI token is stored in the repository.
 
@@ -164,24 +160,24 @@ The upload uses PyPI's trusted publishing, so no PyPI token is stored in the rep
 Any release can be installed by its number:
 
 ```shell
-pip install "venom-framework==0.0.4"
+pip install "venom-framework==1.0.0"
 ```
 
 Or the newest release of a line:
 
 ```shell
-pip install "venom-framework>=0.0.1,<0.1"
+pip install "venom-framework>=1.0,<2"
 ```
 
 Before a release reaches PyPI, the same code can be installed from GitHub. Install from the line's
 branch, not from `main`:
 
 ```shell
-pip install "venom-framework @ git+https://github.com/Laozofficial/venom.git@0.x"
+pip install "venom-framework @ git+https://github.com/Laozofficial/venom.git@1.x"
 ```
 
 `venom new` does exactly this on its own when the packages cannot be found on PyPI: it installs
-every package from its repository's `0.x` branch instead.
+every package from its repository's `1.x` branch instead.
 
 <a name="every-release-updates-the-documentation"></a>
 ### Every Release Updates the Documentation
@@ -197,7 +193,7 @@ A release of any repository, the framework or a first-party package, goes out in
    release adds a `package x.y.z` section to [package releases](/docs/{{version}}/package-releases),
    under that package. A framework release that ships with new package versions names them, and
    each of those packages has its own entry too.
-4. **The documentation is merged to `0.x`**, before any tag is pushed.
+4. **The documentation is merged to the line's branch**, `1.x`, before any tag is pushed.
 5. **The tags**, in dependency order: the packages first, the framework last, since the framework
    asks for the new package versions.
 6. **The website is redeployed**, which is when the new pages and notes go live at
@@ -205,12 +201,12 @@ A release of any repository, the framework or a first-party package, goes out in
 
 Steps 2 to 4 are checked by machine. The publish workflow of every repository looks for the
 version's heading in its `CHANGELOG.md`, and for the version's entry in the documentation on the
-`0.x` branch (an anchor such as `venom-orm-0-0-6` on the package releases page, or `venom-0-0-11` on
+line's branch (an anchor such as `venom-orm-1-0-0` on the package releases page, or `venom-1-0-0` on
 this page). If either is missing, the workflow stops before anything is uploaded to PyPI:
 
 ```text
-Release notes for venom-orm 0.0.6 are not in the documentation yet.
-Add a "venom-orm 0.0.6" section to package-releases.md in venom-docs and merge it to 0.x.
+Release notes for venom-orm 1.0.1 are not in the documentation yet.
+Add a "venom-orm 1.0.1" section to package-releases.md in venom-docs and merge it to 1.x.
 ```
 
 Merge the documentation, then run the failed workflow again from the repository's Actions page; the
@@ -219,24 +215,21 @@ tag does not need to be pushed again.
 <a name="the-packages-move-together"></a>
 ## The Packages Move Together
 
-Venom is split into packages the way Laravel is split into `illuminate/*` components, and they are
-released together, with the same version numbers. The framework depends on each package within the
-current line:
+Venom is split into packages the way Laravel is split into `illuminate/*` components. The framework
+depends on each package within the current line:
 
 ```toml
 dependencies = [
-    "venom-console>=0.0.1,<0.1",
-    "venom-fang>=0.0.3,<0.1",
-    "venom-auth>=0.0.1,<0.1",
-    "venom-validator>=0.0.1,<0.1",
-    "starlette>=0.40",
-    "uvicorn[standard]>=0.30",
-    "a2wsgi>=1.10",
+    "venom-console>=1.0,<2",
+    "venom-fang>=1.0,<2",
+    "venom-auth>=1.0,<2",
+    "venom-validator>=1.0,<2",
+    "venom-orm>=1.0,<2",
+    ...
 ]
 ```
 
-The lower bound rises when the framework needs a newer package: Venom 0.0.4 asks for venom-fang 0.0.3
-and, through its database extras, venom-orm 0.0.2.
+A package can release a fix on its own, so its third number may be ahead of the framework's.
 
 A new application lists the framework and its ORM with the same kind of constraint. The
 `pyproject.toml` that `venom new` writes for a MySQL app looks like this:
@@ -246,11 +239,47 @@ A new application lists the framework and its ORM with the same kind of constrai
 name = "blog"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]
+dependencies = ["venom-framework>=1.0,<2", "venom-orm[mysql]>=1.0,<2"]
 ```
 
 Upgrading therefore never pulls in a breaking release by surprise: pip may only choose a release of
 the line the app was made with.
+
+<a name="venom-1-0-0"></a>
+## Venom 1.0.0
+
+Venom 1.0.0 was released on December 28, 2026. It is the first stable release: every name, option,
+command and config key these docs show keeps working in every 1.x release. The
+[API Stability](/docs/{{version}}/stability) page is that promise in full.
+
+- **Six packages at 1.0 together.** `venom-framework`, `venom-orm`, `venom-auth`, `venom-console`, `venom-fang`
+  and `venom-validator`, with `venom-upgrade` alongside. venom-ai stays below 1.0 while the AI providers it wraps
+  keep changing, and works with Venom 1.0.
+- **Models say what a request may set.** `create`, `update` and `fill` refuse a model that declares neither `fillable`
+  nor `guarded`. See [mass assignment](/docs/{{version}}/venomorm#mass-assignment).
+- **The queue and the cache are signed.** A worker runs only what your application queued itself, and a model in a job is
+  stored as its key and [read again](/docs/{{version}}/queues#queued-models). Cookie sessions are encrypted.
+- **Closer to Laravel.** `route()`, `request.url()` and `request.fullUrl()` return absolute URLs, dates in JSON carry a
+  timezone, collections keep their keys, `Cache.put()` without a time keeps the item, and `validated()` leaves out nested
+  keys no rule names.
+- **Dates mean one thing.** A date without a timezone is in your app's timezone everywhere: in models, the cache, the
+  queue, signed URLs and Sanctum.
+- **`APP_PREVIOUS_KEYS` works everywhere.** Sessions, signed URLs, the queue and the cache accept the old keys while you
+  rotate, as encrypted values already did.
+- **Added:** `select()` on collections, `serializeDate()` on models, `deleteWhenMissingModels` on jobs, `ttl` on cache
+  stores, and `Http.withDigestAuth()` and `Http.maxRedirects()` that do what they say.
+- **Python 3.11 to 3.15.** Every package is tested on all five.
+- **Support.** 1.x gets security fixes until 12 months after 2.0. 0.x gets bug fixes until June 28, 2027, and security
+  fixes until December 28, 2027.
+- **Fixed: database cache values and locks could end early.** Expiry was rounded down to a whole second, so a value
+  or a lock could end up to one second before its time, and a second holder could take a lock that was still held. The
+  DynamoDB store had the same fault for values.
+
+<a name="upgrading-to-1-0-0"></a>
+### Upgrading to 1.0.0
+
+Follow the [upgrade guide](/docs/{{version}}/upgrade#upgrading-to-1-0). It lists every change that can affect your
+application, and `venom-upgrade` makes the edits that can be made for you.
 
 <a name="venom-0-0-31"></a>
 ## Venom 0.0.31
@@ -1248,7 +1277,7 @@ documentation.
 Every repository keeps a `CHANGELOG.md` in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 format, newest release first, with an `[Unreleased]` section on top for changes that have landed on the
 branch but are not tagged yet. Each release entry links to its GitHub release, and the `[Unreleased]`
-heading links to a comparison between the last tag and the `0.x` branch.
+heading links to a comparison between the last tag and the `main` branch.
 
 <a name="security-vulnerabilities"></a>
 ## Security Vulnerabilities

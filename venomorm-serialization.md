@@ -226,7 +226,19 @@ return User.all().appendAttributes('isAdmin').toDict()
 <a name="date-serialization"></a>
 ## Date Serialization
 
-Dates are serialized in a fixed form: date and time attributes as `'2026-05-01T12:00:00'`, without microseconds or a timezone, and `date` attributes as `'2026-05-01'`. That applies to the timestamps and to every column with a [date cast](/docs/{{version}}/venomorm-mutators#date-casting).
+Date and time attributes are serialized as UTC in ISO 8601, `'2026-05-01T12:00:00.000000Z'`, so every client reads the same moment whatever its timezone. `date` attributes are serialized as `'2026-05-01'`. That applies to the timestamps and to every column with a [date cast](/docs/{{version}}/venomorm-mutators#date-casting).
+
+To send them in another form, override `serializeDate` on the model, or on a base class of your own to change every model. It receives the date and returns what goes into the JSON:
+
+```python
+class Post(Model):
+    fillable = ['title']
+
+    def serializeDate(this, date):
+        return date.strftime('%Y-%m-%d')
+```
+
+It does not change how dates are stored. A date without a timezone is stored and read in your app's timezone, and one with a timezone is converted to it when it is stored.
 
 > [!NOTE]
-> Laravel serializes dates in ISO 8601 with microseconds and a `Z`, and lets you change the format with `serializeDate` or a cast format such as `'datetime:Y-m-d'`. VenomORM has neither. To send a date in another form, append an accessor that formats it, or shape the response with an [API resource](/docs/{{version}}/venomorm-resources).
+> Laravel also takes a format in the cast, such as `'datetime:Y-m-d'`. VenomORM does not. To send one date in another form, append an accessor that formats it, or shape the response with an [API resource](/docs/{{version}}/venomorm-resources).

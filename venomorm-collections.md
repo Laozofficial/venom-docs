@@ -562,7 +562,7 @@ Collection([1, 2, 3, 4, 5]).min()
 <a name="method-only"></a>
 #### `only()`
 
-`only` reduces each item to the keys you list, and returns a collection of dicts:
+`only` reduces each row or model to the keys you list, and returns a collection of dicts, as `select` does:
 
 ```python
 users.only(['id', 'name'])
@@ -571,7 +571,7 @@ users.only(['id', 'name'])
 ```
 
 > [!NOTE]
-> Laravel's `only` picks items of the collection by their keys. VenomORM's picks keys of each item, which suits collections of rows and models.
+> Laravel's Eloquent collection picks models by their primary key here. For that, use `users.whereIn('id', [1, 2])`. On a collection made from a dict, `only` keeps the items with one of the given keys, as in Laravel.
 
 <a name="method-partition"></a>
 #### `partition()`

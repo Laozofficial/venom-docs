@@ -129,26 +129,21 @@ The route that matched the request is `request.route_()`; its name is `request.r
 <a name="retrieving-the-request-url"></a>
 #### Retrieving the Request URL
 
-To retrieve the URL for the incoming request you may use the `url` or `fullUrl` methods. The `url` method will return the path without the query string, while the `fullUrl` method includes the query string:
+To retrieve the URL for the incoming request you may use the `url` or `fullUrl` methods. The `url` method will return the URL without the query string, while the `fullUrl` method includes the query string:
 
 ```python
-url = request.url()            # '/posts'
+url = request.url()            # 'https://example.com/posts'
 
-urlWithQueryString = request.fullUrl()   # '/posts?page=2'
+urlWithQueryString = request.fullUrl()   # 'https://example.com/posts?page=2'
 ```
 
-The scheme and host are returned by `root`. Behind a [trusted proxy](#configuring-trusted-proxies), the `X-Forwarded-Proto` and `X-Forwarded-Host` headers win. The `secure` method tells you whether the visitor is on HTTPS:
+The scheme and host are returned by `root`. Behind a [trusted proxy](#configuring-trusted-proxies), the `X-Forwarded-Proto` header wins. The `secure` method tells you whether the visitor is on HTTPS:
 
 ```python
 request.root()                 # 'https://example.com'
-
-request.root() + request.fullUrl()   # 'https://example.com/posts?page=2'
 ```
 
 `schemeAndHttpHost()` is another name for `root()`.
-
-> [!NOTE]
-> Laravel's `url()` and `fullUrl()` include the scheme and host. Venom's return the path, and `root()` gives the part in front of it.
 
 <a name="retrieving-the-request-method"></a>
 #### Retrieving the Request Method
@@ -222,6 +217,8 @@ TRUSTED_PROXIES=*
 # No proxy: forwarded headers are always ignored
 TRUSTED_PROXIES=none
 ```
+
+`X-Forwarded-Host` is believed only when you set `TRUSTED_PROXIES`. A proxy may pass that header on exactly as the visitor wrote it, and it decides which host your links point at. Most proxies send the visitor's host in `Host`, as the [nginx configuration](/docs/{{version}}/deployment#nginx) in this documentation does, and then you need nothing more.
 
 <a name="content-negotiation"></a>
 ### Content Negotiation

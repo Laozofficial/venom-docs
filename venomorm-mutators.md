@@ -171,7 +171,7 @@ Casts also run the other way: a value you set on the model is converted to what 
 <a name="casts-from-the-migration"></a>
 ### Casts From the Migration
 
-A model that sets neither `fillable` nor `guarded` [takes its columns from its table](/docs/{{version}}/venomorm#columns-from-the-migration), and its casts too. VenomORM reads the column types the migration created, so you do not have to repeat them:
+A model [takes its casts from its table](/docs/{{version}}/venomorm#columns-from-the-migration). VenomORM reads the column types the migration created, so you do not have to repeat them:
 
 | Column type | Inferred cast |
 |---|---|
@@ -189,7 +189,9 @@ class Post(Model):
 Post.first().published   # True or False, not 1 or 0
 ```
 
-Casts written in `casts` win over the inferred ones. A model that declares `fillable` or `guarded` gets no inferred casts, only the ones it writes.
+SQLite keeps JSON in a text column, so nothing tells VenomORM it is JSON. Write that cast yourself, `casts = {'meta': 'array'}`, and it works the same on every database.
+
+Casts written in `casts` win over the inferred ones.
 
 <a name="available-cast-types"></a>
 ### Available Cast Types

@@ -6,8 +6,13 @@
     - [Reading the Report](#reading-the-report)
     - [Options](#options)
     - [As a Pull Request](#as-a-pull-request)
-- [Upgrading To 0.x From Earlier Builds](#upgrading-to-0-x-from-earlier-builds)
-    - [Builds Installed From main](#builds-installed-from-main)
+- [Upgrading To 1.0 From 0.x](#upgrading-to-1-0)
+    - [Updating the Packages](#updating-the-packages-to-1-0)
+    - [Changes That Affect Most Applications](#changes-that-affect-most-applications)
+    - [Queued Jobs and the Cache](#queued-jobs-and-the-cache)
+    - [Smaller Changes](#smaller-changes)
+    - [Coming From an Early 0.0 Release](#coming-from-an-early-0-0-release)
+    - [Packages of Your Own](#packages-of-your-own)
 - [Upgrading Within a Line](#upgrading-within-a-line)
     - [Checking Your Versions](#checking-your-versions)
     - [Upgrading the Packages](#upgrading-the-packages)
@@ -29,7 +34,7 @@ depended on the old behaviour, so an application can be carried across it.
 Install the package in your project's virtual environment, look at what would change, then change it:
 
 ```shell
-pip install "venom-upgrade>=0.0.1,<0.1"
+pip install "venom-upgrade>=1.0,<2"
 venom upgrade --dry-run
 venom upgrade
 ```
@@ -79,11 +84,11 @@ and a file you deleted is never brought back. Your `.env` is never read or chang
 The command prints every file it changed and why, then the checks it ran:
 
 ```text
-Shop: 0.0.4 -> Venom 0.0.23
+Shop: 0.0.2 -> Venom 1.0.0
 
 Venom packages are updated to the newest release
   changed  pyproject.toml
-           venom-framework>=0.0.4,<0.1 is now venom-framework>=0.0.23,<0.1
+           venom-framework>=0.0.2,<0.1 is now venom-framework>=1.0.0,<2
 
 Templates are named .fang.html [breaking change]
   renamed  resources/views/about.fang.php -> resources/views/about.fang.html
@@ -105,7 +110,7 @@ yourself. The command exits with `1` when a check fails, so it can stop a script
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Show what would change. Nothing is written. |
-| `--to=0.0.22` | Stop at an earlier framework release. |
+| `--to=1.0.0` | Stop at an earlier framework release. |
 | `--only=dependencies` | Run only some kinds, or single rules by id, separated by commas. |
 | `--skip=standards` | Leave out some kinds, or single rules by id. |
 | `--diff` | Print the change to every file. |
@@ -133,52 +138,136 @@ GITHUB_TOKEN=... venom-upgrade --repository=acme/shop
 
 Running it again for the same release updates the open pull request instead of opening a second.
 
-<a name="upgrading-to-0-x-from-earlier-builds"></a>
-## Upgrading To 0.x From Earlier Builds
+<a name="upgrading-to-1-0"></a>
+## Upgrading To 1.0 From 0.x
 
-0.0.1 is the first release of Venom, so there is no earlier release to upgrade from and no list of
-breaking changes. This page explains how upgrades work, so you know what to expect when the next
-releases arrive.
+Estimated time: 30 minutes from 0.0.31, most of it running your tests. `venom-upgrade` makes the changes marked
+**(automatic)** below for you.
 
-<a name="builds-installed-from-main"></a>
-### Builds Installed From main
+pip does not move an application to 1.0 by itself, because the `<0.1` in its `pyproject.toml` keeps it on
+the 0.x line. Move it with `venom-upgrade`, as [above](#upgrading-automatically), or by hand with the
+steps below.
 
-If you installed Venom from a repository's `main` branch before 0.0.1 existed, move your application
-onto the 0.x line. `main` holds the next line and may change in ways that break your app; the `0.x`
-branch and its tags never do within the line.
+<a name="updating-the-packages-to-1-0"></a>
+### Updating the Packages
 
-First, make sure your application's `pyproject.toml` asks for the 0.x line. A project created by
-`venom new` already does:
+Ask for the 1.x line in `pyproject.toml`, keeping any extra such as `[mysql]`:
 
 ```toml
-dependencies = ["venom-framework>=0.0.4,<0.1", "venom-orm>=0.0.2,<0.1"]
+dependencies = ["venom-framework>=1.0,<2", "venom-orm>=1.0,<2"]
 ```
 
-Then reinstall the packages from inside the project's virtual environment:
+Change every other Venom package you list the same way. venom-ai is the exception: leave it as it is.
+All of them have to move together, since a 0.x package and a 1.x package do not install side by side. Then
+install and run your tests:
 
 ```shell
-pip install --upgrade "venom-framework>=0.0.4,<0.1" "venom-orm>=0.0.2,<0.1"
+pip install --upgrade -e .
+pytest
 ```
 
-Until the packages are on PyPI, install them from each repository's `0.x` branch instead of `main`:
+<a name="changes-that-affect-most-applications"></a>
+### Changes That Affect Most Applications
 
-```shell
-pip install "venom-console @ git+https://github.com/Laozofficial/venom-console.git@0.x" \
-    "venomorm @ git+https://github.com/Laozofficial/venom-orm.git@0.x" \
-    "venom-fang @ git+https://github.com/Laozofficial/venom-fang.git@0.x" \
-    "venom-auth @ git+https://github.com/Laozofficial/venom-auth.git@0.x" \
-    "venom-validator @ git+https://github.com/Laozofficial/venom-validator.git@0.x" \
-    "venom @ git+https://github.com/Laozofficial/venom.git@0.x"
+**Mass assignment (automatic).** A model must now say which attributes `create`, `update` and `fill` may set. One
+that declares neither `fillable` nor `guarded` refuses them with `MassAssignmentException`, where it used to accept every
+column of its table. The line that keeps the old behavior is:
+
+```python
+class Post(Model):
+    guarded = ['id', 'created_at', 'updated_at', 'deleted_at']
 ```
 
-Keep the database driver your app uses: write `venom-orm[mysql]`, `venom-orm[mariadb]` or
-`venom-orm[pgsql]` instead of `venom-orm` if your project's `pyproject.toml` does.
+`venom-upgrade` adds it to every model that needs one. Go through those models afterwards and replace it with
+`fillable = [...]` wherever a request reaches `create` or `update`: with the old rule a visitor could set
+`is_admin`. See [mass assignment](/docs/{{version}}/venomorm#mass-assignment).
+
+**Absolute URLs.** `route('posts.show', post)` returns `https://example.com/posts/1` and `request.url()` and
+`request.fullUrl()` include the scheme and host, as in Laravel. For the path alone, use `route('posts.show', post, False)`
+and `request.path`. Links in templates keep working as they are. Look for code that compares these values to a path or
+puts a host in front of them: `url(route('home'))` still works, `config('app.url') + route('home')` does not.
+
+**Dates in JSON.** `toDict()` and JSON responses write dates as UTC with a timezone, `2026-05-01T12:00:00.000000Z`, where
+they wrote `2026-05-01T12:00:00`. JavaScript's `new Date()` now reads them correctly in every timezone. To keep another
+form, override [`serializeDate`](/docs/{{version}}/venomorm-serialization#date-serialization) on the model.
+
+**Dates without a timezone.** The cache, queue, signed URLs and Sanctum read a date without a timezone in your app's
+timezone, as models store them, and no longer in the server's. Use `now()` from `venom` instead of Python's
+`datetime.now()`: `now().addHour()`. A date that carries a timezone means the same as before.
+
+**`Cache.put` without a time** keeps the item until you remove it, where it kept it for one hour. Pass a time, or set
+`'ttl': 3600` on the store in `config/cache.py` to keep the hour.
+
+**`validated()`** leaves out keys of a nested array that no rule names. With rules for `user` and `user.name`, a request
+that also sends `user.is_admin` used to get it into your validated data. Add a rule for every key you need, or call
+`Validator.includeUnvalidatedArrayKeys()` in a service provider to keep the old behavior.
+
+<a name="queued-jobs-and-the-cache"></a>
+### Queued Jobs and the Cache
+
+Venom signs what it stores in the queue and the cache with your `APP_KEY`, and refuses anything unsigned. Somebody who
+can write to your Redis or your `jobs` table can no longer run code in your workers.
+
+- **Jobs already queued** by 0.x have no signature. Let the workers finish them before you deploy, or set
+  `APP_ACCEPT_UNSIGNED=true` in `.env` until they have run, then remove it.
+- **Failed jobs** stored by 0.x need the same setting for `queue:retry`.
+- **Cached values** from 0.x read as missing and are filled again.
+- Every server and worker of the application needs the same `APP_KEY`.
+
+A queued job now stores a saved model as its class and key, and the worker reads the row again. The job sees the row as
+it is when it runs, unsaved changes are not carried along, and the password hash of a user no longer sits in the queue.
+A job whose row is gone fails at once, or is dropped when it says `deleteWhenMissingModels = True`.
+See [queued models](/docs/{{version}}/queues#queued-models).
+
+<a name="smaller-changes"></a>
+### Smaller Changes
+
+- **Collections** made from a dict keep their keys through `map`, `filter`, `sortBy`, `take` and the like. Call
+  `values()` where you want a plain list. `only` picks keys from such a collection, and `select` picks fields from
+  every item of a list.
+- **`venom.Collection` and `venomorm.Collection`** behave the same, and `isinstance` accepts either.
+- **Casts** come from the column types for every model, also one that declares `fillable`: a boolean column reads as
+  `True` or `False`.
+- **A `json` cast** stores a string as a JSON string, so `'123'` comes back as `'123'`, not `123`. Do not pass
+  text that is already JSON to it.
+- **`pluck`** applies casts and accessors, as reading the attribute does.
+- **`firstOrFail()`** on a query without a model raises `RecordsNotFoundException`, no longer `QueryException`.
+- **`X-Forwarded-Host`** is believed only when `TRUSTED_PROXIES` names your proxy. An application behind a proxy that
+  does not pass the visitor's `Host` on needs that setting.
+- **The `cookie` session driver** encrypts the cookie. Sessions from 0.x are read once more and written back encrypted.
+- **Session values** keep their type: a date comes back as a date, not as text.
+- **`Http.attach`** takes text as the contents of the file. To send a file from disk pass `Path('photo.jpg')` or an
+  open file, not the path as a string.
+- **JWTs** name the kind of user they were issued for, and a guard for another model refuses them. Their `sub` claim is a
+  string, as the standard asks. Tokens from 0.x work until they expire.
+- **Sanctum** stores a user's morph name from `Relation.morphMap()` when it has one. Tokens stored under the class name
+  still work.
+- **`dispatchIf` and `dispatchUnless`** never return `None`, so `.onQueue('slow')` may always follow.
+- **`@json`** in a template escapes `<`, `>`, `&` and `'`, so it is safe inside a `<script>` tag.
+- **`CACHE_PREFIX`** applies to the `file` store too, so an application that sets it starts with an empty file cache.
+
+<a name="coming-from-an-early-0-0-release"></a>
+### Coming From an Early 0.0 Release
+
+An application older than 0.0.31 also gets the changes made since. `venom-upgrade` handles the first two
+for you:
+
+- **Before 0.0.3:** templates named `.fang.php` are now `.fang.html`.
+- **0.0.21 and 0.0.22:** the `...Async` methods lost their suffix: `await User.findAsync(1)` is `await User.find(1)`.
+- **Before 0.0.26:** read [upgrading to 0.0.26](/docs/{{version}}/releases#upgrading-to-0-0-26), the security release.
+- **Before 0.0.31:** tables whose key was set with `.primary()` on a column have no key yet. See
+  [venom-orm 0.0.14](/docs/{{version}}/package-releases#venom-orm-0-0-14) for the migration that adds it.
+
+<a name="packages-of-your-own"></a>
+### Packages of Your Own
+
+A package that asks for `venom-framework>=0.0.5,<0.1` cannot be installed next to Venom 1.0. Run its tests on
+1.0, widen the range to `venom-framework>=0.0.31,<2`, and release it.
 
 <a name="upgrading-within-a-line"></a>
 ## Upgrading Within a Line
 
-Releases inside one line never break your application. Before 1.0, that means every release with
-the same second number: 0.0.1, 0.0.2 and 0.0.3 are all interchangeable for your code. See the
+Releases inside one line never break your application: any 1.x release can replace any older one. See the
 [release notes](/docs/{{version}}/releases#versioning-scheme) for the full scheme.
 
 <a name="checking-your-versions"></a>
@@ -199,11 +288,11 @@ executable in use, so you can confirm which virtual environment the command ran 
 With the project's virtual environment active, ask pip for the newest release of the line:
 
 ```shell
-pip install --upgrade "venom-framework>=0.0.4,<0.1" "venom-orm>=0.0.2,<0.1"
+pip install --upgrade "venom-framework>=1.0,<2" "venom-orm>=1.0,<2"
 ```
 
 The constraint keeps pip inside the line. The framework itself depends on `venom-console`,
-`venom-fang`, `venom-auth` and `venom-validator` with the same `<0.1` bound, so they are
+`venom-fang`, `venom-auth` and `venom-validator` with the same `<2` bound, so they are
 upgraded within the line too. Run your tests afterwards:
 
 ```shell
@@ -216,14 +305,14 @@ recommended.
 <a name="upgrading-to-the-next-line"></a>
 ## Upgrading to the Next Line
 
-Moving to the next line (0.0.x to 0.1, or later 1.x to 2.x) is a deliberate step, as moving from
+Moving to the next line (1.x to 2.x) is a deliberate step, as moving from
 Laravel 10 to Laravel 11 is. When a new line is released, this page will list every breaking change
 with the code to change, ordered by how likely it is to affect you.
 
 The upgrade itself starts in `pyproject.toml`, by widening the constraint to the new line:
 
 ```toml
-dependencies = ["venom-framework>=0.1,<0.2", "venom-orm>=0.1,<0.2"]
+dependencies = ["venom-framework>=2.0,<3", "venom-orm>=2.0,<3"]
 ```
 
 Then install, follow the guide for that line and run your tests. The `CHANGELOG.md` of every

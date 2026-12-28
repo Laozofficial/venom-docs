@@ -425,8 +425,8 @@ When you generate a URL for the route with [`route()`](/docs/{{version}}/urls#ur
 ```python
 Route.get('/users/{name?}', showUser).name('users.show')
 
-route('users.show', {'name': 'ada'})   # '/users/ada'
-route('users.show')                     # '/users'
+route('users.show', {'name': 'ada'})   # 'https://example.com/users/ada'
+route('users.show')                     # 'https://example.com/users'
 ```
 
 <a name="parameter-types"></a>
@@ -558,16 +558,16 @@ If the named route defines parameters, you may pass the parameters as the second
 ```python
 Route.get('/user/{id}/profile', [UserProfileController, 'show']).name('profile')
 
-url = route('profile', {'id': 1})   # '/user/1/profile'
+url = route('profile', {'id': 1})   # 'https://example.com/user/1/profile'
 ```
 
 Instead of a dict, you may pass a model. Venom fills the route's first parameter with the model's route key (its `getRouteKey()`, or its `id`):
 
 ```python
-url = route('posts.show', post)   # '/posts/7'
+url = route('posts.show', post)   # 'https://example.com/posts/7'
 ```
 
-`route()` returns the path, without the scheme and host. The [URL generation documentation](/docs/{{version}}/urls) has more.
+`route()` returns an absolute URL. For the path alone, pass `False` as the third argument: `route('profile', None, False)`. The [URL generation documentation](/docs/{{version}}/urls) has more.
 
 <a name="checking-that-a-route-exists"></a>
 ### Checking That a Route Exists

@@ -496,7 +496,7 @@ def show(this, urls: ctx.Url):
 ```
 
 `to`, `route` and `asset` are built from `APP_URL` (and `ASSET_URL` for assets). `current`, `full`
-and `root` are built from the request, so behind a proxy they follow `X-Forwarded-Host`.
+and `root` are built from the request, so behind a proxy they give the address the visitor typed.
 `previous` reads the URL the session remembered on `web` routes, then the `Referer` header, then
 the fallback. See [URL generation](/docs/{{version}}/urls).
 

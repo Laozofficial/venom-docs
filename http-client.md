@@ -236,14 +236,18 @@ response = Http.attach(
 ).post('http://example.com/attachments')
 ```
 
-The contents may be bytes, a string, an open file, or the path of a file on disk. A path is read for you, and the file's own name becomes the filename:
+The contents may be bytes, a string, an open file, or a `Path` to a file on disk, which is read for you. The name of the file becomes the filename unless you give one:
 
 ```python
-with open('photo.jpg', 'rb') as photo:
-    response = Http.attach('attachment', photo, 'photo.jpg').post('http://example.com/attachments')
+from pathlib import Path
 
-response = Http.attach('attachment', 'storage/app/photo.jpg').post('http://example.com/attachments')
+with open('photo.jpg', 'rb') as photo:
+    response = Http.attach('attachment', photo).post('http://example.com/attachments')
+
+response = Http.attach('attachment', Path('storage/app/photo.jpg')).post('http://example.com/attachments')
 ```
+
+A string is always the contents, never a path, so text from a visitor cannot send a file of your server.
 
 The data you pass to `post` is sent as ordinary form fields next to the files. When the request carries no file, `asMultipart` still sends the data as `multipart/form-data`.
 

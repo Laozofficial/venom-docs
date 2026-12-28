@@ -265,9 +265,11 @@ guard = Auth.guard('api')
 guard.user()            # the user named by the token's sub claim
 guard.id()
 guard.check()
-guard.payload()         # {'sub': 1, 'iat': ..., 'exp': ..., 'jti': ..., 'role': 'admin'}
+guard.payload()         # {'sub': '1', 'iat': ..., 'exp': ..., 'jti': ..., 'prv': ..., 'role': 'admin'}
 guard.getToken()        # the raw token string
 ```
+
+`sub` is the user's key as a string, as the standard asks. `prv` names the kind of user the token was issued for: a guard whose provider uses another model refuses it, even when both share a secret.
 
 To authenticate with a token you got some other way, such as from a WebSocket message, set it:
 

@@ -1,9 +1,8 @@
 # API Stability
 
 - [Introduction](#introduction)
-- [The Road to 1.0](#the-road-to-1-0)
 - [What Counts as the Public API](#what-counts-as-the-public-api)
-- [Breaking Changes Before 1.0](#breaking-changes-before-1-0)
+- [Breaking Changes](#breaking-changes)
 - [Deprecations](#deprecations)
     - [Seeing Deprecation Warnings](#seeing-deprecation-warnings)
     - [Deprecating Names in Your Own Package](#deprecating-names-in-your-own-package)
@@ -20,14 +19,7 @@
 
 An app built on a framework needs to know which parts of it it can lean on. This page says which
 names in Venom are public, how a public name is allowed to change, and how one is taken away. It is
-the contract Venom 1.0 will keep: from 1.0 on, nothing listed here breaks until 2.0.
-
-<a name="the-road-to-1-0"></a>
-## The Road to 1.0
-
-Venom is below 1.0 today. 1.0 ships when the public API below has gone six weeks without a breaking
-change while real apps run on it in production, and after a security review of sessions, CSRF,
-cookies, uploads, raw SQL and the auth drivers.
+the contract of Venom 1.x: nothing listed here breaks until 2.0.
 
 <a name="what-counts-as-the-public-api"></a>
 ## What Counts as the Public API
@@ -50,13 +42,15 @@ internal, and can change in any release:
 > When you need something that is only internal, open an issue and say what you are building. A name
 > that apps need is better made public, with docs, than relied on quietly.
 
-<a name="breaking-changes-before-1-0"></a>
-## Breaking Changes Before 1.0
+<a name="breaking-changes"></a>
+## Breaking Changes
 
-Below 1.0, the second number of a version is the one that may break your app, as the
-[versioning scheme](/docs/{{version}}/releases#before-1-0) says. Every release so far has been on
-the 0.0 line. The next release with a breaking change ships as **0.1.0**, not as another 0.0.x, so a
-0.0.x app can always take the newest 0.0.x release safely.
+Only a new first number may break your app, as the
+[versioning scheme](/docs/{{version}}/releases#versioning-scheme) says. A 1.x app can always take the
+newest 1.x release safely.
+
+There are two exceptions. A security hole is closed even when an app relied on it, and a bug fix may
+change what a call did when it did not do what these docs say. Both are called out in the release notes.
 
 Every breaking change is listed in the [upgrade guide](/docs/{{version}}/upgrade), and where code
 can be rewritten mechanically, `venom-upgrade` rewrites it for you:
@@ -70,19 +64,18 @@ venom-upgrade
 ## Deprecations
 
 A public name is never removed without warning first. It is deprecated for at least one minor release
-before it goes: it keeps working, and every call to it warns with a `VenomDeprecationWarning` that says
+before it goes, and it goes only in a new major version: it keeps working, and every call to it warns with a `VenomDeprecationWarning` that says
 what to use instead and the release it will be removed in. A warning reads like this:
 
 ```text
-Str.slugify() is deprecated since Venom 0.1.0 and will be removed in 0.2.0. Use Str.slug() instead.
+Str.slugify() is deprecated since Venom 1.1.0 and will be removed in 2.0.0. Use Str.slug() instead.
 ```
 
 Each deprecation is listed in the release notes of the release that made it, and `venom-upgrade` gets a
 rule that rewrites the old name the same day.
 
 > [!NOTE]
-> The deprecation helpers below arrived in venom-framework 0.0.25. No Venom name is deprecated yet: before
-> 0.0.25, the 0.0 line changed names in place.
+> No Venom name is deprecated in 1.0.
 
 <a name="seeing-deprecation-warnings"></a>
 ### Seeing Deprecation Warnings
@@ -150,58 +143,59 @@ def connect(seconds=None, timeout=None):
 <a name="the-public-api"></a>
 ## The Public API
 
-These are the names each core package exports, as of the versions shown. Each one is documented on its
-own page; use the search box to find it. venom-ai and venom-upgrade are not listed: venom-ai stays below
-1.0 while the AI provider APIs it wraps keep changing, and venom-upgrade is a tool, not a library.
+These are the public names of each core package in 1.0. Each one is documented on its own page; use the
+search box to find it. A package may export a few more names that no page shows, for its sibling packages
+to use: those are internal. venom-ai and venom-upgrade are not listed: venom-ai stays below 1.0 while the
+AI provider APIs it wraps keep changing, and venom-upgrade is a tool, not a library.
 
 <a name="public-api-venom"></a>
 ### Venom
 
-`venom-framework` 0.0.24, imported from `venom`:
+`venom-framework`, imported from `venom`:
 
-**Classes and facades:** `Address`, `AnonymousNotifiable`, `AnonymousResourceCollection`, `Application`, `Arr`, `Artisan`, `Attachment`, `Auth`, `Authenticatable`, `AuthenticationException`, `Authorizable`, `AuthorizationException`, `Batch`, `Batchable`, `Benchmark`, `Broadcast`, `BroadcastException`, `BroadcastsEvents`, `Bus`, `Cache`, `Carbon`, `Channel`, `Collection`, `Command`, `Concurrency`, `Content`, `Context`, `Controller`, `Cookie`, `Crypt`, `DB`, `DecryptException`, `DiagnosingHealth`, `Dispatchable`, `DumpAndDie`, `EncryptCookies`, `Encrypter`, `EncryptException`, `Envelope`, `Event`, `Exceptions`, `Fang`, `Fluent`, `FormRequest`, `Gate`, `HandleCors`, `HandlePrecognitiveRequests`, `Hash`, `Headers`, `Http`, `HttpException`, `ImplicitRule`, `InteractsWithSockets`, `InvalidSignatureException`, `Job`, `JsonResource`, `Lang`, `Limit`, `Log`, `Lottery`, `Mail`, `Mailable`, `MailMessage`, `MessageBag`, `Middleware`, `MissingValue`, `MustVerifyEmail`, `Notifiable`, `Notification`, `Number`, `ParallelTesting`, `Password`, `PendingBatch`, `Policy`, `PresenceChannel`, `PreventRequestsDuringMaintenance`, `PrivateChannel`, `Process`, `ProcessFailedException`, `ProcessResult`, `ProcessTimedOutException`, `ProgressBar`, `Queue`, `QueueBusy`, `RateLimited`, `RateLimiter`, `Redis`, `Request`, `ResourceCollection`, `Response`, `Route`, `Rule`, `Schedule`, `ServiceProvider`, `Session`, `ShouldBeEncrypted`, `ShouldBeUnique`, `ShouldBroadcast`, `ShouldBroadcastNow`, `ShouldQueue`, `Skip`, `SkipIfBatchCancelled`, `SlackMessage`, `Sleep`, `Socialite`, `Storage`, `Str`, `Stringable`, `ThrottlesExceptions`, `Totp`, `TwoFactor`, `TwoFactorAuthenticatable`, `UploadedFile`, `Uri`, `URL`, `ValidateSignature`, `ValidationException`, `ValidationRule`, `Validator`, `View`, `Vite`, `ViteError`, `VonageMessage`, `WithoutOverlapping`
+**Classes and facades:** `Address`, `Application`, `Arr`, `Artisan`, `Attachment`, `Auth`, `Authenticatable`, `AuthenticationException`, `Authorizable`, `AuthorizationException`, `Batch`, `Batchable`, `Benchmark`, `Broadcast`, `BroadcastException`, `BroadcastsEvents`, `Bus`, `Cache`, `Carbon`, `Channel`, `Collection`, `Command`, `Concurrency`, `Content`, `Context`, `Controller`, `Cookie`, `Crypt`, `DB`, `DecryptException`, `DiagnosingHealth`, `Dispatchable`, `EncryptCookies`, `Encrypter`, `EncryptException`, `Envelope`, `Event`, `Exceptions`, `Fang`, `Fluent`, `FormRequest`, `Gate`, `HandleCors`, `HandlePrecognitiveRequests`, `Hash`, `Headers`, `Http`, `HttpException`, `ImplicitRule`, `InteractsWithSockets`, `InvalidSignatureException`, `Job`, `JsonResource`, `Lang`, `Limit`, `Log`, `Lottery`, `Mail`, `Mailable`, `MailMessage`, `MessageBag`, `Middleware`, `MustVerifyEmail`, `Notifiable`, `Notification`, `Number`, `ParallelTesting`, `Password`, `Policy`, `PresenceChannel`, `PreventRequestsDuringMaintenance`, `PrivateChannel`, `Process`, `ProcessFailedException`, `ProcessTimedOutException`, `Queue`, `QueueBusy`, `RateLimited`, `RateLimiter`, `Redis`, `Request`, `ResourceCollection`, `Response`, `Route`, `Rule`, `Schedule`, `ServiceProvider`, `Session`, `ShouldBeEncrypted`, `ShouldBeUnique`, `ShouldBroadcast`, `ShouldBroadcastNow`, `ShouldQueue`, `Skip`, `SkipIfBatchCancelled`, `SlackMessage`, `Sleep`, `Socialite`, `Storage`, `Str`, `Stringable`, `ThrottlesExceptions`, `TwoFactor`, `TwoFactorAuthenticatable`, `UploadedFile`, `Uri`, `URL`, `ValidateSignature`, `ValidationException`, `ValidationRule`, `Validator`, `View`, `Vite`, `ViteError`, `VonageMessage`, `WithoutOverlapping`
 
 **Functions and helpers:** `__`, `abort`, `abortIf`, `abortUnless`, `app`, `app_path`, `asset`, `auth`, `back`, `base_path`, `bcrypt`, `blank`, `broadcast`, `cache`, `class_basename`, `collect`, `config`, `config_path`, `context`, `cookie`, `csrf_field`, `csrf_token`, `ctx`, `data_fill`, `data_forget`, `data_get`, `data_set`, `database_path`, `dd`, `decrypt`, `dispatch`, `dispatchSync`, `dump`, `e`, `encrypt`, `env`, `event`, `filled`, `fluent`, `head`, `info`, `lang_path`, `last`, `literal`, `logger`, `markPasswordConfirmed`, `method_field`, `now`, `object_get`, `old`, `once`, `optional`, `policy`, `private`, `protected`, `public`, `public_path`, `redirect`, `report`, `report_if`, `report_unless`, `request`, `rescue`, `resource_path`, `response`, `retry`, `route`, `secure_asset`, `secure_url`, `session`, `storage_path`, `tap`, `throw`, `throw_if`, `throw_unless`, `to_route`, `today`, `trans`, `trans_choice`, `transform`, `url`, `validator`, `value`, `view`, `when`, `windows_os`, `with_`
 
 <a name="public-api-venomorm"></a>
 ### VenomORM
 
-`venom-orm` 0.0.12, imported from `venomorm`:
+`venom-orm`, imported from `venomorm`:
 
-**Classes and facades:** `ArrayObject`, `AsArrayObject`, `AsCollection`, `AsEnumArrayObject`, `AsEnumCollection`, `AsyncNotInstalled`, `Attribute`, `BelongsTo`, `BelongsToMany`, `Blueprint`, `Builder`, `CastsAttributes`, `CastsInboundAttributes`, `Collection`, `Connection`, `CrossJoinSequence`, `Cursor`, `CursorPaginator`, `DatabaseManager`, `DB`, `EloquentBuilder`, `Expression`, `Factory`, `GlobalScope`, `HasFactory`, `HasMany`, `HasManyThrough`, `HasOne`, `HasOneThrough`, `HasUlids`, `HasUuids`, `HasVersion4Uuids`, `LazyCollection`, `LazyLoadingInAsyncCode`, `LazyLoadingViolationException`, `LengthAwarePaginator`, `MassAssignmentException`, `MassPrunable`, `Migration`, `Migrator`, `MissingAttributeException`, `MissingAwait`, `Model`, `ModelNotFound`, `MorphedByMany`, `MorphMany`, `MorphOne`, `MorphTo`, `MorphToMany`, `MultipleRecordsFoundException`, `Paginator`, `Pbkdf2Hasher`, `Pivot`, `Prunable`, `QueryException`, `QueryExecuted`, `RecordsNotFoundException`, `RelatedCollection`, `Relation`, `RelationNotFound`, `Schema`, `SchemaDumper`, `SchemaDumpError`, `Scope`, `Seeder`, `Sequence`, `SoftDeletes`, `TableDescription`, `WithoutModelEvents`
+**Classes and facades:** `ArrayObject`, `AsArrayObject`, `AsCollection`, `AsEnumArrayObject`, `AsEnumCollection`, `AsyncNotInstalled`, `Attribute`, `BelongsTo`, `BelongsToMany`, `Blueprint`, `Builder`, `CastsAttributes`, `CastsInboundAttributes`, `Collection`, `Connection`, `Cursor`, `CursorPaginator`, `DB`, `EloquentBuilder`, `Expression`, `Factory`, `GlobalScope`, `HasFactory`, `HasMany`, `HasManyThrough`, `HasOne`, `HasOneThrough`, `HasUlids`, `HasUuids`, `HasVersion4Uuids`, `LazyCollection`, `LazyLoadingInAsyncCode`, `LazyLoadingViolationException`, `LengthAwarePaginator`, `MassAssignmentException`, `MassPrunable`, `Migration`, `Migrator`, `MissingAttributeException`, `MissingAwait`, `Model`, `ModelNotFound`, `MorphMany`, `MorphOne`, `MorphTo`, `MorphToMany`, `MultipleRecordsFoundException`, `Paginator`, `Pbkdf2Hasher`, `Pivot`, `Prunable`, `QueryException`, `QueryExecuted`, `RecordsNotFoundException`, `RelatedCollection`, `Relation`, `Schema`, `Scope`, `Seeder`, `Sequence`, `SoftDeletes`, `WithoutModelEvents`
 
 **Functions and helpers:** `fake`, `orderedUuid`, `ulid`, `useDateClass`, `useEncrypter`, `useHasher`, `useNow`
 
 <a name="public-api-fang"></a>
 ### Fang
 
-`venom-fang` 0.0.6, imported from `fang`:
+`venom-fang`, imported from `fang`:
 
-**Classes and facades:** `AttributeBag`, `Compiler`, `Fang`, `FangError`, `HtmlString`, `Loop`, `Renderer`, `Slot`, `View`
+**Classes and facades:** `Fang`, `FangError`, `HtmlString`, `Loop`, `Slot`, `View`
 
-**Functions and helpers:** `compileComponentTags`, `translate`
+**Functions and helpers:** `translate`
 
 <a name="public-api-console"></a>
 ### Console
 
-`venom-console` 0.0.7, imported from `venom_console`:
+`venom-console`, imported from `venom_console`:
 
 **Classes and facades:** `Application`, `Command`, `Signature`
 
 <a name="public-api-auth"></a>
 ### Auth
 
-`venom-auth` 0.0.5, imported from `venom_auth`:
+`venom-auth`, imported from `venom_auth`:
 
-**Classes and facades:** `AbstractProvider`, `ArrayUserProvider`, `Auth`, `Auth0`, `Authenticatable`, `AuthenticationException`, `AuthManager`, `Authorizable`, `AuthorizationException`, `AuthorizationServer`, `Clerk`, `Cognito`, `Firebase`, `Gate`, `GateClass`, `GenericOidc`, `GenericUser`, `Guard`, `HasApiTokens`, `Hash`, `HashManager`, `HasPassportTokens`, `Http`, `HttpClient`, `HttpResponse`, `InvalidStateException`, `Jwks`, `JwksGuard`, `JwtGuard`, `Keycloak`, `ModelUserProvider`, `MustVerifyEmail`, `NewAccessToken`, `OAuthAccessToken`, `OAuthAuthCode`, `OAuthClient`, `OAuthError`, `OAuthRefreshToken`, `OidcClient`, `Okta`, `Passport`, `PassportGuard`, `Password`, `PasswordBroker`, `PersonalAccessToken`, `Policy`, `RequestAuth`, `RequestGuard`, `Response`, `Sanctum`, `SanctumGuard`, `SessionGuard`, `Socialite`, `SocialiteException`, `SocialiteManager`, `SocialiteUser`, `StatefulGuard`, `Supabase`, `TokenException`, `TokenGuard`, `UserProvider`, `WorkOS`
+**Classes and facades:** `AbstractProvider`, `Auth`, `Auth0`, `Authenticatable`, `AuthenticationException`, `Authorizable`, `AuthorizationException`, `Clerk`, `Cognito`, `Firebase`, `Gate`, `GenericOidc`, `GenericUser`, `Guard`, `HasApiTokens`, `Hash`, `HasPassportTokens`, `Http`, `HttpResponse`, `InvalidStateException`, `Jwks`, `Keycloak`, `MustVerifyEmail`, `NewAccessToken`, `OAuthAccessToken`, `OAuthClient`, `OidcClient`, `Okta`, `Passport`, `Password`, `PersonalAccessToken`, `Policy`, `Response`, `Sanctum`, `Socialite`, `SocialiteException`, `SocialiteUser`, `StatefulGuard`, `Supabase`, `TokenException`, `UserProvider`, `WorkOS`
 
 **Functions and helpers:** `jwt`
 
 <a name="public-api-validation"></a>
 ### Validation
 
-`venom-validator` 0.0.3, imported from `venom_validator`:
+`venom-validator`, imported from `venom_validator`:
 
-**Classes and facades:** `DatabasePresenceVerifier`, `Dimensions`, `EnumRule`, `Exists`, `File`, `Fluent`, `IMPLICIT`, `ImplicitRule`, `In`, `MemoryPresenceVerifier`, `MessageBag`, `MISSING`, `NotIn`, `ParsedRule`, `Password`, `Rule`, `RULES`, `UnauthorizedException`, `Unique`, `UploadedFile`, `ValidatedInput`, `ValidationException`, `ValidationRule`, `Validator`, `When`
+**Classes and facades:** `Exists`, `File`, `Fluent`, `ImplicitRule`, `In`, `MemoryPresenceVerifier`, `MessageBag`, `Password`, `Rule`, `Unique`, `UploadedFile`, `ValidatedInput`, `ValidationException`, `ValidationRule`, `Validator`, `When`
 
-**Functions and helpers:** `dataForget`, `dataGet`, `dataSet`, `imageDimensions`, `isEmptyValue`, `matchingKeys`, `parseDate`, `sniffMime`, `validate`
+**Functions and helpers:** `validate`
