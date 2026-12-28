@@ -75,16 +75,16 @@ Venom is split into repositories the way Laravel is, one per layer:
 <a name="which-branch"></a>
 ## Which Branch?
 
-Each release line lives on its own branch: `0.x` today, then `1.x`, `2.x`. The `main` branch holds the
-next line and is never released from directly.
+Each release line lives on its own branch: `1.x` today, `0.x` before it. The `main`
+branch is where work lands first; the line's branch follows it.
 
-- **Bug fixes** go to the oldest supported branch that has the bug (today, `0.x`). They are merged
+- **Bug fixes** go to the oldest supported branch that has the bug (today, `0.x` for security fixes and serious bugs, otherwise `1.x`). They are merged
   forward from there, so every supported line receives them.
 - **Changes for the next line**, including anything that could break an existing application, go to
   `main`.
 
-A fix must never break an application on its line: before 1.0, nothing released with the same second
-number (0.0.1 to 0.0.2) may break, as the [release notes](/docs/{{version}}/releases#versioning-scheme)
+A change must never break an application on its line: only a new first number (1.x to 2.0) may break
+things, as the [release notes](/docs/{{version}}/releases#versioning-scheme)
 explain.
 
 <a name="development-setup"></a>
@@ -145,9 +145,9 @@ Tests use pytest and live in each repository's `tests` folder. A few habits keep
 <a name="continuous-integration"></a>
 ### Continuous Integration
 
-Every pull request, and every push to `main` or a release branch, runs the test suite on Python 3.11,
-3.12 and 3.13. The workflow installs the sibling packages from their repositories at the branch the
-pull request targets, so a pull request against `0.x` is tested against the `0.x` branches of every
+Every pull request, and every push to `main` or a release branch, runs the test suite on Python 3.11
+to 3.15. The workflow installs the sibling packages from their repositories at the branch the
+pull request targets, so a pull request against `1.x` is tested against the `1.x` branches of every
 package.
 
 <a name="security-vulnerabilities"></a>

@@ -6,8 +6,10 @@
     - [Reading the Report](#reading-the-report)
     - [Options](#options)
     - [As a Pull Request](#as-a-pull-request)
-- [Upgrading To 0.x From Earlier Builds](#upgrading-to-0-x-from-earlier-builds)
-    - [Builds Installed From main](#builds-installed-from-main)
+- [Upgrading To 1.0 From 0.x](#upgrading-to-1-0)
+    - [Updating the Packages](#updating-the-packages-to-1-0)
+    - [Coming From an Early 0.0 Release](#coming-from-an-early-0-0-release)
+    - [Packages of Your Own](#packages-of-your-own)
 - [Upgrading Within a Line](#upgrading-within-a-line)
     - [Checking Your Versions](#checking-your-versions)
     - [Upgrading the Packages](#upgrading-the-packages)
@@ -29,7 +31,7 @@ depended on the old behaviour, so an application can be carried across it.
 Install the package in your project's virtual environment, look at what would change, then change it:
 
 ```shell
-pip install "venom-upgrade>=0.0.1,<0.1"
+pip install "venom-upgrade>=1.0,<2"
 venom upgrade --dry-run
 venom upgrade
 ```
@@ -79,11 +81,11 @@ and a file you deleted is never brought back. Your `.env` is never read or chang
 The command prints every file it changed and why, then the checks it ran:
 
 ```text
-Shop: 0.0.4 -> Venom 0.0.23
+Shop: 0.0.2 -> Venom 1.0.0
 
 Venom packages are updated to the newest release
   changed  pyproject.toml
-           venom-framework>=0.0.4,<0.1 is now venom-framework>=0.0.23,<0.1
+           venom-framework>=0.0.2,<0.1 is now venom-framework>=1.0.0,<2
 
 Templates are named .fang.html [breaking change]
   renamed  resources/views/about.fang.php -> resources/views/about.fang.html
@@ -105,7 +107,7 @@ yourself. The command exits with `1` when a check fails, so it can stop a script
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Show what would change. Nothing is written. |
-| `--to=0.0.22` | Stop at an earlier framework release. |
+| `--to=1.0.0` | Stop at an earlier framework release. |
 | `--only=dependencies` | Run only some kinds, or single rules by id, separated by commas. |
 | `--skip=standards` | Leave out some kinds, or single rules by id. |
 | `--diff` | Print the change to every file. |
@@ -133,52 +135,56 @@ GITHUB_TOKEN=... venom-upgrade --repository=acme/shop
 
 Running it again for the same release updates the open pull request instead of opening a second.
 
-<a name="upgrading-to-0-x-from-earlier-builds"></a>
-## Upgrading To 0.x From Earlier Builds
+<a name="upgrading-to-1-0"></a>
+## Upgrading To 1.0 From 0.x
 
-0.0.1 is the first release of Venom, so there is no earlier release to upgrade from and no list of
-breaking changes. This page explains how upgrades work, so you know what to expect when the next
-releases arrive.
+Estimated time: 5 minutes from 0.0.31.
 
-<a name="builds-installed-from-main"></a>
-### Builds Installed From main
+pip does not move an application to 1.0 by itself, because the `<0.1` in its `pyproject.toml` keeps it on
+the 0.x line. Move it with `venom-upgrade`, as [above](#upgrading-automatically), or by hand with the
+steps below.
 
-If you installed Venom from a repository's `main` branch before 0.0.1 existed, move your application
-onto the 0.x line. `main` holds the next line and may change in ways that break your app; the `0.x`
-branch and its tags never do within the line.
+<a name="updating-the-packages-to-1-0"></a>
+### Updating the Packages
 
-First, make sure your application's `pyproject.toml` asks for the 0.x line. A project created by
-`venom new` already does:
+Ask for the 1.x line in `pyproject.toml`, keeping any extra such as `[mysql]`:
 
 ```toml
-dependencies = ["venom-framework>=0.0.4,<0.1", "venom-orm>=0.0.2,<0.1"]
+dependencies = ["venom-framework>=1.0,<2", "venom-orm>=1.0,<2"]
 ```
 
-Then reinstall the packages from inside the project's virtual environment:
+Change every other Venom package you list the same way. venom-ai is the exception: leave it as it is.
+All of them have to move together, since a 0.x package and a 1.x package do not install side by side. Then
+install and run your tests:
 
 ```shell
-pip install --upgrade "venom-framework>=0.0.4,<0.1" "venom-orm>=0.0.2,<0.1"
+pip install --upgrade -e .
+pytest
 ```
 
-Until the packages are on PyPI, install them from each repository's `0.x` branch instead of `main`:
+<!-- breaking-changes -->
+<a name="coming-from-an-early-0-0-release"></a>
+### Coming From an Early 0.0 Release
 
-```shell
-pip install "venom-console @ git+https://github.com/Laozofficial/venom-console.git@0.x" \
-    "venomorm @ git+https://github.com/Laozofficial/venom-orm.git@0.x" \
-    "venom-fang @ git+https://github.com/Laozofficial/venom-fang.git@0.x" \
-    "venom-auth @ git+https://github.com/Laozofficial/venom-auth.git@0.x" \
-    "venom-validator @ git+https://github.com/Laozofficial/venom-validator.git@0.x" \
-    "venom @ git+https://github.com/Laozofficial/venom.git@0.x"
-```
+An application older than 0.0.31 also gets the changes made since. `venom-upgrade` handles the first two
+for you:
 
-Keep the database driver your app uses: write `venom-orm[mysql]`, `venom-orm[mariadb]` or
-`venom-orm[pgsql]` instead of `venom-orm` if your project's `pyproject.toml` does.
+- **Before 0.0.3:** templates named `.fang.php` are now `.fang.html`.
+- **0.0.21 and 0.0.22:** the `...Async` methods lost their suffix: `await User.findAsync(1)` is `await User.find(1)`.
+- **Before 0.0.26:** read [upgrading to 0.0.26](/docs/{{version}}/releases#upgrading-to-0-0-26), the security release.
+- **Before 0.0.31:** tables whose key was set with `.primary()` on a column have no key yet. See
+  [venom-orm 0.0.14](/docs/{{version}}/package-releases#venom-orm-0-0-14) for the migration that adds it.
+
+<a name="packages-of-your-own"></a>
+### Packages of Your Own
+
+A package that asks for `venom-framework>=0.0.5,<0.1` cannot be installed next to Venom 1.0. Run its tests on
+1.0, widen the range to `venom-framework>=0.0.31,<2`, and release it.
 
 <a name="upgrading-within-a-line"></a>
 ## Upgrading Within a Line
 
-Releases inside one line never break your application. Before 1.0, that means every release with
-the same second number: 0.0.1, 0.0.2 and 0.0.3 are all interchangeable for your code. See the
+Releases inside one line never break your application: any 1.x release can replace any older one. See the
 [release notes](/docs/{{version}}/releases#versioning-scheme) for the full scheme.
 
 <a name="checking-your-versions"></a>
@@ -199,11 +205,11 @@ executable in use, so you can confirm which virtual environment the command ran 
 With the project's virtual environment active, ask pip for the newest release of the line:
 
 ```shell
-pip install --upgrade "venom-framework>=0.0.4,<0.1" "venom-orm>=0.0.2,<0.1"
+pip install --upgrade "venom-framework>=1.0,<2" "venom-orm>=1.0,<2"
 ```
 
 The constraint keeps pip inside the line. The framework itself depends on `venom-console`,
-`venom-fang`, `venom-auth` and `venom-validator` with the same `<0.1` bound, so they are
+`venom-fang`, `venom-auth` and `venom-validator` with the same `<2` bound, so they are
 upgraded within the line too. Run your tests afterwards:
 
 ```shell
@@ -216,14 +222,14 @@ recommended.
 <a name="upgrading-to-the-next-line"></a>
 ## Upgrading to the Next Line
 
-Moving to the next line (0.0.x to 0.1, or later 1.x to 2.x) is a deliberate step, as moving from
+Moving to the next line (1.x to 2.x) is a deliberate step, as moving from
 Laravel 10 to Laravel 11 is. When a new line is released, this page will list every breaking change
 with the code to change, ordered by how likely it is to affect you.
 
 The upgrade itself starts in `pyproject.toml`, by widening the constraint to the new line:
 
 ```toml
-dependencies = ["venom-framework>=0.1,<0.2", "venom-orm>=0.1,<0.2"]
+dependencies = ["venom-framework>=2.0,<3", "venom-orm>=2.0,<3"]
 ```
 
 Then install, follow the guide for that line and run your tests. The `CHANGELOG.md` of every

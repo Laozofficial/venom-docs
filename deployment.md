@@ -74,7 +74,7 @@ git clone https://github.com/you/example-app.git /var/www/example-app
 cd /var/www/example-app
 python3 -m venv .venv
 source .venv/bin/activate
-pip install "venom-framework>=0.0.4,<0.1" "venom-orm[mysql]>=0.0.2,<0.1"
+pip install "venom-framework>=1.0,<2" "venom-orm[mysql]>=1.0,<2"
 ```
 
 Install the same requirements your `pyproject.toml` lists, with the same database extra.

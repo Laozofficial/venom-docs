@@ -67,10 +67,10 @@ print(Post.latest().first().title)
 ## Installation
 
 ```shell
-pip install "venom-orm>=0.0.6,<0.1"           # SQLite, which ships with Python
-pip install "venom-orm[mysql]>=0.0.6,<0.1"    # MySQL and MariaDB, through PyMySQL
-pip install "venom-orm[pgsql]>=0.0.6,<0.1"    # PostgreSQL, through psycopg 3
-pip install "venom-orm[all]>=0.0.6,<0.1"      # both drivers
+pip install "venom-orm>=1.0,<2"           # SQLite, which ships with Python
+pip install "venom-orm[mysql]>=1.0,<2"    # MySQL and MariaDB, through PyMySQL
+pip install "venom-orm[pgsql]>=1.0,<2"    # PostgreSQL, through psycopg 3
+pip install "venom-orm[all]>=1.0,<2"      # both drivers
 ```
 
 VenomORM needs Python 3.11 or newer. Install `faker` as well if your factories should produce
