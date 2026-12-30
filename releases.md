@@ -248,7 +248,7 @@ the line the app was made with.
 <a name="venom-1-0-0"></a>
 ## Venom 1.0.0
 
-Venom 1.0.0 was released on December 28, 2026. It is the first stable release: every name, option,
+Venom 1.0.0 was released on December 30, 2026. It is the first stable release: every name, option,
 command and config key these docs show keeps working in every 1.x release. The
 [API Stability](/docs/{{version}}/stability) page is that promise in full.
 

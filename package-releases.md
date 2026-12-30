@@ -655,7 +655,7 @@ pip install "venom-upgrade>=1.0,<2"
 <a name="venom-upgrade-1-0-0"></a>
 ### venom-upgrade 1.0.0
 
-Released December 28, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
+Released December 30, 2026, with [Venom 1.0.0](/docs/{{version}}/releases#venom-1-0-0). The first stable release:
 nothing documented breaks until 2.0. Tested on Python 3.11 to 3.15.
 
 Moves an application from any 0.0.x release to 1.0: the packages it asks for and the files
