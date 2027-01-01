@@ -468,7 +468,13 @@ SupportAgent().conversation(conversationId).reject()    # run nothing; the model
 ```
 
 Both return an `AgentResponse`. If the user sends a new message instead, the waiting action is
-closed as not done. A tool that writes needs a conversation, because that is where the action
+closed as not done. A `confirm()` with nothing waiting raises a `ValueError`.
+
+A confirmed action runs once. If the user clicks the button twice, one request runs it and the other
+gets that `ValueError`. What the action did is stored as soon as it has run, so if the model fails
+right after, confirming again does not run it a second time: send the next message instead.
+
+A tool that writes needs a conversation, because that is where the action
 waits.
 
 Your code decides what happens to each such call, in the agent's `approve()` method:
@@ -665,6 +671,16 @@ Where conversations are kept is the `memory.store` setting in `config/ai.py`:
 | `file` | `storage/framework/ai`, one file per conversation. | A single server. The default. |
 | `database` | The `ai_conversations` table. Run `venom migrate` after `venom ai:install`. | More than one server. |
 | `memory` | The running process. Gone when it ends. | Tests and scripts. |
+
+Two messages can be sent to one conversation at the same moment, from two tabs or by an impatient
+user. Each is answered from the conversation as it was when it arrived, so neither answer knows of
+the other, and both are kept, one whole turn after the other. This needs the `file` store on one
+server, or the `database` store on any number.
+
+A store of your own extends `ConversationStore` and has `load`, `save` and `forget`. Override
+`update(conversationId, change, agent='')` as well: it loads the messages, calls `change` with them
+and saves what it returns, and nobody else may save in between. Without it the store works, but
+messages sent at the same moment can still replace each other.
 
 `maxHistory = 20` on an agent sends only the last twenty messages to the model, which keeps long
 conversations from growing without limit. `agent.conversation(id).forget()` deletes one.
