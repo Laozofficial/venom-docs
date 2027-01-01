@@ -462,6 +462,25 @@ any server that speaks OpenAI's API. See [AI agents](/docs/{{version}}/ai) and
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
 
+<a name="venom-ai-0-0-8"></a>
+### venom-ai 0.0.8
+
+Released January 1, 2027.
+
+- Messages sent to one [conversation](/docs/{{version}}/ai#conversations) at the same moment are all kept. The later
+  save used to drop what the other request had added. An action that waits for the user's yes keeps
+  waiting when another message is answered in between.
+- An action confirmed twice at the same moment, by a double click for example, runs once. Both requests
+  could run it before. The second `confirm()` raises the `ValueError` it always raised when nothing is waiting.
+- What a confirmed action did is stored as soon as it has run. When the model fails after that, a second
+  `confirm()` raises the same `ValueError` instead of running the action again, and the next message carries
+  the conversation on.
+- Working memory with a schema keeps the fields that two conversations learn at the same moment.
+- New: `ConversationStore.update()` changes a stored conversation in one step.
+
+If your application has a conversation store of its own, override `update()` in it to get the same
+protection. It works without. There is nothing else to change.
+
 <a name="venom-ai-0-0-7"></a>
 ### venom-ai 0.0.7
 
