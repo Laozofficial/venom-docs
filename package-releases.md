@@ -462,6 +462,19 @@ any server that speaks OpenAI's API. See [AI agents](/docs/{{version}}/ai) and
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
 
+<a name="venom-ai-0-0-7"></a>
+### venom-ai 0.0.7
+
+Released January 1, 2027.
+
+- Two requests that save the same new conversation at the same moment no longer fail. With the `database`
+  store the second one got a duplicate key error; now the later save is kept, as it already was for a
+  conversation that exists. It works inside a transaction of your own too, on Postgres as well.
+- The `file` store, and workflow runs kept in files, used one temporary file for every save of the same
+  conversation or run, so saves at the same moment could fail or mix. Each save has its own now.
+
+There is nothing to change in your application.
+
 <a name="venom-ai-0-0-6"></a>
 ### venom-ai 0.0.6
 
