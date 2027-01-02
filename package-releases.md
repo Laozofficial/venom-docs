@@ -518,6 +518,17 @@ any server that speaks OpenAI's API. See [AI agents](/docs/{{version}}/ai) and
 pip install "venom-ai[anthropic]>=0.0.1,<0.1"
 ```
 
+<a name="venom-ai-0-0-9"></a>
+### venom-ai 0.0.9
+
+Released January 2, 2027.
+
+- Claude: a conversation goes on after a tool was used. With `grounded = True` the next message could fail with
+  "Invalid signature in thinking block", because the newest Claude models refuse their own earlier reasoning when
+  anything sent before it has changed. Claude is now told to leave such reasoning out. Set
+  `'drop_outdated_reasoning': False` on the provider if your gateway does not accept Anthropic's beta features.
+- OpenAI: an account without credits is reported as that, and no longer as a rate limit. It is not tried again.
+
 <a name="venom-ai-0-0-8"></a>
 ### venom-ai 0.0.8
 
